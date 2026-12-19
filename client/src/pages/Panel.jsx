@@ -524,10 +524,11 @@ function PoveziProgram({ izvor, onPromjena }) {
   async function sacuvaj(e) {
     e.preventDefault(); setRadi(true); setPoruka(null);
     try {
-      const r = await api('/moj-otpad/izvor', { metoda: 'PUT', tijelo: { url, kljuc } });
-      setStanje({ povezan: !!url, url, zadnje: new Date().toISOString() });
-      setPoruka({ ok: true, t: url ? `Povezano. Novih: ${r.novih}, ažuriranih: ${r.azuriranih}, prodanih: ${r.prodanih}${r.preko_limita ? `, preko limita: ${r.preko_limita}` : ''}.` : 'Veza uklonjena.' });
-      setKljuc(''); onPromjena();
+      await api('/moj-otpad/izvor', { metoda: 'PUT', tijelo: { url, kljuc } });
+      setStanje({ ...stanje, povezan: !!url, url });
+      setKljuc('');
+      if (url) await prati(); else setPoruka({ ok: true, t: 'Veza uklonjena.' });
+      onPromjena();
     } catch (err) { setPoruka({ ok: false, t: err.message }); } finally { setRadi(false); }
   }
   async function prekini() {
@@ -538,10 +539,30 @@ function PoveziProgram({ izvor, onPromjena }) {
   async function sada() {
     setRadi(true); setPoruka(null);
     try {
-      const r = await api('/moj-otpad/izvor/sada', { metoda: 'POST' });
-      setPoruka({ ok: true, t: `Sinhronizovano. Novih: ${r.novih}, ažuriranih: ${r.azuriranih}, prodanih: ${r.prodanih}.` });
+      await api('/moj-otpad/izvor/sada', { metoda: 'POST' });
+      await prati();
       onPromjena();
     } catch (err) { setPoruka({ ok: false, t: err.message }); } finally { setRadi(false); }
+  }
+  // Sinhronizacija radi na serveru; ovdje se samo prati napredak (stranica se smije i zatvoriti)
+  async function prati() {
+    const start = Date.now();
+    for (;;) {
+      const s = await api('/moj-otpad/izvor/stanje');
+      if (s.u_toku) {
+        const u = s.u_toku;
+        setPoruka({ ok: true, t: u.faza === 'preuzimanje'
+          ? `Preuzimam iz programa… ${u.uradjeno.toLocaleString('bs-BA')} dijelova`
+          : `Upisujem… ${u.uradjeno.toLocaleString('bs-BA')} od ${u.ukupno.toLocaleString('bs-BA')}` });
+      } else if (Date.now() - start > 2500 || s.greska) {
+        setStanje((x) => ({ ...x, zadnje: s.zadnje, greska: s.greska }));
+        const z = s.zadnji_uvoz;
+        if (s.greska) setPoruka({ ok: false, t: s.greska });
+        else setPoruka({ ok: true, t: z ? `Sinhronizovano. Novih: ${z.novih}, izmijenjenih: ${z.azuriranih}, prodanih: ${z.prodanih}.${z.greske?.[0] ? ' ' + z.greske[0] : ''}` : 'Sinhronizovano.' });
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 2500));
+    }
   }
 
   return (

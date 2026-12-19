@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 // Uvoz zaliha otpada (iz CSV-a ili preko API-ja).
 // Svaki red se upari po "sifra" (šifra dijela u programu otpada): postoji → ažurira, ne postoji → dodaje.
 // Sa opcijom "potpuno" svi dijelovi otpada kojih nema u uvozu označe se kao prodani.
@@ -156,16 +157,20 @@ function broj(v) {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpuno = false } = {}) {
+export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpuno = false, napredak } = {}) {
   const kat = await ucitajKatalog(db);
   const tipovi = await ucitajTipove(db);
-  const rez = { novih: 0, azuriranih: 0, prodanih: 0, gresaka: 0, preko_limita: 0, greske: [] };
+  const rez = { novih: 0, azuriranih: 0, nepromijenjenih: 0, prodanih: 0, gresaka: 0, preko_limita: 0, greske: [] };
   // Besplatni paket: ograničen broj aktivnih dijelova
   const paket = await stanjePaketa(otpadId, db);
   let slobodno = paket.slobodno;
   const { rows: aktivne } = await db.query(
     `SELECT vanjska_sifra FROM dijelovi WHERE otpad_id = $1 AND status IN ('aktivan','rezervisan') AND vanjska_sifra IS NOT NULL`, [otpadId]);
   const aktivneSifre = new Set(aktivne.map((a) => a.vanjska_sifra));
+  // šta već imamo: šifra → otisak i status (nepromijenjeni dijelovi se preskaču)
+  const { rows: postojeci } = await db.query(
+    `SELECT vanjska_sifra, uvoz_otisak, status FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL AND uvoz_otisak IS NOT NULL`, [otpadId]);
+  const otisci = new Map(postojeci.map((p) => [p.vanjska_sifra, p]));
   if (potpuno && !paket.pro) {
     // Cijelo stanje stiže u uvozu: limit se računa samo na dijelove iz uvoza + ručno unesene (bez šifre)
     const { rows: [{ n }] } = await db.query(
@@ -176,6 +181,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   const videneSifre = [];
 
   for (const [i, sirovo] of redovi.entries()) {
+    if (napredak && i % 1000 === 0) napredak(i, redovi.length);
     const r = normalizujRed(sirovo);
     const brojReda = i + 2; // +1 zaglavlje, +1 jer redovi počinju od 1
     if (!r.naziv) { rez.gresaka++; rez.greske.push(`Red ${brojReda}: nema naziva dijela`); continue; }
@@ -199,10 +205,20 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
       ? r.slike
       : String(r.slike || '').split(/[|\s,]+/).filter((u) => /^https?:\/\//.test(u));
 
+    const parametri = [otpadId, sifra, marka?.id || null, genId, katId, r.naziv, r.oem || null, normOem(r.oem) || null,
+       stanje, broj(r.km), broj(r.godiste), r.motor || null, r.gorivo || null, r.vin || null,
+       cijena, kolicina, slike, r.opis || null, kolicina > 0 ? 'aktivan' : 'prodan', tip?.id || null, broj(r.tezina)];
+    const otisak = crypto.createHash('sha1').update(JSON.stringify(parametri)).digest('base64').slice(0, 22);
+    const bilo = otisci.get(sifra);
+    if (bilo && bilo.uvoz_otisak === otisak &&
+        (kolicina > 0 ? ['aktivan', 'rezervisan'].includes(bilo.status) : bilo.status === 'prodan')) {
+      rez.nepromijenjenih++;
+      continue;
+    }
     const { rows: [red] } = await db.query(
       `INSERT INTO dijelovi (otpad_id, vanjska_sifra, marka_id, generacija_id, kategorija_id, naziv, oem, oem_norm,
-         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
        ON CONFLICT (otpad_id, vanjska_sifra) DO UPDATE SET
          marka_id = EXCLUDED.marka_id, generacija_id = EXCLUDED.generacija_id, kategorija_id = EXCLUDED.kategorija_id,
          naziv = EXCLUDED.naziv, oem = EXCLUDED.oem, oem_norm = EXCLUDED.oem_norm, stanje = EXCLUDED.stanje,
@@ -212,11 +228,10 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
          opis = EXCLUDED.opis, tip_id = EXCLUDED.tip_id,
          tezina_kg = COALESCE(EXCLUDED.tezina_kg, dijelovi.tezina_kg),
          status = CASE WHEN dijelovi.status = 'rezervisan' THEN 'rezervisan' ELSE EXCLUDED.status END, -- naša narudžba drži rezervaciju (i kad je program pokaže kao nedostupnu)
+         uvoz_otisak = EXCLUDED.uvoz_otisak,
          azuriran = NOW()
        RETURNING (xmax = 0) AS nov`,
-      [otpadId, sifra, marka?.id || null, genId, katId, r.naziv, r.oem || null, normOem(r.oem) || null,
-       stanje, broj(r.km), broj(r.godiste), r.motor || null, r.gorivo || null, r.vin || null,
-       cijena, kolicina, slike, r.opis || null, kolicina > 0 ? 'aktivan' : 'prodan', tip?.id || null, broj(r.tezina)]
+      [...parametri, otisak]
     );
     red.nov ? rez.novih++ : rez.azuriranih++;
   }

@@ -44,7 +44,7 @@ export function mapirajDio(p, baza) {
   };
 }
 
-async function povuciSve(url, kljuc) {
+async function povuciSve(url, kljuc, napredak) {
   const baza = url.replace(/\/+$/, '');
   const sve = [];
   let after = 0;
@@ -56,19 +56,40 @@ async function povuciSve(url, kljuc) {
     if (!res.ok) throw new Error(`Program je vratio grešku ${res.status}.`);
     const d = await res.json();
     for (const p of d.items || []) sve.push(mapirajDio(p, baza));
+    if (napredak) napredak(sve.length);
     if (!d.next) break;
     after = d.next;
   }
   return sve;
 }
 
+// Sinhronizacije u toku: otpadId → { faza, uradjeno, ukupno, pocela }
+export const uToku = new Map();
+
 export async function sinhronizujOtpad(otpadId) {
+  if (uToku.has(otpadId)) throw new Error('Sinhronizacija je već u toku.');
+  const st = { faza: 'preuzimanje', uradjeno: 0, ukupno: 0, pocela: new Date().toISOString() };
+  uToku.set(otpadId, st);
+  try { return await sinhronizuj(otpadId, st); } finally { uToku.delete(otpadId); }
+}
+
+// Pokrene u pozadini i odmah vrati (stranica ne čeka: veliki program traje i nekoliko minuta)
+export function sinhronizujUPozadini(otpadId) {
+  if (uToku.has(otpadId)) return false;
+  sinhronizujOtpad(otpadId).catch((e) => console.error('Sinhronizacija:', e.message));
+  return true;
+}
+
+async function sinhronizuj(otpadId, st) {
   const { rows: [o] } = await q(`SELECT id, izvor_url, izvor_kljuc FROM otpadi WHERE id = $1`, [otpadId]);
   if (!o?.izvor_url || !o.izvor_kljuc) throw new Error('Program nije povezan.');
   try {
-    const redovi = await povuciSve(o.izvor_url, o.izvor_kljuc);
+    const redovi = await povuciSve(o.izvor_url, o.izvor_kljuc, (n) => { st.uradjeno = n; });
     if (!redovi.length) throw new Error('Program nije vratio nijedan dio. Stanje nije mijenjano.');
-    const rez = await transakcija((db) => uveziDijelove(db, o.id, redovi, { izvor: 'program', potpuno: true }));
+    st.faza = 'upis'; st.uradjeno = 0; st.ukupno = redovi.length;
+    const rez = await transakcija((db) => uveziDijelove(db, o.id, redovi, {
+      izvor: 'program', potpuno: true, napredak: (i, n) => { st.uradjeno = i; st.ukupno = n; },
+    }));
     await q(`UPDATE otpadi SET izvor_zadnje = NOW(), izvor_greska = NULL WHERE id = $1`, [o.id]);
     await potvrdiStanje(o.id);
     return rez;
@@ -88,6 +109,7 @@ export function pokreniSinhronizaciju() {
       const { rows } = await q(`SELECT id, naziv FROM otpadi WHERE izvor_url IS NOT NULL AND izvor_kljuc IS NOT NULL`);
       for (const o of rows) {
         try {
+          if (uToku.has(o.id)) continue; // ručno pokrenuta još radi
           const r = await sinhronizujOtpad(o.id);
           if (r.novih || r.prodanih) console.log(`Sinhronizacija ${o.naziv}: +${r.novih} novih, ${r.prodanih} prodano`);
         } catch (e) { console.error(`Sinhronizacija ${o.naziv}:`, e.message); }

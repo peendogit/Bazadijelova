@@ -10,7 +10,7 @@ import { uloga } from '../lib/auth.js';
 import { parsirajCsv, uveziDijelove } from '../lib/uvoz.js';
 import { stanjePaketa, POSTAVKE } from '../lib/paket.js';
 import { BOT_IME, ukljucen as tgUkljucen, noviKod, posalji, poruke } from '../lib/telegram.js';
-import { sinhronizujOtpad } from '../lib/izvor.js';
+import { sinhronizujUPozadini, uToku } from '../lib/izvor.js';
 import { cjenovnik, TEZINA } from '../lib/postarina.js';
 import { ucitajTipove, nadjiTip } from '../lib/tipovi.js';
 import { zakazi, odmah, kanalZa, REZ_DANA, obradiRed } from '../lib/rezervacije.js';
@@ -161,16 +161,23 @@ r.put('/izvor', asyncH(async (req, res) => {
     return res.json({ ok: true });
   }
   if (!/^https?:\/\//.test(url)) return res.status(400).json({ greska: 'Adresa mora počinjati sa http:// ili https://' });
-  await q(`UPDATE otpadi SET izvor_url = $2, izvor_kljuc = COALESCE(NULLIF($3, ''), izvor_kljuc) WHERE id = $1`, [otpadId(req), url, kljuc]);
-  try {
-    const rez = await sinhronizujOtpad(otpadId(req));
-    res.json({ ok: true, ...rez });
-  } catch (e) { res.status(400).json({ greska: e.message }); }
+  await q(`UPDATE otpadi SET izvor_url = $2, izvor_kljuc = COALESCE(NULLIF($3, ''), izvor_kljuc), izvor_greska = NULL WHERE id = $1`, [otpadId(req), url, kljuc]);
+  sinhronizujUPozadini(otpadId(req));
+  res.json({ ok: true, pokrenuto: true });
 }));
 
+// Pokreni odmah (u pozadini); napredak se čita sa GET /izvor/stanje
 r.post('/izvor/sada', asyncH(async (req, res) => {
-  try { res.json(await sinhronizujOtpad(otpadId(req))); }
-  catch (e) { res.status(400).json({ greska: e.message }); }
+  const pokrenuto = sinhronizujUPozadini(otpadId(req));
+  res.json({ ok: true, pokrenuto, vec_u_toku: !pokrenuto });
+}));
+
+r.get('/izvor/stanje', asyncH(async (req, res) => {
+  const id = otpadId(req);
+  const { rows: [o] } = await q(`SELECT izvor_zadnje, izvor_greska FROM otpadi WHERE id = $1`, [id]);
+  const { rows: [u] } = await q(
+    `SELECT novih, azuriranih, prodanih, greske, kreiran FROM uvozi WHERE otpad_id = $1 AND izvor = 'program' ORDER BY id DESC LIMIT 1`, [id]);
+  res.json({ u_toku: uToku.get(id) || null, zadnje: o?.izvor_zadnje, greska: o?.izvor_greska, zadnji_uvoz: u || null });
 }));
 
 // ---------- Rezervacije nazad u program ----------

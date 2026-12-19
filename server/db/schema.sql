@@ -310,3 +310,6 @@ CREATE TABLE IF NOT EXISTS potraznja (
 CREATE INDEX IF NOT EXISTS idx_potraznja_vrijeme ON potraznja(kreiran);
 CREATE INDEX IF NOT EXISTS idx_potraznja_gen ON potraznja(generacija_id, kreiran) WHERE generacija_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_potraznja_otpad ON potraznja(otpad_id, kreiran) WHERE otpad_id IS NOT NULL;
+
+-- Otisak reda iz uvoza: nepromijenjen dio se pri sinhronizaciji preskače (brže, bez prepisivanja)
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS uvoz_otisak TEXT;
