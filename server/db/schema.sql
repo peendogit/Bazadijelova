@@ -313,3 +313,6 @@ CREATE INDEX IF NOT EXISTS idx_potraznja_otpad ON potraznja(otpad_id, kreiran) W
 
 -- Otisak reda iz uvoza: nepromijenjen dio se pri sinhronizaciji preskače (brže, bez prepisivanja)
 ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS uvoz_otisak TEXT;
+
+-- Dijelovi bez prepoznate marke se pri sljedećoj sinhronizaciji ponovo obrade (npr. poslije dodavanja "VW" = Volkswagen)
+UPDATE dijelovi SET uvoz_otisak = NULL WHERE marka_id IS NULL AND uvoz_otisak IS NOT NULL;

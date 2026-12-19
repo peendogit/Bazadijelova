@@ -82,9 +82,17 @@ async function ucitajKatalog(db) {
   return { marke, gens, kats };
 }
 
+// Skraćenice i drugačiji nazivi marki: "VW" je Volkswagen itd.
+const ALIJASI_MARKI = {
+  vw: 'volkswagen', 'volks-wagen': 'volkswagen', folksvagen: 'volkswagen',
+  mercedes: 'mercedes-benz', mb: 'mercedes-benz', merc: 'mercedes-benz', 'mercedes-bens': 'mercedes-benz',
+  sk: 'skoda', citroen: 'citroen', 'bmw-mini': 'bmw', pezo: 'peugeot', reno: 'renault', sitroen: 'citroen',
+};
+
 function nadjiMarku(kat, ime) {
   if (!ime) return null;
-  const s = slugify(ime);
+  let s = slugify(ime);
+  s = ALIJASI_MARKI[s] || s;
   return kat.marke.find((m) => m.slug === s || s.startsWith(m.slug) || m.slug.startsWith(s)) || null;
 }
 
