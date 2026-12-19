@@ -53,6 +53,9 @@ Napravi **novi** bot, ne koristi onaj od webshopa: jedan bot može slušati samo
 
 ## Povezivanje Delić programa
 
+**Delić webshop (shop.delicauto.com)** daje isto stanje na `/shop-api/parts` kad mu je u `.env` upisan `BAZA_KEY`. Panel otpada → Uvoz zaliha → „Poveži svoj program”: adresa `http://localhost:3010`, ključ = `BAZA_KEY`. Slike dolaze kao pune adrese sa shopa. Delić nalog mora biti Pro (besplatno je 100 dijelova).
+
+
 Panel otpada → Uvoz zaliha → „Poveži svoj program”. Adresa: ako je program na istom serveru, `http://localhost:3020`. Ključ: `SHOP_API_KEY` iz `.env` Delić programa.
 
 ## Instalacija na serveru (Termius)

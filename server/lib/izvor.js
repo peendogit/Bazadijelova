@@ -30,7 +30,8 @@ export function mapirajDio(p, baza) {
     marka: p.make || null,
     model: p.model || null,
     generacija: p.model || null,
-    godiste,
+    godiste: Number(p.year) > 1950 ? Number(p.year) : godiste,
+    km: Number(p.mileage) > 0 ? Number(p.mileage) : null,
     kategorija: p.group || null,
     stanje: 'B',
     cijena: p.price ?? 0,
@@ -38,7 +39,8 @@ export function mapirajDio(p, baza) {
     motor: motor || null,
     gorivo: p.fuel || null,
     opis: [p.note, ...detalji].filter(Boolean).join('\n') || null,
-    slike: (p.images || []).map((img) => `${baza}/img/${img}`),
+    // shop šalje pune adrese slika (https://...), Delić program samo ime fajla
+    slike: (p.images || []).map((img) => (/^https?:\/\//.test(img) ? img : `${baza}/img/${img}`)),
   };
 }
 
