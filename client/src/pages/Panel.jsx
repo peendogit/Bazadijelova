@@ -1,3 +1,4 @@
+import { internetId } from '../../../internet-id.mjs';
 import { specifikacije } from '../specifikacije.js';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
 import { useEffect, useState, useCallback } from 'react';
@@ -211,7 +212,7 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
             </div>
           )}
         </div>
-        {dio?.id && <p>Internet ID <b>BD-{dio.id}</b></p>}
+        {dio?.id && <p>Internet ID <b>{internetId(dio.id)}</b></p>}
         <div className="red-polja">
           {specifikacije.map(([k, naziv, primjer]) => (
             <label className="oznaka" key={k}>{naziv}
@@ -288,7 +289,7 @@ function PanelDijelovi({ onPromjena, pro }) {
               <tbody>
                 {podaci.dijelovi.map((d) => (
                   <tr key={d.id}>
-                    <td><b>{d.naziv}</b>{d.izdvojen_do && new Date(d.izdvojen_do) > new Date() && <span className="oznaka-stanja izdvojeno" style={{ marginLeft: 6 }}>★</span>}<div className="tiho malo">{d.oem} · BD-{d.id}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
+                    <td><b>{d.naziv}</b>{d.izdvojen_do && new Date(d.izdvojen_do) > new Date() && <span className="oznaka-stanja izdvojeno" style={{ marginLeft: 6 }}>★</span>}<div className="tiho malo">{d.oem} · ID {internetId(d.id)}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
                     <td className="malo">{[d.marka, d.generacija].filter(Boolean).join(' ') || <span className="tiho">nije povezano</span>}</td>
                     <td>{STANJA[d.stanje]?.naziv}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{d.cijena_km > 0 ? cijena(d.cijena_km) : <span className="tiho">na upit</span>}</td>

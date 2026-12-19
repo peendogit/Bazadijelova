@@ -1,3 +1,4 @@
+import { internetId, brojOglasa } from '../../internet-id.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
@@ -37,8 +38,8 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   const lista = query => api('/dijelovi',query);
   const oba = await lista({sifra:'c4jg'});
   assert.equal(oba.ukupno,2);
-  assert.equal((await lista({internet_id:'BD-1'})).dijelovi[0].naziv,'Vrata');
-  assert.equal((await lista({q:'BD-2'})).dijelovi[0].naziv,'Far');
+  assert.equal((await lista({internet_id:'a'})).dijelovi[0].naziv,'Vrata');
+  assert.equal((await lista({internet_id:'B'})).dijelovi[0].naziv,'Far');
   assert.equal((await lista(spec)).ukupno,1);
   assert.equal((await lista({broj_brzina:'5'})).ukupno,0);
   assert.equal((await lista({sifra:'44'})).ukupno,0);
@@ -51,4 +52,11 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   const [paket] = await api('/postarina',{}, {},{stavke:[1]});
   assert.equal(paket.opcije[0].cijena_km,12);
   assert.ok(!('tezina_kg' in paket));
+});
+
+test('internet ID koristi sve kratke oznake bez ponavljanja', () => {
+  assert.deepEqual([1,26,27,36,37,1332,1333].map(internetId), ['A','Z','0','9','AA','99','AAA']);
+  for (let i = 1; i <= 110000; i++) assert.equal(brojOglasa(internetId(i).toLowerCase()), i);
+  assert.equal(brojOglasa(internetId(2147483647)), 2147483647);
+  for (const kod of ['', 'K-7', '999999', 'Č']) assert.equal(brojOglasa(kod), null);
 });

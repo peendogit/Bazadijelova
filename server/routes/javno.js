@@ -1,3 +1,4 @@
+import { brojOglasa } from '../../internet-id.mjs';
 import { izOpisa, atributi } from '../lib/specifikacije.js';
 // Javni API: katalog, pretraga dijelova, otpadi
 import { Router } from 'express';
@@ -116,7 +117,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const dodaj = (sql, v) => { p.push(v); uslovi.push(sql.replace('?', `$${p.length}`)); };
 
   const tekst = String(req.query.q || '').trim();
-  if (tekst && !/^BD-\d+$/i.test(tekst)) {
+  if (tekst) {
     const oem = normOem(tekst);
     // Pojmovi pretrage moraju se svi pojaviti (naziv, OEM, marka, model, generacija)
     const rijeci = normalizuj(tekst).replace(/prednje svjetlo/g, 'far').split(/\s+/).slice(0, 6);
@@ -135,11 +136,10 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   if (req.query.motor) sadrzi('d.motor', req.query.motor);
   if (req.query.gorivo) sadrzi('d.gorivo', req.query.gorivo);
   if (req.query.godiste) dodaj('d.godiste = ?', int(req.query.godiste));
-  const internetId = req.query.internet_id || (/^BD-\d+$/i.test(tekst) ? tekst : '');
-  if (internetId) {
-    const id = String(internetId).trim().replace(/^(BD-?|#)/i, '');
-    if (!/^\d+$/.test(id) || Number(id) > 2147483647) uslovi.push('FALSE');
-    else dodaj('d.id = ?', Number(id));
+  if (req.query.internet_id) {
+    const id = brojOglasa(req.query.internet_id);
+    if (id === null) uslovi.push('FALSE');
+    else dodaj('d.id = ?', id);
   }
   for (const k of atributi) {
     const vrijednost = k === 'interna_sifra' ? req.query.sifra || req.query.interna_sifra : req.query[k];

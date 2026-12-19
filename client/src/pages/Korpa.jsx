@@ -1,3 +1,4 @@
+import { internetId } from '../../../internet-id.mjs';
 // Korpa: dijelovi grupisani po otpadu. Narudžba se šalje svakom otpadu posebno.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -87,7 +88,7 @@ export default function Korpa() {
                     <div className="stavka-slika">{d.slika ? <img src={d.slika} alt="" /> : <I.Dio />}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Link to={`/dio/${d.id}`} style={{ color: 'inherit', fontWeight: 500 }}>{d.naziv}</Link>
-                      <div className="tiho malo">BD-{d.id}{d.vozilo && ` · ${d.vozilo}`}{d.oem ? ` · ${d.oem}` : ''}</div>
+                      <div className="tiho malo">ID {internetId(d.id)}{d.vozilo && ` · ${d.vozilo}`}{d.oem ? ` · ${d.oem}` : ''}</div>
                     </div>
                     <b style={{ whiteSpace: 'nowrap' }}>{cijena(d.cijena_km)}</b>
                     <button className="ikona-dugme" onClick={() => izbaciIzKorpe(d.id)} aria-label="Ukloni"><I.Zatvori /></button>

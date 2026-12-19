@@ -62,7 +62,7 @@ export default function Pretraga({ pocetna = false }) {
         {unos('model', 'Model', 'npr. Golf', { list: 'bd-modeli' })}
         <datalist id="bd-modeli">{[...new Set(modeli.map(v => v.model).filter(Boolean))].map(m => <option key={m} value={m} />)}</datalist>
         {unos('sifra', 'Šifra u otpadu', 'npr. C4JG')}
-        {unos('internet_id', 'Internet ID', 'npr. BD-12345')}
+        {unos('internet_id', 'Internet ID', 'npr. K7M2')}
       </div>
       {!pocetna && <div id="detalji-pretrage">
         <div className="bd-polja bd-detalji">
