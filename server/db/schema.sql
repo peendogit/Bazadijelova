@@ -295,3 +295,12 @@ ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS uvoz_otisak TEXT;
 
 -- Dijelovi bez prepoznate marke se pri sljedećoj sinhronizaciji ponovo obrade (npr. poslije dodavanja "VW" = Volkswagen)
 UPDATE dijelovi SET uvoz_otisak = NULL WHERE marka_id IS NULL AND uvoz_otisak IS NOT NULL;
+
+-- Prodaja na sajtu ima prednost nad stanjem uvezenim iz programa.
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS prodan_na_sajtu BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS idx_stavke_dio_nar ON narudzba_stavke(dio_id, narudzba_id);
+UPDATE dijelovi d SET prodan_na_sajtu = TRUE, status = 'prodan', azuriran = NOW()
+WHERE (NOT d.prodan_na_sajtu OR d.status <> 'prodan') AND EXISTS (
+  SELECT 1 FROM narudzba_stavke s JOIN narudzbe n ON n.id = s.narudzba_id
+  WHERE s.dio_id = d.id AND n.otpad_id = d.otpad_id AND n.status IN ('potvrdjena','poslana','zavrsena')
+);

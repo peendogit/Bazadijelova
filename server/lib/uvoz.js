@@ -165,37 +165,45 @@ function broj(v) {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpuno = false, napredak } = {}) {
+export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpuno = false, potvrdjenoPrazno = false, napredak } = {}) {
   const kat = await ucitajKatalog(db);
   const tipovi = await ucitajTipove(db);
   const rez = { novih: 0, azuriranih: 0, nepromijenjenih: 0, prodanih: 0, gresaka: 0, preko_limita: 0, greske: [] };
   // Besplatni paket: ograničen broj aktivnih dijelova
   const paket = await stanjePaketa(otpadId, db);
   let slobodno = paket.slobodno;
-  const { rows: aktivne } = await db.query(
-    `SELECT vanjska_sifra FROM dijelovi WHERE otpad_id = $1 AND status = 'aktivan' AND vanjska_sifra IS NOT NULL`, [otpadId]);
-  const aktivneSifre = new Set(aktivne.map((a) => a.vanjska_sifra));
   // šta već imamo: šifra → otisak i status (nepromijenjeni dijelovi se preskaču)
   const { rows: postojeci } = await db.query(
-    `SELECT vanjska_sifra, uvoz_otisak, status FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL AND uvoz_otisak IS NOT NULL`, [otpadId]);
+    `SELECT vanjska_sifra, uvoz_otisak, status, prodan_na_sajtu FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL`, [otpadId]);
   const otisci = new Map(postojeci.map((p) => [p.vanjska_sifra, p]));
+  const aktivneSifre = new Set();
+  if (!potpuno && !paket.pro) {
+    for (const dio of postojeci) if (dio.status === 'aktivan') aktivneSifre.add(dio.vanjska_sifra);
+  }
   if (potpuno && !paket.pro) {
     // Cijelo stanje stiže u uvozu: limit se računa samo na dijelove iz uvoza + ručno unesene (bez šifre)
     const { rows: [{ n }] } = await db.query(
       `SELECT COUNT(*)::int n FROM dijelovi WHERE otpad_id = $1 AND status = 'aktivan' AND vanjska_sifra IS NULL`, [otpadId]);
     slobodno = Math.max(0, paket.limit - n);
-    aktivneSifre.clear();
+
   }
-  const videneSifre = [];
+  const videneSifre = new Set();
 
   for (const [i, sirovo] of redovi.entries()) {
     if (napredak && i % 1000 === 0) napredak(i, redovi.length);
-    const r = normalizujRed(sirovo);
+    const r = normalizujRed(sirovo || {});
     const brojReda = i + 2; // +1 zaglavlje, +1 jer redovi počinju od 1
+    // Svi pozivaoci upisuju u transakciji. Prekini prije označavanja odsutnih dijelova.
+    if (potpuno && !r.naziv) {
+      throw Object.assign(new Error(`Red ${brojReda}: nema naziva dijela. Cijeli uvoz je poništen.`), { status: 400 });
+    }
     if (!r.naziv) { rez.gresaka++; rez.greske.push(`Red ${brojReda}: nema naziva dijela`); continue; }
     const cijena = broj(r.cijena) ?? 0; // bez cijene = "cijena na upit"
 
     const sifra = r.sifra || `${normOem(r.oem)}-${slugify(r.naziv)}`.slice(0, 120);
+    if (potpuno && videneSifre.has(sifra)) {
+      throw Object.assign(new Error(`Red ${brojReda}: ponovljena šifra dijela. Uvoz je poništen.`), { status: 400 });
+    }
     const marka = nadjiMarku(kat, r.marka);
     const genId = nadjiGeneraciju(kat, marka?.id, r);
     const tip = (r.tip && nadjiTip(tipovi, r.tip)) || nadjiTip(tipovi, r.naziv);
@@ -203,12 +211,12 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const stanjeSirovo = String(r.stanje || 'B').toUpperCase();
     const stanje = ['A', 'B', 'C', 'N'].includes(stanjeSirovo[0]) ? stanjeSirovo[0] : 'B';
     const kolicina = Math.max(0, Math.round(broj(r.kolicina) ?? 1));
-    if (kolicina > 0 && !aktivneSifre.has(sifra)) {
+    if (kolicina > 0 && !otisci.get(sifra)?.prodan_na_sajtu && !aktivneSifre.has(sifra)) {
       if (slobodno <= 0) { rez.preko_limita++; continue; }
       slobodno--;
       aktivneSifre.add(sifra);
     }
-    videneSifre.push(sifra);
+    videneSifre.add(sifra);
     const slike = Array.isArray(r.slike)
       ? r.slike
       : String(r.slike || '').split(/[|\s,]+/).filter((u) => /^https?:\/\//.test(u));
@@ -219,7 +227,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const otisak = crypto.createHash('sha1').update(JSON.stringify(parametri)).digest('base64').slice(0, 22);
     const bilo = otisci.get(sifra);
     if (bilo && bilo.uvoz_otisak === otisak &&
-        (kolicina > 0 ? bilo.status === 'aktivan' : bilo.status === 'prodan')) {
+        (kolicina > 0 && !bilo.prodan_na_sajtu ? bilo.status === 'aktivan' : bilo.status === 'prodan')) {
       rez.nepromijenjenih++;
       continue;
     }
@@ -235,7 +243,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
          slike = CASE WHEN array_length(EXCLUDED.slike, 1) > 0 THEN EXCLUDED.slike ELSE dijelovi.slike END,
          opis = EXCLUDED.opis, tip_id = EXCLUDED.tip_id,
          tezina_kg = COALESCE(EXCLUDED.tezina_kg, dijelovi.tezina_kg),
-         status = EXCLUDED.status,
+         status = CASE WHEN dijelovi.prodan_na_sajtu THEN 'prodan' ELSE EXCLUDED.status END,
          uvoz_otisak = EXCLUDED.uvoz_otisak,
          azuriran = NOW()
        RETURNING (xmax = 0) AS nov`,
@@ -244,11 +252,11 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     red.nov ? rez.novih++ : rez.azuriranih++;
   }
 
-  if (potpuno && videneSifre.length) {
+  if (potpuno && (videneSifre.size || potvrdjenoPrazno)) {
     const { rowCount } = await db.query(
-      `UPDATE dijelovi SET status = 'prodan', azuriran = NOW()
-       WHERE otpad_id = $1 AND status = 'aktivan' AND vanjska_sifra IS NOT NULL AND NOT (vanjska_sifra = ANY($2))`,
-      [otpadId, videneSifre]
+      `UPDATE dijelovi SET status = 'prodan', kolicina = 0, uvoz_otisak = NULL, azuriran = NOW()
+       WHERE otpad_id = $1 AND (status = 'aktivan' OR kolicina > 0) AND vanjska_sifra IS NOT NULL AND NOT (vanjska_sifra = ANY($2::text[]))`,
+      [otpadId, [...videneSifre]]
     );
     rez.prodanih = rowCount;
   }

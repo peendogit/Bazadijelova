@@ -44,23 +44,46 @@ export function mapirajDio(p, baza) {
   };
 }
 
-async function povuciSve(url, kljuc, napredak) {
+export async function povuciSve(url, kljuc, napredak, zahtjev = fetch) {
   const baza = url.replace(/\/+$/, '');
   const sve = [];
   let after = 0;
   for (let i = 0; i < 400; i++) {
-    const res = await fetch(`${baza}/shop-api/parts?after=${after}&limit=${STRANA}`, {
+    const res = await zahtjev(`${baza}/shop-api/parts?after=${after}&limit=${STRANA}`, {
       headers: { 'X-Api-Key': kljuc }, signal: AbortSignal.timeout(60000),
     });
     if (res.status === 401) throw new Error('Program odbija API ključ (provjerite SHOP_API_KEY).');
     if (!res.ok) throw new Error(`Program je vratio grešku ${res.status}.`);
     const d = await res.json();
-    for (const p of d.items || []) sve.push(mapirajDio(p, baza));
+    if (!Array.isArray(d?.items) || !Object.hasOwn(d, 'next')) throw new Error('Nepotpuna stranica iz programa.');
+    let zadnji = after;
+    for (const p of d.items) {
+      const id = Number(p?.id);
+      if (!Number.isSafeInteger(id) || id <= zadnji || typeof p.available !== 'boolean') {
+        throw new Error('Neispravan redoslijed ili stanje dijelova iz programa.');
+      }
+      zadnji = id;
+      sve.push(mapirajDio(p, baza));
+    }
     if (napredak) napredak(sve.length);
-    if (!d.next) break;
+    if (d.next === null) {
+      if (!sve.length) {
+        const provjera = await zahtjev(`${baza}/shop-api/health`, {
+          headers: { 'X-Api-Key': kljuc }, signal: AbortSignal.timeout(15000),
+        });
+        const stanje = provjera.ok && await provjera.json();
+        if (!stanje?.ok || stanje.inStock !== 0 || stanje.problems?.length) {
+          throw new Error('Prazno stanje nije potvrđeno. Stanje nije mijenjano.');
+        }
+      }
+      return sve;
+    }
+    if (!Number.isSafeInteger(d.next) || d.next <= after || d.next < zadnji) {
+      throw new Error('Neispravan nastavak spiska dijelova.');
+    }
     after = d.next;
   }
-  return sve;
+  throw new Error('Spisak nije završen nakon 400 stranica. Stanje nije mijenjano.');
 }
 
 // Sinhronizacije u toku: otpadId → { faza, uradjeno, ukupno, pocela }
@@ -85,10 +108,9 @@ async function sinhronizuj(otpadId, st) {
   if (!o?.izvor_url || !o.izvor_kljuc) throw new Error('Program nije povezan.');
   try {
     const redovi = await povuciSve(o.izvor_url, o.izvor_kljuc, (n) => { st.uradjeno = n; });
-    if (!redovi.length) throw new Error('Program nije vratio nijedan dio. Stanje nije mijenjano.');
     st.faza = 'upis'; st.uradjeno = 0; st.ukupno = redovi.length;
     const rez = await transakcija((db) => uveziDijelove(db, o.id, redovi, {
-      izvor: 'program', potpuno: true, napredak: (i, n) => { st.uradjeno = i; st.ukupno = n; },
+      izvor: 'program', potpuno: true, potvrdjenoPrazno: !redovi.length, napredak: (i, n) => { st.uradjeno = i; st.ukupno = n; },
     }));
     await q(`UPDATE otpadi SET izvor_zadnje = NOW(), izvor_greska = NULL WHERE id = $1`, [o.id]);
     await potvrdiStanje(o.id);

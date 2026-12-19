@@ -1,3 +1,4 @@
+import { promijeniStatus } from '../lib/prodaja.js';
 // Panel otpada: dijelovi, upiti, narudžbe, profil, uvoz zaliha
 import { Router } from 'express';
 import multer from 'multer';
@@ -349,7 +350,7 @@ r.put('/dijelovi/:id', asyncH(async (req, res) => {
   const { rows: [d] } = await q(
     `UPDATE dijelovi SET marka_id=$3, generacija_id=$4, kategorija_id=$5, naziv=$6, oem=$7, oem_norm=$8, stanje=$9,
        km=$10, godiste=$11, motor=$12, gorivo=$13, vin_donora=$14, cijena_km=$15, kolicina=$16, slike=$17, opis=$18,
-       vanjska_sifra=$19, status=$20, tip_id=$21, tezina_kg=$22, azuriran=NOW()
+       vanjska_sifra=$19, status=CASE WHEN prodan_na_sajtu THEN 'prodan' ELSE $20 END, tip_id=$21, tezina_kg=$22, azuriran=NOW()
      WHERE id = $1 AND otpad_id = $2 RETURNING *`,
     [int(req.params.id), otpadId(req), ...v, status, await tipZa(b), tezina(b.tezina_kg)]
   );
@@ -400,30 +401,7 @@ r.put('/narudzbe/:id', asyncH(async (req, res) => {
   const { status } = req.body || {};
   if (!['nova', 'potvrdjena', 'poslana', 'zavrsena', 'otkazana'].includes(status))
     return res.status(400).json({ greska: 'Nepoznat status.' });
-  const n = await transakcija(async (db) => {
-    const { rows: [staro] } = await db.query(
-      `SELECT status FROM narudzbe WHERE id = $1 AND otpad_id = $2 FOR UPDATE`, [int(req.params.id), otpadId(req)]);
-    if (!staro) return null;
-    const { rows: [n] } = await db.query(
-      `UPDATE narudzbe SET status = $3 WHERE id = $1 AND otpad_id = $2 RETURNING *`,
-      [int(req.params.id), otpadId(req), status]);
-    const prodaja = (s) => ['potvrdjena', 'poslana', 'zavrsena'].includes(s);
-    if (prodaja(staro.status) !== prodaja(status)) {
-      const { rows: dijelovi } = await db.query(
-        `SELECT d.id, d.status, d.kolicina FROM narudzba_stavke s
-         JOIN dijelovi d ON d.id = s.dio_id
-         WHERE s.narudzba_id = $1 AND d.otpad_id = $2 ORDER BY d.id FOR UPDATE OF d`,
-        [n.id, otpadId(req)]);
-      if (prodaja(status) && dijelovi.some(d => d.status !== 'aktivan' || d.kolicina <= 0)) {
-        throw Object.assign(new Error('Dio više nije dostupan za prodaju.'), { status: 409 });
-      }
-      await db.query(
-        `UPDATE dijelovi SET status = $2, azuriran = NOW()
-         WHERE id = ANY($1::int[]) AND otpad_id = $3 AND kolicina > 0`,
-        [dijelovi.map(d => d.id), prodaja(status) ? 'prodan' : 'aktivan', otpadId(req)]);
-    }
-    return n;
-  });
+  const n = await transakcija(db => promijeniStatus(db, int(req.params.id), otpadId(req), status));
   if (!n) return res.status(404).json({ greska: 'Narudžba nije pronađena.' });
   res.json(n);
 }));
