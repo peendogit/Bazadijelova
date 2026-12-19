@@ -33,7 +33,7 @@ export function ListaDijelova({ fiksno = {} }) {
   return (
     <>
       <Pretraga key={sp.toString() + ':' + valuta} />
-      <section>
+      <section id="rezultati-pretrage">
         <div className="traka">
           <span className="tiho" aria-live="polite">{podaci ? `${podaci.ukupno.toLocaleString('bs-BA')} ${podaci.ukupno % 10 === 1 && podaci.ukupno % 100 !== 11 ? 'rezultat' : 'rezultata'}` : ' '}</span>
           <select className="unos" style={{ width: 'auto' }} value={filteri.sort} onChange={(e) => postavi({ sort: e.target.value })}>

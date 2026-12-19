@@ -20,8 +20,6 @@ export default function Pretraga({ pocetna = false }) {
     const v = pocetna ? '' : sp.get(k) || '';
     return [k, v && ['min','max'].includes(k) ? String(cijena(Number(v) * faktor)) : v];
   })));
-  const aktivni = polja.slice(4).filter(k => f[k]).length;
-  const [otvoreno, otvori] = useState(() => sp.has('detaljno'));
   useEffect(() => {
     api('/tipovi').then(setTipovi).catch(() => {});
     if (!pocetna) api('/kategorije').then(setGrupe).catch(() => setGreska('Grupe dijelova nisu učitane.'));
@@ -33,16 +31,15 @@ export default function Pretraga({ pocetna = false }) {
   const promijeni = k => e => setF({ ...f, [k]: e.target.value,
     ...(['marka','model'].includes(k) ? { generacija: '' } : {}) });
   const unos = (k, naziv, primjer, props = {}) => (
-    <label>{naziv}<input className="unos" type="search" onInvalid={() => otvori(true)} placeholder={primjer} value={f[k]} onChange={promijeni(k)} {...props} /></label>
+    <label>{naziv}<input className="unos" type="search" placeholder={primjer} value={f[k]} onChange={promijeni(k)} {...props} /></label>
   );
-  function trazi(detaljno) {
+  function trazi(detaljno = false) {
     const params = {};
     for (const k of pocetna ? osnovna : polja) {
       if (f[k].trim()) params[k] = f[k].trim();
     }
     if (pocetna) {
-      if (detaljno) params.detaljno = '1';
-      nav('/dijelovi' + qs(params));
+      nav('/dijelovi' + qs(params) + (detaljno ? '' : '#rezultati-pretrage'));
       return;
     }
     if (sp.get('sort')) params.sort = sp.get('sort');
@@ -50,13 +47,12 @@ export default function Pretraga({ pocetna = false }) {
       params[k] = Number(params[k]) === cijena(Number(sp.get(k)) * faktor) && sp.get(k)
         ? sp.get(k) : String(cijena(Number(params[k]) / faktor));
     }
-    otvori(false);
     postavi(params);
-    window.scrollTo(0, 0);
+    requestAnimationFrame(() => document.getElementById('rezultati-pretrage')?.scrollIntoView());
   }
   const stanja = f.stanje.split(',').filter(Boolean);
   return (
-    <form className="kartica bd-pretraga" onSubmit={e => { e.preventDefault(); trazi(false); }}>
+    <form className="kartica bd-pretraga" onSubmit={e => { e.preventDefault(); trazi(); }}>
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
       <div className="bd-polja">
         {unos('oem', 'Kataloški broj', 'npr. 5K1941005')}
@@ -66,7 +62,7 @@ export default function Pretraga({ pocetna = false }) {
         <datalist id="bd-modeli">{[...new Set(modeli.map(v => v.model).filter(Boolean))].map(m => <option key={m} value={m} />)}</datalist>
         {unos('sifra', 'Interna šifra', 'Šifra u otpadu')}
       </div>
-      {!pocetna && <div id="detalji-pretrage" hidden={!otvoreno}>
+      {!pocetna && <div id="detalji-pretrage">
         <div className="bd-polja bd-detalji">
           <label>Marka<select className="unos" value={f.marka} onChange={promijeni('marka')}>
             <option value="">Sve marke</option>
@@ -96,13 +92,12 @@ export default function Pretraga({ pocetna = false }) {
       </div>}
       {greska && <div className="greska">{greska}</div>}
       <div className="bd-akcije">
-        <button type="button" className="dugme sekundarno" aria-expanded={pocetna ? undefined : otvoreno}
-          onClick={() => pocetna ? trazi(true) : otvori(!otvoreno)}>
-          <Filter />{!pocetna && otvoreno ? 'Sakrij detalje' : 'Detaljna pretraga'}{!otvoreno && aktivni > 0 && ` (${aktivni})`}
-        </button>
+        {pocetna && <button type="button" className="dugme sekundarno" onClick={() => trazi(true)}>
+          <Filter />Detaljna pretraga
+        </button>}
         <button type="button" className="bd-reset" onClick={() => {
           setF(Object.fromEntries(polja.map(k => [k,''])));
-          if (!pocetna) { otvori(false); postavi({}); }
+          if (!pocetna) postavi({});
         }}>Poništi sve</button>
         <button className="dugme" type="submit"><Lupa />Traži</button>
       </div>

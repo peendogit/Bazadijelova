@@ -31,8 +31,11 @@ function Zasticeno({ uloge, children }) {
 
 export default function App() {
   const { poruka } = useApp();
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#rezultati-pretrage') document.getElementById('rezultati-pretrage')?.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [pathname, hash]);
 
   return (
     <>

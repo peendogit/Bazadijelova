@@ -8,7 +8,7 @@
   --tekst: #1d2433;
   --siva: #6b7385;
   --siva-svijetla: #9aa1b0;
-  --pozadina: #eef1f5;
+  --pozadina: #fff;
   --kartica: #ffffff;
   --polje: #f3f6f9;
   --linija: #e3e7ee;
@@ -19,10 +19,11 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Exo 2 Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: var(--pozadina);
   color: var(--tekst);
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -461,3 +462,9 @@ code { background: var(--polje); padding: 1px 6px; border-radius: 5px; font-size
 .kontakt-poruke a:first-child { background: #08734d; }
 .kontakt-poruke a:last-child { background: #6552ac; }
 .kontakt-poruke a:hover { filter: brightness(.9); }
+
+h1, h2, h3, .logo, .logo b, .cijena, .velika-cijena { font-weight: 850; }
+.dugme, .bd-link, .bd-reset, .dio-naziv, .bd-polja label, .bd-stanja legend { font-weight: 720; }
+.bd-polja .unos { background: #fff; border-color: #ccd4df; font-weight: 550; }
+.bd-pretraga { border: 1px solid var(--linija); }
+#rezultati-pretrage { scroll-margin-top: 82px; }
