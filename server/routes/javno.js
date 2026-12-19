@@ -89,7 +89,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 
 const POLJA_LISTE = `
   d.id, d.naziv, d.oem, d.stanje, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
-  d.slike[1] AS slika, (d.izdvojen_do > NOW()) AS izdvojen, m.naziv marka, mo.naziv model, g.naziv generacija, g.id generacija_id,
+  d.slike[1] AS slika, (d.izdvojen_do > NOW()) AS izdvojen, m.naziv marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id,
   k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
 const SPOJEVI = `
@@ -100,6 +100,15 @@ const SPOJEVI = `
   LEFT JOIN modeli mo ON mo.id = g.model_id
   LEFT JOIN kategorije k ON k.id = d.kategorija_id`;
 
+const sinonimi = [
+  ['far','prednje svjetlo','prednje svetlo'], ['retrovizor','ogledalo'],
+  ['branik','odbojnik'], ['hauba','poklopac motora'],
+  ['lijevi','lijeva','lijevo','levi','leva','levo'], ['desni','desna','desno'],
+  ['mjenjac','menjac'], ['svjetlo','svetlo'], ['vw','volkswagen'],
+];
+const normalizuj = s => s.toLowerCase().replace(/[čć]/g,'c').replace(/š/g,'s').replace(/ž/g,'z').replace(/đ/g,'dj');
+const bezKvacica = sql => `replace(translate(lower(${sql}), 'čćšž', 'ccsz'), 'đ', 'dj')`;
+
 r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const uslovi = [AKTIVAN];
   const p = [];
@@ -109,19 +118,19 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   if (tekst) {
     const oem = normOem(tekst);
     // Pojmovi pretrage moraju se svi pojaviti (naziv, OEM, marka, model, generacija)
-    const rijeci = tekst.split(/\s+/).filter(Boolean).slice(0, 6);
-    const dijelovi = rijeci.map((w) => {
-      p.push(`%${w}%`);
-      const i = `$${p.length}`;
-      return `(d.naziv ILIKE ${i} OR d.oem ILIKE ${i} OR m.naziv ILIKE ${i} OR mo.naziv ILIKE ${i} OR g.naziv ILIKE ${i} OR d.motor ILIKE ${i})`;
+    const rijeci = normalizuj(tekst).replace(/prednje svjetlo/g, 'far').split(/\s+/).slice(0, 6);
+    const dijelovi = rijeci.map(w => {
+      const opcije = sinonimi.find(grupa => grupa.includes(w)) || [w];
+      p.push(opcije.map(x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%'));
+      return `${bezKvacica("concat_ws(' ', d.naziv, d.oem, m.naziv, mo.naziv, g.naziv, d.model_izvora, d.motor)")} LIKE ANY($${p.length}::text[])`;
     });
     let sql = `(${dijelovi.join(' AND ')})`;
     if (oem.length >= 5 && /\d/.test(oem)) { p.push(`%${oem}%`); sql = `(${sql} OR d.oem_norm LIKE $${p.length})`; }
     uslovi.push(sql);
   }
   if (req.query.oem) dodaj('d.oem_norm LIKE ?', `%${normOem(req.query.oem)}%`);
-  const sadrzi = (kolona, vrijednost) => dodaj(`strpos(lower(${kolona}), lower(?)) > 0`, String(vrijednost).trim());
-  if (req.query.model) sadrzi("concat_ws(' ', m.naziv, mo.naziv, g.naziv, g.kod)", req.query.model);
+  const sadrzi = (kolona, vrijednost) => dodaj(`strpos(${bezKvacica(kolona)}, ?) > 0`, normalizuj(String(vrijednost).trim()));
+  if (req.query.model) sadrzi("concat_ws(' ', m.naziv, mo.naziv, g.naziv, g.kod, d.model_izvora)", req.query.model);
   if (req.query.motor) sadrzi('d.motor', req.query.motor);
   if (req.query.gorivo) sadrzi('d.gorivo', req.query.gorivo);
   if (req.query.godiste) dodaj('d.godiste = ?', int(req.query.godiste));
@@ -136,7 +145,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   if (req.query.generacija) dodaj('d.generacija_id = ?', int(req.query.generacija));
   if (req.query.kategorija) dodaj('k.slug = ?', String(req.query.kategorija));
   if (req.query.otpad) dodaj('o.slug = ?', String(req.query.otpad));
-  if (req.query.grad) dodaj('o.grad ILIKE ?', String(req.query.grad));
+  if (req.query.grad) sadrzi('o.grad', req.query.grad);
   if (req.query.stanje) dodaj('d.stanje = ANY(?)', String(req.query.stanje).split(','));
   if (req.query.min) dodaj('d.cijena_km >= ?', Number(req.query.min));
   if (req.query.max) dodaj('d.cijena_km <= ?', Number(req.query.max));
@@ -172,7 +181,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
 
 r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
   const { rows: [dio] } = await q(`
-    SELECT d.*, ${TEZINA} tezina, (SELECT naziv FROM tipovi_dijelova WHERE id = d.tip_id) tip, m.naziv marka, m.slug marka_slug, mo.naziv model, g.naziv generacija, g.od_god, g.do_god,
+    SELECT d.*, ${TEZINA} tezina, (SELECT naziv FROM tipovi_dijelova WHERE id = d.tip_id) tip, m.naziv marka, m.slug marka_slug, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.od_god, g.do_god,
            k.naziv kategorija, k.slug kategorija_slug,
            json_build_object('id', o.id, 'naziv', o.naziv, 'slug', o.slug, 'grad', o.grad, 'adresa', o.adresa,
              'telefon', o.telefon, 'email', o.email, 'lat', o.lat, 'lng', o.lng, 'opis', o.opis,

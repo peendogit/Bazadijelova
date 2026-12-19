@@ -26,8 +26,11 @@ export default function Dio() {
   if (greska) return <div className="greska">{greska}</div>;
   if (!d) return <Ucitavanje />;
   const o = d.otpad_info;
+  const tel = String(o.telefon || '').replace(/[\s().-]/g, '').replace(/^00/, '+');
+  const broj = /^\+[1-9]\d{7,14}$/.test(tel) ? tel.slice(1) : null;
+  const poruka = encodeURIComponent(`Pozdrav, zanima me ${d.naziv}. ${window.location.origin}/dio/${d.id}`);
   const dostupan = d.status === 'aktivan' && d.kolicina > 0;
-  const vozilo = [d.marka, d.generacija].filter(Boolean).join(' ');
+  const vozilo = [d.marka, d.generacija || d.model].filter(Boolean).join(' ');
 
   return (
     <>
@@ -59,7 +62,7 @@ export default function Dio() {
           <div className="kartica kartica-tijelo">
             <Stanje s={d.stanje} />
             <h1 style={{ marginTop: 8, marginBottom: 2 }}>{d.naziv}</h1>
-            <div className="tiho">{vozilo}{d.godiste ? ` · ${d.godiste}` : ''}</div>
+            <div className="tiho">{[vozilo, d.godiste].filter(Boolean).join(' · ')}</div>
             <div className={`velika-cijena ${d.cijena_km > 0 ? '' : 'na-upit'}`} style={{ marginTop: 12 }}>{cijenaDijela(d.cijena_km)}</div>
             {!dostupan && <div className="greska">Dio nije dostupan.</div>}
             <div className="akcije">
@@ -99,7 +102,11 @@ export default function Dio() {
                 <Zvjezdice ocjene={o.ocjene} malo />
                 {o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
                 <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
-                {o.telefon && <div className="red-info"><I.Telefon /><a href={`tel:${o.telefon}`}>{o.telefon}</a></div>}
+                {o.telefon && <div className="red-info"><I.Telefon /><a href={`tel:${o.telefon}`}>Pozovi {o.telefon}</a></div>}
+                {broj && <div className="kontakt-poruke">
+                  <a className="dugme malo" href={`https://wa.me/${broj}?text=${poruka}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                  <a className="dugme malo" href={`viber://chat?number=%2B${broj}`}>Viber</a>
+                </div>}
                 {d.postarina?.length > 0 ? (
                   <div className="red-info" style={{ alignItems: 'flex-start' }}><I.Kamion />
                     <div style={{ flex: 1 }}>

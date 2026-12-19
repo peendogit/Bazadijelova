@@ -100,6 +100,7 @@ function nadjiGeneraciju(kat, markaId, r) {
   if (!markaId) return null;
   const godina = parseInt(r.godiste, 10);
   let kandidati = kat.gens.filter((g) => g.marka_id === markaId);
+  if (!r.model && !r.generacija) return null;
   const tekst = slugify(`${r.model || ''} ${r.generacija || ''}`);
   if (r.generacija) {
     const kod = String(r.generacija).toUpperCase();
@@ -114,7 +115,7 @@ function nadjiGeneraciju(kat, markaId, r) {
       return sm === m || sm.includes(m) || m.includes(sm) || slugify(g.naziv).includes(m);
     });
     if (poModelu.length) kandidati = poModelu;
-    else if (!r.generacija) return null;
+    else return null;
   }
   if (Number.isFinite(godina)) {
     const poGodini = kandidati.filter((g) => godina >= g.od_god && godina <= g.do_god);
@@ -224,7 +225,10 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const parametri = [otpadId, sifra, marka?.id || null, genId, katId, r.naziv, r.oem || null, normOem(r.oem) || null,
        stanje, broj(r.km), broj(r.godiste), r.motor || null, r.gorivo || null, r.vin || null,
        cijena, kolicina, slike, r.opis || null, kolicina > 0 ? 'aktivan' : 'prodan', tip?.id || null, broj(r.tezina)];
-    const otisak = crypto.createHash('sha1').update(JSON.stringify(parametri)).digest('base64').slice(0, 22);
+    // Ne mijenjaj otiske već povezanih dijelova pri prvoj sinhronizaciji.
+    const modelIzvora = genId ? null : r.model || null;
+    const podaciZaOtisak = modelIzvora ? [...parametri, modelIzvora] : parametri;
+    const otisak = crypto.createHash('sha1').update(JSON.stringify(podaciZaOtisak)).digest('base64').slice(0, 22);
     const bilo = otisci.get(sifra);
     if (bilo && bilo.uvoz_otisak === otisak &&
         (kolicina > 0 && !bilo.prodan_na_sajtu ? bilo.status === 'aktivan' : bilo.status === 'prodan')) {
@@ -233,8 +237,8 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     }
     const { rows: [red] } = await db.query(
       `INSERT INTO dijelovi (otpad_id, vanjska_sifra, marka_id, generacija_id, kategorija_id, naziv, oem, oem_norm,
-         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak, model_izvora)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
        ON CONFLICT (otpad_id, vanjska_sifra) DO UPDATE SET
          marka_id = EXCLUDED.marka_id, generacija_id = EXCLUDED.generacija_id, kategorija_id = EXCLUDED.kategorija_id,
          naziv = EXCLUDED.naziv, oem = EXCLUDED.oem, oem_norm = EXCLUDED.oem_norm, stanje = EXCLUDED.stanje,
@@ -244,10 +248,10 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
          opis = EXCLUDED.opis, tip_id = EXCLUDED.tip_id,
          tezina_kg = COALESCE(EXCLUDED.tezina_kg, dijelovi.tezina_kg),
          status = CASE WHEN dijelovi.prodan_na_sajtu THEN 'prodan' ELSE EXCLUDED.status END,
-         uvoz_otisak = EXCLUDED.uvoz_otisak,
+         uvoz_otisak = EXCLUDED.uvoz_otisak, model_izvora = EXCLUDED.model_izvora,
          azuriran = NOW()
        RETURNING (xmax = 0) AS nov`,
-      [...parametri, otisak]
+      [...parametri, otisak, modelIzvora]
     );
     red.nov ? rez.novih++ : rez.azuriranih++;
   }

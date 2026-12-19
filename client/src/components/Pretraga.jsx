@@ -13,6 +13,7 @@ export default function Pretraga({ pocetna = false }) {
   const nav = useNavigate();
   const { valuta, faktor } = useApp();
   const [vozila, setVozila] = useState([]);
+  const [tipovi, setTipovi] = useState([]);
   const [grupe, setGrupe] = useState([]);
   const [greska, setGreska] = useState('');
   const [f, setF] = useState(() => Object.fromEntries(polja.map(k => {
@@ -22,6 +23,7 @@ export default function Pretraga({ pocetna = false }) {
   const aktivni = polja.slice(4).filter(k => f[k]).length;
   const [otvoreno, otvori] = useState(() => sp.has('detaljno'));
   useEffect(() => {
+    api('/tipovi').then(setTipovi).catch(() => {});
     if (!pocetna) api('/kategorije').then(setGrupe).catch(() => setGreska('Grupe dijelova nisu učitane.'));
     api('/vozila').then(setVozila).catch(() => setGreska('Prijedlozi vozila nisu učitani. Model možete upisati ručno.'));
   }, [pocetna]);
@@ -58,7 +60,8 @@ export default function Pretraga({ pocetna = false }) {
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
       <div className="bd-polja">
         {unos('oem', 'Kataloški broj', 'npr. 5K1941005')}
-        {unos('q', 'Naziv dijela', 'npr. lijevi far')}
+        {unos('q', 'Naziv dijela', 'npr. lijevi far', { list: 'bd-tipovi', autoComplete: 'off' })}
+        <datalist id="bd-tipovi">{tipovi.map(t => <option key={t.id} value={t.naziv} />)}</datalist>
         {unos('model', 'Model', 'npr. Golf', { list: 'bd-modeli' })}
         <datalist id="bd-modeli">{[...new Set(modeli.map(v => v.model).filter(Boolean))].map(m => <option key={m} value={m} />)}</datalist>
         {unos('sifra', 'Interna šifra', 'Šifra u otpadu')}

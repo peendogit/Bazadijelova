@@ -304,3 +304,6 @@ WHERE (NOT d.prodan_na_sajtu OR d.status <> 'prodan') AND EXISTS (
   SELECT 1 FROM narudzba_stavke s JOIN narudzbe n ON n.id = s.narudzba_id
   WHERE s.dio_id = d.id AND n.otpad_id = d.otpad_id AND n.status IN ('potvrdjena','poslana','zavrsena')
 );
+
+-- Model iz programa za oglase bez pouzdano određene generacije.
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS model_izvora TEXT;

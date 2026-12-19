@@ -449,3 +449,15 @@ code { background: var(--polje); padding: 1px 6px; border-radius: 5px; font-size
   .bd-polja .unos { padding: 8px; }
 }
 @media(max-width: 370px) { .bd-polja { grid-template-columns: minmax(0,1fr); } }
+
+.dio-kartica .dio-slika { aspect-ratio: 6 / 5; }
+.dio-kartica .dio-slika img { object-fit: contain; background: #f4f6f9; }
+.dio-kartica .dio-naziv { overflow-wrap: anywhere; }
+.dio-naziv + .dio-vozilo { color: var(--plava-tamna); font-weight: 600; }
+.dio-kartica .dio-dno { flex-wrap: wrap; border-top: 1px solid var(--linija); margin-top: auto; }
+.dio-kartica .cijena { font-size: clamp(1rem, 1.65vw, 1.25rem); white-space: normal; }
+.dio-kartica .cijena.na-upit { font-size: .95rem; }
+.kontakt-poruke { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.kontakt-poruke a:first-child { background: #08734d; }
+.kontakt-poruke a:last-child { background: #6552ac; }
+.kontakt-poruke a:hover { filter: brightness(.9); }
