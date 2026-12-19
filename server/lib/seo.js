@@ -3,6 +3,7 @@
 import { q } from '../db/index.js';
 import { slugify, int } from './util.js';
 import { uEkavicu } from './ekavica.js';
+import { VIDLJIV } from './zivo.js';
 
 export function sajt(req) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').replace(/:\d+$/, '').replace(/^www\./, '');
@@ -26,7 +27,7 @@ async function podaci(putanja) {
     const { rows: [d] } = await q(`
       SELECT d.id, d.naziv, d.oem, d.cijena_km, d.stanje, d.km, d.godiste, d.status, d.slike, d.opis,
              m.naziv marka, g.naziv generacija, o.naziv otpad, o.grad
-      FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND o.odobren
+      FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
       LEFT JOIN marke m ON m.id = d.marka_id LEFT JOIN generacije g ON g.id = d.generacija_id WHERE d.id = $1`, [int(m[1])]);
     if (!d) return { status: 404, naslov: 'Dio nije pronađen' };
     const vozilo = [d.marka, d.generacija].filter(Boolean).join(' ');
@@ -133,9 +134,9 @@ export async function sitemap(req) {
   const [{ rows: marke }, { rows: gens }, { rows: otpadi }, { rows: dijelovi }] = await Promise.all([
     q(`SELECT slug FROM marke`),
     q(`SELECT DISTINCT d.generacija_id id FROM dijelovi d WHERE d.status = 'aktivan' AND d.generacija_id IS NOT NULL`),
-    q(`SELECT slug FROM otpadi WHERE odobren`),
+    q(`SELECT slug FROM otpadi o WHERE ${VIDLJIV()}`),
     q(`SELECT d.id, d.naziv, d.azuriran, m.naziv marka, g.naziv generacija FROM dijelovi d
-       JOIN otpadi o ON o.id = d.otpad_id AND o.odobren
+       JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
        LEFT JOIN marke m ON m.id = d.marka_id LEFT JOIN generacije g ON g.id = d.generacija_id
        WHERE d.status = 'aktivan' ORDER BY d.azuriran DESC LIMIT 45000`),
   ]);

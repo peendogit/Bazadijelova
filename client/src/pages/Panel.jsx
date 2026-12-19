@@ -1,7 +1,7 @@
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
 import { useEffect, useState, useCallback } from 'react';
 import { NavLink, Routes, Route, Link } from 'react-router-dom';
-import { api, qs, STANJA } from '../api.js';
+import { api, qs, STANJA, prije } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Modal, Ucitavanje } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
@@ -22,12 +22,14 @@ export default function Panel() {
         {profil.odobren && <Link to={`/otpad/${profil.slug}`} className="dugme obrub malo">Javna stranica →</Link>}
       </div>
       {!profil.odobren && <div className="info">Otpad čeka odobrenje. Dijelove već možete unositi, a kupcima će biti vidljivi nakon odobrenja.</div>}
+      {profil.odobren && <ZivoStanje zivo={profil.zivo} izvor={profil.izvor} />}
       <nav className="panel-tabovi">
         <NavLink to="/panel" end>Pregled</NavLink>
         <NavLink to="/panel/dijelovi">Dijelovi</NavLink>
         <NavLink to="/panel/narudzbe">Narudžbe{s.novih_narudzbi ? ` (${s.novih_narudzbi})` : ''}</NavLink>
         <NavLink to="/panel/upiti">Upiti{s.novih_upita ? ` (${s.novih_upita})` : ''}</NavLink>
         <NavLink to="/panel/zahtjevi">Tražim dio</NavLink>
+        <NavLink to="/panel/potraznja">Potražnja</NavLink>
         <NavLink to="/panel/posta">Brza pošta</NavLink>
         <NavLink to="/panel/uvoz">Uvoz zaliha</NavLink>
         <NavLink to="/panel/profil">Profil i dostava</NavLink>
@@ -36,6 +38,7 @@ export default function Panel() {
         <Route index element={<Pregled s={s} profil={profil} />} />
         <Route path="dijelovi" element={<PanelDijelovi onPromjena={osvjezi} pro={profil.paket.pro} />} />
         <Route path="zahtjevi" element={<PanelZahtjevi />} />
+        <Route path="potraznja" element={<PanelPotraznja />} />
         <Route path="posta" element={<StranicaPosta pausal={profil.dostava_cijena_km} />} />
         <Route path="narudzbe" element={<PanelNarudzbe onPromjena={osvjezi} />} />
         <Route path="upiti" element={<PanelUpiti onPromjena={osvjezi} />} />
@@ -333,6 +336,7 @@ function PanelNarudzbe({ onPromjena }) {
             </div>
             {(n.stavke || []).map((s) => <div key={s.id} className="malo">• {s.naziv}{s.oem ? ` (${s.oem})` : ''} · {cijena(s.cijena_km)}</div>)}
             {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
+            <ProgramStatus lista={n.program} />
             <div className="malo"><b>Ukupno {cijena(n.ukupno_km + n.dostava_km)}</b> <span className="tiho">· {new Date(n.kreiran).toLocaleString('bs-BA')}</span></div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
@@ -439,6 +443,7 @@ function PanelUvoz({ profil, onPromjena }) {
   return (
     <>
       <PoveziProgram izvor={profil.izvor} onPromjena={() => { ucitajUvoze(); onPromjena(); }} />
+      <RezervacijeProgram rez={profil.rezervacije} kljuc={kljuc} onPromjena={onPromjena} />
       <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
         <h2>Uvoz iz CSV / Excel fajla</h2>
         <p className="tiho malo" style={{ marginTop: 0 }}>
@@ -468,6 +473,8 @@ function PanelUvoz({ profil, onPromjena }) {
         <h2>Automatska sinhronizacija (API)</h2>
         <p className="tiho malo" style={{ marginTop: 0 }}>
           Program otpada (npr. vaš sistem za dijelove) može sam slati stanje, recimo svakih sat vremena, na ovu adresu.
+          Svaki poziv potvrđuje da je stanje živo. Ako program šalje samo promjene, neka bar jednom u {profil.zivo.sati} h pozove
+          <code> POST /api/uvoz/potvrda</code> (isti ključ), inače se dijelovi sakriju.
         </p>
         <label className="oznaka">API ključ</label>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -869,6 +876,240 @@ function PanelProfil({ profil, onSnimljeno }) {
       {greska && <div className="greska">{greska}</div>}
       <button className="dugme" style={{ marginTop: 14 }}>Snimi</button>
     </form>
+    </>
+  );
+}
+
+// ---------- Živa sinhronizacija ----------
+
+function ZivoStanje({ zivo, izvor }) {
+  if (!zivo.pravilo) return null;
+  if (!zivo.potvrdjeno) return (
+    <div className="upozorenje">
+      <b>Vaši dijelovi se ne prikazuju kupcima.</b> Na sajtu su samo otpadi čiji program automatski potvrđuje stanje (najmanje jednom u {zivo.sati} h).
+      {' '}<Link to="/panel/uvoz">Povežite program →</Link>
+    </div>
+  );
+  if (!zivo.vidljiv) return (
+    <div className="greska">
+      <b>Dijelovi su skriveni:</b> program nije potvrdio stanje od {new Date(zivo.potvrdjeno).toLocaleString('bs-BA')} (više od {zivo.sati} h).
+      {izvor?.greska ? ` Greška: ${izvor.greska}.` : ''} Čim se sinhronizacija vrati, dijelovi se sami prikažu. <Link to="/panel/uvoz">Provjeri vezu →</Link>
+    </div>
+  );
+  return <div className="uspjeh">Stanje provjereno {prije(zivo.potvrdjeno)}. Dijelovi su vidljivi kupcima.</div>;
+}
+
+// ---------- Rezervacije u programu ----------
+
+const REZ_STATUS = {
+  ceka: ['⏳', 'čeka slanje'], poslano: ['✓', 'upisano u program'], preuzeto: ['✓', 'program preuzeo'],
+  greska: ['⚠️', 'nije upisano'], nepodrzano: ['⚠️', 'program ne podržava'],
+};
+
+function ProgramStatus({ lista }) {
+  if (!lista?.length) return null;
+  return (
+    <div className="program-status">
+      {lista.map((z) => (
+        <div key={z.id} style={{ color: ['greska', 'nepodrzano'].includes(z.status) ? 'var(--crvena)' : undefined }}>
+          {REZ_STATUS[z.status]?.[0]} U programu: {z.akcija === 'rezervisi' ? 'rezervacija' : 'oslobađanje'} „{z.naziv || z.sifra}” · {REZ_STATUS[z.status]?.[1]}
+          {['greska', 'nepodrzano'].includes(z.status) ? <span className="tiho">{z.status === 'greska' && z.greska ? ` (${z.greska})` : ''}. Uradite to ručno u programu.</span> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RezervacijeProgram({ rez, kljuc, onPromjena }) {
+  const [lista, setLista] = useState([]);
+  const [url, setUrl] = useState(rez.url || '');
+  const [poruka, setPoruka] = useState(null);
+  const ucitaj = () => api('/moj-otpad/rezervacije').then(setLista).catch(() => {});
+  useEffect(() => { ucitaj(); }, []);
+  async function snimi(e) {
+    e.preventDefault(); setPoruka(null);
+    try { await api('/moj-otpad/rezervacije', { metoda: 'PUT', tijelo: { url } }); setPoruka({ ok: true, t: url ? 'Adresa sačuvana.' : 'Adresa uklonjena.' }); onPromjena(); }
+    catch (err) { setPoruka({ ok: false, t: err.message }); }
+  }
+  async function ponovo(z) {
+    try { const r = await api(`/moj-otpad/rezervacije/${z.id}/ponovo`, { metoda: 'POST' }); setPoruka({ ok: r.status === 'poslano', t: r.status === 'poslano' ? 'Upisano u program.' : r.greska || 'Nije uspjelo.' }); }
+    catch (err) { setPoruka({ ok: false, t: err.message }); }
+    ucitaj();
+  }
+  const opis = {
+    program: <>Kad kupac naruči, dio se odmah rezerviše i u vašem programu ({rez.dana} dana), a kad otkažete narudžbu, rezervacija se oslobađa. Program treba da ima <code>POST /shop-api/reserve</code> i <code>/shop-api/release</code>.</>,
+    webhook: <>Rezervacije šaljemo na adresu ispod. Kad otkažete narudžbu, šaljemo oslobađanje.</>,
+    pull: <>Vaš program sam preuzima rezervacije sa <code>GET /api/uvoz/rezervacije</code> i potvrđuje sa <code>POST /api/uvoz/rezervacije/potvrdi</code>. Ili upišite adresu pa ih šaljemo mi.</>,
+  };
+  return (
+    <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
+      <h2>Rezervacije u vašem programu</h2>
+      <p className="tiho malo" style={{ marginTop: 0 }}>
+        {rez.kanal ? opis[rez.kanal] : 'Kad povežete program ili počnete slati stanje preko API-ja, naručeni dijelovi će se rezervisati i u njemu, da ih niko ne proda na placu.'}
+      </p>
+      {rez.kanal !== 'program' && (
+        <form onSubmit={snimi}>
+          <label className="oznaka">Adresa za rezervacije (za programe koji šalju stanje preko API-ja)</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input className="unos" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://vas-program.ba/rezervacije" />
+            <button className="dugme malo" style={{ height: 'auto' }}>Sačuvaj</button>
+          </div>
+          <pre className="kod" style={{ marginTop: 10 }}>{`POST <vaša adresa>
+X-Api-Key: ${kljuc || '<vaš API ključ>'}
+
+{ "akcija": "rezervisi" | "oslobodi", "sifra": "1001", "naziv": "Far lijevi",
+  "rezervisano_do": "2026-12-22T10:00:00Z", "narudzba_id": 15,
+  "kupac": { "ime": "...", "telefon": "..." } }
+
+Odgovor 200 = upisano. 404 = program ne podržava.`}</pre>
+        </form>
+      )}
+      {poruka && <div className={poruka.ok ? 'uspjeh' : 'greska'}>{poruka.t}</div>}
+      {lista.length > 0 && (
+        <div className="lista-stavki" style={{ marginTop: 10 }}>
+          <h3 style={{ margin: 0 }}>Zadnje rezervacije</h3>
+          {lista.map((z) => (
+            <div key={z.id}>
+              <div className="traka" style={{ margin: 0 }}>
+                <b className="malo">{z.akcija === 'rezervisi' ? '🔒' : '🔓'} {z.naziv} <span className="tiho">· šifra {z.sifra}</span></b>
+                {['greska', 'nepodrzano'].includes(z.status) && z.kanal !== 'pull' && <button className="dugme obrub malo" onClick={() => ponovo(z)}>Ponovo</button>}
+              </div>
+              <div className="malo" style={{ color: ['greska', 'nepodrzano'].includes(z.status) ? 'var(--crvena)' : undefined }}>
+                {REZ_STATUS[z.status]?.[0]} {z.akcija === 'rezervisi' ? 'Rezervacija' : 'Oslobađanje'}: {REZ_STATUS[z.status]?.[1]}{z.status === 'greska' && z.greska ? ` (${z.greska})` : ''}
+              </div>
+              <div className="tiho malo">{new Date(z.kreiran).toLocaleString('bs-BA')}{z.narudzba_id ? ` · narudžba #${z.narudzba_id}` : ''}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Potražnja ----------
+
+function Red({ naziv, pod, vrijednost, max, oznaka, brojevi }) {
+  return (
+    <div className="potr-red">
+      <div><div className="potr-naziv">{naziv}</div>{pod && <div className="tiho malo">{pod}</div>}</div>
+      {oznaka}
+      <div className="potr-traka"><span style={{ width: `${Math.max(3, (vrijednost / (max || 1)) * 100)}%` }} /></div>
+      {brojevi && <div className="potr-brojevi">{brojevi}</div>}
+    </div>
+  );
+}
+
+function OznakaZalihe({ kodMene, naTrzistu }) {
+  if (kodMene > 0) return <span className="potr-oznaka imam">imate {kodMene}</span>;
+  if (naTrzistu === 0) return <span className="potr-oznaka nema">niko nema</span>;
+  return <span className="potr-oznaka prilika">nemate</span>;
+}
+
+function Skraceno({ lista, n = 8, children }) {
+  const [sve, setSve] = useState(false);
+  return (
+    <>
+      {(sve ? lista : lista.slice(0, n)).map(children)}
+      {lista.length > n && (
+        <button className="dugme obrub malo" style={{ marginTop: 8 }} onClick={() => setSve(!sve)}>
+          {sve ? 'Prikaži manje' : `Prikaži sve (${lista.length})`}
+        </button>
+      )}
+    </>
+  );
+}
+
+function PanelPotraznja() {
+  const { cijena } = useApp();
+  const [dana, setDana] = useState(30);
+  const [d, setD] = useState(null);
+  const [greska, setGreska] = useState('');
+  useEffect(() => { setD(null); api(`/moj-otpad/potraznja?dana=${dana}`).then(setD).catch((e) => setGreska(e.message)); }, [dana]);
+  if (greska) return <div className="greska">{greska}</div>;
+  const t = d?.trziste;
+  const maxV = d ? Math.max(...d.vozila.map((v) => v.kupaca), 1) : 1;
+  const maxT = d ? Math.max(...d.tipovi.map((v) => v.kupaca), 1) : 1;
+  const maxN = d ? Math.max(...d.nema.map((v) => v.kupaca), 1) : 1;
+  const maxD = d ? Math.max(...d.moji.dnevno.map((x) => x.n), 1) : 1;
+  return (
+    <>
+      <div className="kartica kartica-tijelo">
+        <div className="traka">
+          <h2 style={{ margin: 0 }}>Šta kupci traže</h2>
+          <div className="izbor-perioda">
+            {[[7, '7 dana'], [30, '30 dana'], [90, '3 mjeseca'], [365, 'godina']].map(([n, l]) => (
+              <button key={n} className={dana === n ? 'aktivan' : ''} onClick={() => setDana(n)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <p className="tiho malo" style={{ marginTop: 6 }}>
+          Pretrage, pregledi i upiti kupaca na cijelom sajtu (svi otpadi). Kupci su anonimni. Pomaže da znate koja vozila da kupujete i koje dijelove da prvo skinete i unesete.
+        </p>
+        {!d ? <Ucitavanje /> : (
+          <div className="brojke">
+            <div className="brojka"><b>{t.kupaca.toLocaleString('bs-BA')}</b><span>kupaca (dnevno različitih)</span></div>
+            <div className="brojka"><b>{t.pretraga.toLocaleString('bs-BA')}</b><span>pretraga</span></div>
+            <div className="brojka"><b>{t.pregleda.toLocaleString('bs-BA')}</b><span>pregleda dijelova</span></div>
+            <div className="brojka"><b>{t.upita + t.zahtjeva}</b><span>upita i „tražim dio”</span></div>
+            <div className="brojka"><b>{t.narudzbi}</b><span>naručenih dijelova</span></div>
+          </div>
+        )}
+      </div>
+      {d && (
+        <div className="potr-mreza">
+          <div className="kartica kartica-tijelo">
+            <h3 style={{ marginTop: 0 }}>Najtraženija vozila</h3>
+            {!d.vozila.length && <p className="tiho malo">Još nema podataka za ovaj period.</p>}
+            <Skraceno lista={d.vozila}>{(v) => (
+              <Red key={v.generacija_id} naziv={`${v.marka} ${v.generacija}`} pod={v.od_god ? `${v.od_god}–${v.do_god || ''}` : null}
+                vrijednost={v.kupaca} max={maxV} oznaka={<OznakaZalihe kodMene={v.kod_mene} naTrzistu={v.na_trzistu} />}
+                brojevi={<><span>{v.kupaca} kupaca</span><span>{v.pretraga} pretraga</span><span>{v.pregleda} pregleda</span>{v.upita > 0 && <span>{v.upita} upita</span>}{v.narudzbi > 0 && <span>{v.narudzbi} naručeno</span>}<span>na sajtu {v.na_trzistu} dijelova</span></>} />
+            )}</Skraceno>
+          </div>
+          <div className="kartica kartica-tijelo">
+            <h3 style={{ marginTop: 0 }}>Najtraženiji dijelovi</h3>
+            {!d.tipovi.length && <p className="tiho malo">Još nema podataka za ovaj period.</p>}
+            <Skraceno lista={d.tipovi}>{(v) => (
+              <Red key={v.tip_id} naziv={v.naziv} vrijednost={v.kupaca} max={maxT}
+                oznaka={<OznakaZalihe kodMene={v.kod_mene} naTrzistu={v.na_trzistu} />}
+                brojevi={<><span>{v.kupaca} kupaca</span>{v.ozbiljnih > 0 && <span>{v.ozbiljnih} upita/narudžbi</span>}<span>na sajtu {v.na_trzistu}</span></>} />
+            )}</Skraceno>
+          </div>
+          <div className="kartica kartica-tijelo">
+            <h3 style={{ marginTop: 0 }}>Traže, a niko nema</h3>
+            <p className="tiho malo" style={{ marginTop: 0 }}>Pretrage bez ijednog rezultata i „Tražim dio” zahtjevi. Ako imate ovo na placu, unesite ga.</p>
+            {!d.nema.length && <p className="tiho malo">Nema neispunjenih traženja u ovom periodu.</p>}
+            <Skraceno lista={d.nema}>{(v) => (
+              <Red key={v.pojam} naziv={v.je_oem ? <code>{v.pojam}</code> : v.pojam} vrijednost={v.kupaca} max={maxN}
+                oznaka={v.zahtjev ? <span className="potr-oznaka prilika">tražim dio</span> : null}
+                brojevi={<><span>{v.kupaca} kupaca</span><span>{v.puta} puta</span><span>zadnje {prije(v.zadnje)}</span></>} />
+            )}</Skraceno>
+          </div>
+          <div className="kartica kartica-tijelo">
+            <h3 style={{ marginTop: 0 }}>Vaši dijelovi</h3>
+            <div className="brojke">
+              <div className="brojka"><b>{d.moji.pregleda}</b><span>pregleda</span></div>
+              <div className="brojka"><b>{d.moji.upita}</b><span>upita</span></div>
+              <div className="brojka"><b>{d.moji.narudzbi}</b><span>naručeno</span></div>
+            </div>
+            <div className="potr-dani" title="Pregledi vaših dijelova po danima">
+              {d.moji.dnevno.map((x) => <span key={x.dan} title={`${new Date(x.dan).toLocaleDateString('bs-BA')}: ${x.n}`} style={{ height: `${(x.n / maxD) * 100}%` }} />)}
+            </div>
+            <h4 style={{ margin: '14px 0 4px' }}>Najgledaniji</h4>
+            {!d.moji.dijelovi.length && <p className="tiho malo">Još niko nije gledao vaše dijelove u ovom periodu.</p>}
+            <Skraceno lista={d.moji.dijelovi}>{(x) => (
+              <div key={x.id} className="potr-red">
+                <div><Link to={`/dio/${x.id}`} className="potr-naziv">{x.naziv}</Link>
+                  <div className="tiho malo">{[x.marka, x.generacija].filter(Boolean).join(' ')}{x.oem ? ` · ${x.oem}` : ''} · {x.cijena_km > 0 ? cijena(x.cijena_km) : 'na upit'}{x.status !== 'aktivan' ? ` · ${x.status}` : ''}</div></div>
+                <div className="malo" style={{ textAlign: 'right' }}><b>{x.pregleda}</b> pregleda{x.upita ? <div className="tiho">{x.upita} upita</div> : null}</div>
+              </div>
+            )}</Skraceno>
+            {d.moji.dijelovi.some((x) => x.pregleda >= 5 && !x.upita && !x.narudzbi) && (
+              <p className="tiho malo">Dio s puno pregleda a bez upita često ima previsoku cijenu ili loše slike.</p>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

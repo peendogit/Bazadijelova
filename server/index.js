@@ -15,6 +15,9 @@ import { KURS_EUR, asyncH } from './lib/util.js';
 import { ubaciMeta, sitemap, robots, sajt } from './lib/seo.js';
 import { pokreniPolling } from './lib/telegram.js';
 import { pokreniSinhronizaciju } from './lib/izvor.js';
+import { pokreniNadzor } from './lib/zivo.js';
+import { pokreniRezervacije } from './lib/rezervacije.js';
+import { pokreniCiscenje } from './lib/potraznja.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3004;
@@ -72,3 +75,6 @@ await primijeniSemu();
 app.listen(PORT, () => console.log(`bazadijelova radi na portu ${PORT}`));
 pokreniPolling();
 pokreniSinhronizaciju();
+pokreniNadzor();
+pokreniRezervacije();
+pokreniCiscenje();

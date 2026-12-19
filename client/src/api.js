@@ -44,6 +44,18 @@ export const slug = (s) => String(s || '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 export const dioUrl = (d) => `/dio/${d.id}-${slug([d.naziv, d.marka, d.generacija].filter(Boolean).join(' '))}`;
 
+// "prije 5 min", "prije 3 h", "prije 2 dana"
+export function prije(ts) {
+  if (!ts) return null;
+  const min = Math.max(0, Math.round((Date.now() - new Date(ts).getTime()) / 60000));
+  if (min < 1) return 'upravo';
+  if (min < 60) return `prije ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `prije ${h} h`;
+  const d = Math.round(h / 24);
+  return `prije ${d} ${d === 1 ? 'dan' : 'dana'}`;
+}
+
 export function km(n) {
   if (n === null || n === undefined) return null;
   return `${Number(n).toLocaleString('bs-BA')} km`;

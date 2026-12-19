@@ -396,3 +396,27 @@ code { background: var(--polje); padding: 1px 6px; border-radius: 5px; font-size
 .tezina-red.moja .unos { border-color: var(--plava); background: var(--plava-svijetla); font-weight: 600; }
 .tezina-naziv small { color: var(--siva); }
 .snimi-traka { position: sticky; bottom: 0; background: #fff; padding: 12px 0 2px; display: flex; gap: 8px; }
+
+/* Živa sinhronizacija */
+.provjereno { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; color: #12704a; font-weight: 500; }
+.provjereno .tacka { width: 7px; height: 7px; border-radius: 50%; background: var(--zelena); box-shadow: 0 0 0 3px rgba(31, 157, 106, .18); flex: none; }
+.upozorenje { background: #fff4e0; color: #7a4a00; padding: 10px 14px; border-radius: 10px; margin: 10px 0; font-size: .92rem; }
+
+/* Potražnja */
+.potr-red { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--linija); }
+.potr-red:last-child { border-bottom: 0; }
+.potr-naziv { font-weight: 600; }
+.potr-traka { grid-column: 1 / -1; height: 6px; background: var(--polje); border-radius: 4px; overflow: hidden; }
+.potr-traka span { display: block; height: 100%; background: var(--plava); border-radius: 4px; }
+.potr-brojevi { font-size: .8rem; color: var(--siva); grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.potr-oznaka { font-size: .72rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; white-space: nowrap; align-self: start; }
+.potr-oznaka.prilika { background: #fff4e0; color: #9a5b00; }
+.potr-oznaka.imam { background: #e6f6ef; color: #12704a; }
+.potr-oznaka.nema { background: #fdecef; color: #b4234a; }
+.potr-dani { display: flex; align-items: flex-end; gap: 2px; height: 70px; margin-top: 8px; }
+.potr-dani span { flex: 1; background: var(--plava); border-radius: 2px 2px 0 0; min-height: 2px; opacity: .85; }
+.izbor-perioda { display: flex; gap: 6px; flex-wrap: wrap; }
+.izbor-perioda button { border: 1px solid var(--linija); background: var(--kartica); padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; color: var(--tekst); }
+.izbor-perioda button.aktivan { background: var(--plava); color: #fff; border-color: var(--plava); }
+.potr-mreza { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
+.program-status { font-size: .8rem; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--polje); }

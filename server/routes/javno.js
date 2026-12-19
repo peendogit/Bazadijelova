@@ -3,8 +3,11 @@ import { Router } from 'express';
 import { q } from '../db/index.js';
 import { asyncH, int, normOem, KURS_EUR } from '../lib/util.js';
 import { POSTAVKE } from '../lib/paket.js';
+import { opcionalno } from '../lib/auth.js';
 import { izracunaj, cjenovnik, opcije, TEZINA } from '../lib/postarina.js';
 import { ukljucen as tgUkljucen } from '../lib/telegram.js';
+import { VIDLJIV, ZIV, ZIVO_SATI, SAMO_ZIVI } from '../lib/zivo.js';
+import { zabiljezi, oemIzTeksta, tipIzTeksta } from '../lib/potraznja.js';
 
 const r = Router();
 
@@ -15,7 +18,7 @@ const AKTIVAN = `d.status = 'aktivan' AND d.kolicina > 0`;
 r.get('/marke', asyncH(async (_req, res) => {
   const { rows } = await q(`
     SELECT m.id, m.naziv, m.slug,
-      (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND o.odobren
+      (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
        WHERE d.marka_id = m.id AND ${AKTIVAN}) AS broj
     FROM marke m ORDER BY m.naziv`);
   res.json(rows);
@@ -29,7 +32,7 @@ r.get('/marke/:slug', asyncH(async (req, res) => {
     SELECT mo.id, mo.naziv, mo.slug,
       COALESCE(json_agg(json_build_object(
         'id', g.id, 'naziv', g.naziv, 'kod', g.kod, 'od', g.od_god, 'do', g.do_god, 'slug', g.slug,
-        'broj', (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND o.odobren
+        'broj', (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
                  WHERE d.generacija_id = g.id AND ${AKTIVAN})
       ) ORDER BY g.od_god DESC) FILTER (WHERE g.id IS NOT NULL), '[]') AS generacije
     FROM modeli mo LEFT JOIN generacije g ON g.model_id = mo.id
@@ -66,7 +69,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
   if (!g) return res.status(404).json({ greska: 'Generacija ne postoji.' });
   const { rows: kategorije } = await q(`
     SELECT k.id, k.naziv, k.slug, k.ikona,
-      (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND o.odobren
+      (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
        WHERE d.generacija_id = $1 AND d.kategorija_id = k.id AND ${AKTIVAN}) broj
     FROM kategorije k ORDER BY k.redoslijed`, [g.id]);
   res.json({ ...g, kategorije, ukupno: kategorije.reduce((s, k) => s + k.broj, 0) });
@@ -77,17 +80,17 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 const POLJA_LISTE = `
   d.id, d.naziv, d.oem, d.stanje, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
   d.slike[1] AS slika, (d.izdvojen_do > NOW()) AS izdvojen, m.naziv marka, mo.naziv model, g.naziv generacija, g.id generacija_id,
-  k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km`;
+  k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
 const SPOJEVI = `
   FROM dijelovi d
-  JOIN otpadi o ON o.id = d.otpad_id AND o.odobren
+  JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
   LEFT JOIN marke m ON m.id = d.marka_id
   LEFT JOIN generacije g ON g.id = d.generacija_id
   LEFT JOIN modeli mo ON mo.id = g.model_id
   LEFT JOIN kategorije k ON k.id = d.kategorija_id`;
 
-r.get('/dijelovi', asyncH(async (req, res) => {
+r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const uslovi = [AKTIVAN];
   const p = [];
   const dodaj = (sql, v) => { p.push(v); uslovi.push(sql.replace('?', `$${p.length}`)); };
@@ -132,20 +135,32 @@ r.get('/dijelovi', asyncH(async (req, res) => {
        LIMIT ${poStrani} OFFSET ${(strana - 1) * poStrani}`, p),
     q(`SELECT COUNT(*)::int ukupno ${SPOJEVI} WHERE ${gdje}`, p),
   ]);
+  // Potražnja: samo prva strana stvarne pretrage (tekst, OEM, vozilo ili grupa), ne listanje jednog otpada
+  if (strana === 1 && !req.query.otpad && (tekst || req.query.oem || req.query.generacija || req.query.kategorija)) {
+    const oem = req.query.oem ? normOem(req.query.oem) : oemIzTeksta(tekst);
+    const tip = !oem && tekst ? await tipIzTeksta(tekst).catch(() => null) : null;
+    zabiljezi(req, {
+      vrsta: 'pretraga', marka: req.query.marka ? String(req.query.marka) : null, generacija_id: int(req.query.generacija),
+      kategorija: req.query.kategorija ? String(req.query.kategorija) : null, kategorija_id: tip?.kategorija_id,
+      tip_id: tip?.id, oem_norm: oem, tekst: oem ? null : tekst || null, rezultata: ukupno,
+    });
+  }
   res.json({ dijelovi: rows, ukupno, strana, strana_ukupno: Math.max(1, Math.ceil(ukupno / poStrani)) });
 }));
 
-r.get('/dijelovi/:id', asyncH(async (req, res) => {
+r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
   const { rows: [dio] } = await q(`
     SELECT d.*, ${TEZINA} tezina, (SELECT naziv FROM tipovi_dijelova WHERE id = d.tip_id) tip, m.naziv marka, m.slug marka_slug, mo.naziv model, g.naziv generacija, g.od_god, g.do_god,
            k.naziv kategorija, k.slug kategorija_slug,
            json_build_object('id', o.id, 'naziv', o.naziv, 'slug', o.slug, 'grad', o.grad, 'adresa', o.adresa,
              'telefon', o.telefon, 'email', o.email, 'lat', o.lat, 'lng', o.lng, 'opis', o.opis,
              'dostava_info', o.dostava_info, 'dostava_cijena_km', o.dostava_cijena_km,
-             'licno_preuzimanje', o.licno_preuzimanje, 'ocjene', (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id)) otpad_info
+             'licno_preuzimanje', o.licno_preuzimanje, 'stanje_potvrdjeno', o.stanje_potvrdjeno, 'ocjene', (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id)) otpad_info
     ${SPOJEVI} WHERE d.id = $1`, [int(req.params.id)]);
   if (!dio) return res.status(404).json({ greska: 'Dio nije pronađen.' });
   delete dio.vanjska_sifra;
+  zabiljezi(req, { vrsta: 'pregled', dio_id: dio.id, otpad_id: dio.otpad_id, marka_id: dio.marka_id, generacija_id: dio.generacija_id,
+    kategorija_id: dio.kategorija_id, tip_id: dio.tip_id, oem_norm: dio.oem_norm });
 
   // Isti OEM broj kod drugih otpada
   let isti = [];
@@ -163,9 +178,9 @@ r.get('/dijelovi/:id', asyncH(async (req, res) => {
 
 r.get('/otpadi', asyncH(async (_req, res) => {
   const { rows } = await q(`
-    SELECT o.id, o.naziv, o.slug, o.grad, o.lat, o.lng, o.dostava_cijena_km, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
+    SELECT o.id, o.naziv, o.slug, o.grad, o.lat, o.lng, o.dostava_cijena_km, o.stanje_potvrdjeno, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND ${AKTIVAN}) broj
-    FROM otpadi o WHERE o.odobren ORDER BY o.naziv`);
+    FROM otpadi o WHERE ${VIDLJIV()} ORDER BY o.naziv`);
   res.json(rows);
 }));
 
@@ -173,18 +188,20 @@ r.get('/otpadi/:slug', asyncH(async (req, res) => {
   const { rows: [o] } = await q(`
     SELECT o.id, o.naziv, o.slug, o.grad, o.adresa, o.telefon, o.email, o.lat, o.lng, o.opis,
            o.dostava_info, o.dostava_cijena_km, o.licno_preuzimanje, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
+      o.stanje_potvrdjeno, ${SAMO_ZIVI() ? ZIV('o') : 'TRUE'} AS ziv,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND ${AKTIVAN}) broj
     FROM otpadi o WHERE o.slug = $1 AND o.odobren`, [req.params.slug]);
   if (!o) return res.status(404).json({ greska: 'Otpad nije pronađen.' });
   const { rows: recenzije } = await q(
     `SELECT ocjena, komentar, ime, kreiran FROM ocjene WHERE otpad_id = $1 ORDER BY kreiran DESC LIMIT 20`, [o.id]);
-  res.json({ ...o, recenzije });
+  if (!o.ziv) o.broj = 0;
+  res.json({ ...o, recenzije, zivo_sati: ZIVO_SATI() });
 }));
 
 r.get('/statistika', asyncH(async (_req, res) => {
   const { rows: [s] } = await q(`
-    SELECT (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND o.odobren WHERE ${AKTIVAN}) dijelova,
-           (SELECT COUNT(*)::int FROM otpadi WHERE odobren) otpada`);
+    SELECT (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()} WHERE ${AKTIVAN}) dijelova,
+           (SELECT COUNT(*)::int FROM otpadi o WHERE ${VIDLJIV()}) otpada`);
   res.json(s);
 }));
 

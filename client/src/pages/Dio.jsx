@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, km, STANJA } from '../api.js';
 import { useApp } from '../store.jsx';
-import { DioKartica, Mrvice, Modal, Stanje, UpitForma, Ucitavanje, Zvjezdice } from '../components/Zajednicko.jsx';
+import { DioKartica, Mrvice, Modal, Stanje, UpitForma, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
 
 function mapaUrl(lat, lng) {
@@ -97,6 +97,7 @@ export default function Dio() {
               <div style={{ flex: 1 }}>
                 <Link to={`/otpad/${o.slug}`}><h3 style={{ margin: 0 }}>{o.naziv}</h3></Link>
                 <Zvjezdice ocjene={o.ocjene} malo />
+                {o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
                 <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
                 {o.telefon && <div className="red-info"><I.Telefon /><a href={`tel:${o.telefon}`}>{o.telefon}</a></div>}
                 {d.postarina?.length > 0 ? (

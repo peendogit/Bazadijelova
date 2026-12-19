@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../store.jsx';
-import { Mrvice, Modal, UpitForma, Ucitavanje, Zvjezdice } from '../components/Zajednicko.jsx';
+import { Mrvice, Modal, UpitForma, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
 import { ListaDijelova } from './Dijelovi.jsx';
 import * as I from '../components/Ikone.jsx';
 
@@ -23,6 +23,7 @@ export function Otpadi() {
               <div style={{ flex: 1 }}>
                 <b>{o.naziv}</b> <Zvjezdice ocjene={o.ocjene} malo />
                 <div className="tiho malo">{o.grad} · {o.broj.toLocaleString('bs-BA')} dijelova · dostava {cijena(o.dostava_cijena_km)}</div>
+                <Provjereno ts={o.stanje_potvrdjeno} />
               </div>
             </Link>
           ))}
@@ -50,6 +51,7 @@ export function Otpad() {
           <div style={{ flex: 1 }}>
             <h1 style={{ marginBottom: 4 }}>{o.naziv}</h1>
             <Zvjezdice ocjene={o.ocjene} />
+            {o.ziv && o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
             <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
             {o.telefon && <div className="red-info"><I.Telefon /><a href={`tel:${o.telefon}`}>{o.telefon}</a></div>}
             <div className="red-info"><I.Kamion />Dostava {cijena(o.dostava_cijena_km)}{o.licno_preuzimanje ? ' · lično preuzimanje' : ''}</div>
@@ -58,7 +60,9 @@ export function Otpad() {
           <button className="dugme sekundarno malo" onClick={() => setUpit(true)}><I.Poruka />Pošalji upit</button>
         </div>
       </div>
-      <ListaDijelova fiksno={{ otpad: o.slug }} />
+      {o.ziv ? <ListaDijelova fiksno={{ otpad: o.slug }} /> : (
+        <div className="info">Stanje ovog otpada trenutno nije provjereno, pa su dijelovi privremeno skriveni. Čim program otpada ponovo potvrdi stanje, dijelovi se vraćaju. Možete im poslati upit.</div>
+      )}
       {o.recenzije?.length > 0 && (
         <div className="kartica kartica-tijelo odjeljak">
           <h2>Ocjene kupaca</h2>

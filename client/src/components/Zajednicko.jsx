@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../store.jsx';
-import { api, STANJA, km, dioUrl } from '../api.js';
+import { api, STANJA, km, dioUrl, prije } from '../api.js';
 import * as I from './Ikone.jsx';
 
 export function Mrvice({ stavke }) {
@@ -14,6 +14,16 @@ export function Mrvice({ stavke }) {
         </span>
       ))}
     </nav>
+  );
+}
+
+// Zelena oznaka: program otpada je nedavno potvrdio stanje
+export function Provjereno({ ts, kratko }) {
+  if (!ts) return null;
+  return (
+    <span className="provjereno" title="Stanje je automatski provjereno u programu otpada">
+      <span className="tacka" />{kratko ? prije(ts) : `Stanje provjereno ${prije(ts)}`}
+    </span>
   );
 }
 
@@ -37,7 +47,7 @@ export function DioKartica({ d }) {
           {d.km ? <div className="dio-vozilo">{km(d.km)}</div> : null}
           <div className="dio-dno">
             <span className={`cijena ${d.cijena_km > 0 ? '' : 'na-upit'}`}>{cijenaDijela(d.cijena_km)}</span>
-            <span className="grad">{d.otpad}<br />{d.grad}</span>
+            <span className="grad">{d.otpad}<br />{d.grad}{d.stanje_potvrdjeno && <><br /><Provjereno ts={d.stanje_potvrdjeno} kratko /></>}</span>
           </div>
         </div>
       </Link>

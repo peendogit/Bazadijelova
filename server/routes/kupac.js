@@ -1,10 +1,13 @@
 // Upiti i narudžbe od kupaca (gost ili prijavljen)
 import { Router } from 'express';
 import { q, transakcija } from '../db/index.js';
-import { asyncH, int } from '../lib/util.js';
+import { asyncH, int, normOem } from '../lib/util.js';
 import { opcionalno, prijavljen } from '../lib/auth.js';
 import crypto from 'crypto';
 import { izracunaj } from '../lib/postarina.js';
+import { VIDLJIV } from '../lib/zivo.js';
+import { zakazi, odmah } from '../lib/rezervacije.js';
+import { zabiljezi, tipIzTeksta } from '../lib/potraznja.js';
 import { obavijestiOtpad, obavijestiAdmina, poruke, posalji, BOT_IME, ukljucen as tgUkljucen } from '../lib/telegram.js';
 
 const token = () => crypto.randomBytes(12).toString('base64url');
@@ -29,7 +32,9 @@ r.post('/upiti', opcionalno, asyncH(async (req, res) => {
     [otpadId, int(dio_id), req.korisnik?.id || null, ime, telefon || null, email || null, String(poruka).slice(0, 2000)]
   );
   let dio = null;
-  if (dio_id) ({ rows: [dio] } = await q(`SELECT naziv FROM dijelovi WHERE id = $1`, [int(dio_id)]));
+  if (dio_id) ({ rows: [dio] } = await q(`SELECT id, naziv, marka_id, generacija_id, kategorija_id, tip_id, oem_norm FROM dijelovi WHERE id = $1`, [int(dio_id)]));
+  zabiljezi(req, { vrsta: 'upit', otpad_id: otpadId, dio_id: dio?.id, marka_id: dio?.marka_id, generacija_id: dio?.generacija_id,
+    kategorija_id: dio?.kategorija_id, tip_id: dio?.tip_id, oem_norm: dio?.oem_norm });
   obavijestiOtpad(otpadId, poruke.upit({ ime, telefon, email, poruka }, dio));
   res.json({ ok: true, id: u.id });
 }));
@@ -46,8 +51,9 @@ r.post('/narudzbe', opcionalno, asyncH(async (req, res) => {
 
   const rezultat = await transakcija(async (db) => {
     const { rows: dijelovi } = await db.query(
-      `SELECT d.id, d.naziv, d.oem, d.cijena_km, d.otpad_id, o.naziv otpad, o.dostava_cijena_km
-       FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND o.odobren
+      `SELECT d.id, d.naziv, d.oem, d.cijena_km, d.otpad_id, o.naziv otpad, o.dostava_cijena_km,
+              d.marka_id, d.generacija_id, d.kategorija_id, d.tip_id, d.oem_norm
+       FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
        WHERE d.id = ANY($1) AND d.status = 'aktivan' AND d.kolicina > 0 AND d.cijena_km > 0 FOR UPDATE OF d`, [ids]);
     if (dijelovi.length !== ids.length) {
       const nema = ids.filter((id) => !dijelovi.some((d) => d.id === id));
@@ -86,11 +92,17 @@ r.post('/narudzbe', opcionalno, asyncH(async (req, res) => {
         );
       }
       await db.query(`UPDATE dijelovi SET status = 'rezervisan', azuriran = NOW() WHERE id = ANY($1)`, [lista.map((d) => d.id)]);
+      await zakazi(db, n.id, 'rezervisi'); // rezervacija i u programu otpada
       narudzbe.push({ id: n.id, otpad_id: otpadId, otpad: lista[0].otpad, ukupno_km: ukupno, dostava_km: dostava, kurir, dostava_po_dogovoru: poDogovoru, token: n.token, _n: n, _stavke: lista });
     }
     return narudzbe;
   });
-  for (const n of rezultat) obavijestiOtpad(n.otpad_id, poruke.narudzba(n._n, n._stavke));
+  for (const n of rezultat) {
+    obavijestiOtpad(n.otpad_id, poruke.narudzba(n._n, n._stavke));
+    for (const d of n._stavke) zabiljezi(req, { vrsta: 'narudzba', dio_id: d.id, otpad_id: d.otpad_id, marka_id: d.marka_id,
+      generacija_id: d.generacija_id, kategorija_id: d.kategorija_id, tip_id: d.tip_id, oem_norm: d.oem_norm });
+  }
+  odmah();
   res.json({ ok: true, narudzbe: rezultat.map(({ _n, _stavke, ...n }) => n) });
 }));
 
@@ -152,6 +164,9 @@ r.post('/zahtjevi', opcionalno, asyncH(async (req, res) => {
     [token(), req.korisnik?.id || null, String(b.ime).slice(0, 100), b.telefon || null, b.email || null, String(b.naziv).slice(0, 200),
      int(b.marka_id), int(b.generacija_id), int(b.godiste), b.motor || null, b.oem || null,
      b.opis ? String(b.opis).slice(0, 1000) : null, b.grad || null]);
+  const tip = await tipIzTeksta(z.naziv).catch(() => null);
+  zabiljezi(req, { vrsta: 'zahtjev', marka_id: z.marka_id, generacija_id: z.generacija_id, tip_id: tip?.id,
+    kategorija_id: tip?.kategorija_id, oem_norm: z.oem ? normOem(z.oem) : null, tekst: z.naziv });
   // obavijesti otpade (samo odobrene, sa Telegramom)
   const { rows: [v] } = await q(`
     SELECT concat_ws(' ', m.naziv, g.naziv) vozilo FROM (SELECT 1) x

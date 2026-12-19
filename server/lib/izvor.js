@@ -4,6 +4,7 @@
 // Svakih 15 minuta povuče sve dijelove na stanju; što je prodano u programu, ovdje se označi kao prodano.
 import { q, transakcija } from '../db/index.js';
 import { uveziDijelove } from './uvoz.js';
+import { potvrdiStanje } from './zivo.js';
 
 const STRANA = 500;
 
@@ -67,6 +68,7 @@ export async function sinhronizujOtpad(otpadId) {
     if (!redovi.length) throw new Error('Program nije vratio nijedan dio. Stanje nije mijenjano.');
     const rez = await transakcija((db) => uveziDijelove(db, o.id, redovi, { izvor: 'program', potpuno: true }));
     await q(`UPDATE otpadi SET izvor_zadnje = NOW(), izvor_greska = NULL WHERE id = $1`, [o.id]);
+    await potvrdiStanje(o.id);
     return rez;
   } catch (e) {
     await q(`UPDATE otpadi SET izvor_greska = $2 WHERE id = $1`, [o.id, e.message.slice(0, 300)]);

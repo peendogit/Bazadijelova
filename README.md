@@ -21,6 +21,27 @@ Tržište polovnih auto dijelova iz više otpada (BiH i region). Raspored po uzo
 - **Aplikacija na telefonu:** dugme „Instaliraj aplikaciju” u meniju i na početnoj (Android), uputstvo za iPhone. Radi samo preko https.
 - **SEO:** svaka stranica ima svoj naslov, opis i Google podatke o proizvodu; `sitemap.xml` i `robots.txt` za oba domena.
 
+## Živa sinhronizacija (samo otpadi s programom)
+
+Kupci vide samo otpade čiji program **automatski potvrdi stanje** najmanje jednom u 24 h (`ZIVO_SATI`).
+Potvrda je uspješno povlačenje iz programa (shop-api, svakih 15 min), svaki poziv `POST /api/uvoz`, ili `POST /api/uvoz/potvrda` (za programe koji šalju samo promjene).
+Na dijelu i otpadu piše „Stanje provjereno prije X min”. Ako potvrda kasni 24 h, otpad se sakrije, a otpad i admin dobiju Telegram poruku; čim se veza vrati, dijelovi se sami prikažu.
+Ručni CSV uvoz ne drži otpad vidljivim. Isključenje (npr. demo): `SAMO_ZIVA_SINHRONIZACIJA=0`.
+
+## Rezervacija nazad u program otpada
+
+Kad kupac naruči, dio se rezerviše i u programu otpada (`REZERVACIJA_DANA`, standardno 3), a kad otpad otkaže narudžbu, rezervacija se oslobađa. Stanje se vidi u narudžbi i u Panel → Uvoz zaliha.
+
+- **Povezan program (shop-api):** šaljemo `POST <adresa>/shop-api/reserve` i `POST <adresa>/shop-api/release`, header `X-Api-Key: <SHOP_API_KEY>`, tijelo `{ "id": "<šifra dijela>", "until": "...", "reference": "bazadijelova #15", "note": "..." }`. Odgovor 2xx = upisano, 404 = program ne podržava (otpad dobije poruku da uradi ručno), 409 = dio je u programu već prodan. Ostale greške se ponavljaju do 10 puta.
+- **API otpadi s adresom:** šaljemo na „Adresu za rezervacije” `{ akcija: "rezervisi"|"oslobodi", sifra, naziv, rezervisano_do, narudzba_id, kupac }`.
+- **API otpadi bez adrese:** program sam čita `GET /api/uvoz/rezervacije` i potvrđuje `POST /api/uvoz/rezervacije/potvrdi` sa `{ "ids": [..] }`.
+
+Dok je naša narudžba otvorena, sinhronizacija ne mijenja status dijela (program ga vidi kao rezervisan/nedostupan).
+
+## Potražnja (Panel → Potražnja)
+
+Bilježe se pretrage, pregledi dijelova, upiti, „Tražim dio” i narudžbe, anonimno (dnevni otisak posjetioca, bez IP adrese; botovi, otpadi i admin se ne broje). Otpad vidi za 7/30/90/365 dana: najtraženija vozila i dijelove (uz to koliko ih ima na sajtu i kod njega), šta kupci traže a niko nema, i preglede svojih dijelova. Zapisi stariji od 400 dana se brišu.
+
 ## Telegram bot
 
 1. U Telegramu otvori **@BotFather**, pošalji `/newbot`, daj ime (npr. „Baza dijelova”) i korisničko ime (npr. `bazadijelova_bot`).

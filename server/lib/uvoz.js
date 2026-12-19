@@ -73,12 +73,11 @@ export function parsirajCsv(tekst) {
 }
 
 async function ucitajKatalog(db) {
-  const [{ rows: marke }, { rows: gens }, { rows: kats }] = await Promise.all([
-    db.query('SELECT id, naziv, slug FROM marke'),
-    db.query(`SELECT g.id, g.naziv, g.kod, g.od_god, g.do_god, mo.naziv model, mo.marka_id
-              FROM generacije g JOIN modeli mo ON mo.id = g.model_id`),
-    db.query('SELECT id, naziv, slug FROM kategorije'),
-  ]);
+  // redom, ne paralelno: unutar transakcije je jedna konekcija
+  const { rows: marke } = await db.query('SELECT id, naziv, slug FROM marke');
+  const { rows: gens } = await db.query(`SELECT g.id, g.naziv, g.kod, g.od_god, g.do_god, mo.naziv model, mo.marka_id
+              FROM generacije g JOIN modeli mo ON mo.id = g.model_id`);
+  const { rows: kats } = await db.query('SELECT id, naziv, slug FROM kategorije');
   return { marke, gens, kats };
 }
 
@@ -212,7 +211,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
          slike = CASE WHEN array_length(EXCLUDED.slike, 1) > 0 THEN EXCLUDED.slike ELSE dijelovi.slike END,
          opis = EXCLUDED.opis, tip_id = EXCLUDED.tip_id,
          tezina_kg = COALESCE(EXCLUDED.tezina_kg, dijelovi.tezina_kg),
-         status = CASE WHEN dijelovi.status = 'rezervisan' AND EXCLUDED.status = 'aktivan' THEN 'rezervisan' ELSE EXCLUDED.status END,
+         status = CASE WHEN dijelovi.status = 'rezervisan' THEN 'rezervisan' ELSE EXCLUDED.status END, -- naša narudžba drži rezervaciju (i kad je program pokaže kao nedostupnu)
          azuriran = NOW()
        RETURNING (xmax = 0) AS nov`,
       [otpadId, sifra, marka?.id || null, genId, katId, r.naziv, r.oem || null, normOem(r.oem) || null,

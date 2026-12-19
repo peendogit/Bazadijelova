@@ -13,6 +13,8 @@ import { BOT_IME, ukljucen as tgUkljucen, noviKod, posalji, poruke } from '../li
 import { sinhronizujOtpad } from '../lib/izvor.js';
 import { cjenovnik, TEZINA } from '../lib/postarina.js';
 import { ucitajTipove, nadjiTip } from '../lib/tipovi.js';
+import { zakazi, odmah, kanalZa, REZ_DANA, obradiRed } from '../lib/rezervacije.js';
+import { VIDLJIV, ZIVO_SATI, SAMO_ZIVI } from '../lib/zivo.js';
 
 const r = Router();
 r.use(uloga('otpad', 'admin'));
@@ -52,6 +54,9 @@ r.get('/profil', asyncH(async (req, res) => {
     paket: { ...paket, slobodno: paket.slobodno === Infinity ? null : paket.slobodno, ...POSTAVKE() },
     telegram: { ukljucen: tgUkljucen(), povezan: !!o.telegram_chat_id, bot: BOT_IME() },
     izvor: { povezan: !!(o.izvor_url && izvor_kljuc), url: o.izvor_url, zadnje: o.izvor_zadnje, greska: o.izvor_greska },
+    zivo: { pravilo: SAMO_ZIVI(), sati: ZIVO_SATI(), potvrdjeno: o.stanje_potvrdjeno,
+      vidljiv: !SAMO_ZIVI() || (!!o.stanje_potvrdjeno && Date.now() - new Date(o.stanje_potvrdjeno) < ZIVO_SATI() * 3600000) },
+    rezervacije: { kanal: kanalZa({ ...o, izvor_kljuc }), url: o.rezervacija_url, dana: REZ_DANA() },
   });
 }));
 
@@ -166,6 +171,108 @@ r.put('/izvor', asyncH(async (req, res) => {
 r.post('/izvor/sada', asyncH(async (req, res) => {
   try { res.json(await sinhronizujOtpad(otpadId(req))); }
   catch (e) { res.status(400).json({ greska: e.message }); }
+}));
+
+// ---------- Rezervacije nazad u program ----------
+
+// Adresa na koju šaljemo rezervacije (samo za otpade koji šalju stanje preko /api/uvoz)
+r.put('/rezervacije', asyncH(async (req, res) => {
+  const url = String(req.body?.url || '').trim();
+  if (url) {
+    let u;
+    try { u = new URL(url); } catch { return res.status(400).json({ greska: 'Adresa nije ispravna.' }); }
+    if (u.protocol !== 'https:') return res.status(400).json({ greska: 'Adresa mora počinjati sa https://' });
+    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[)/i.test(u.hostname))
+      return res.status(400).json({ greska: 'Adresa mora biti javna (ne localhost ili lokalna mreža).' });
+  }
+  await q(`UPDATE otpadi SET rezervacija_url = $2 WHERE id = $1`, [otpadId(req), url || null]);
+  res.json({ ok: true, url: url || null });
+}));
+
+r.get('/rezervacije', asyncH(async (req, res) => {
+  const { rows } = await q(`
+    SELECT id, narudzba_id, sifra, naziv, akcija, kanal, status, greska, pokusaja, rezervisano_do, poslano, kreiran
+    FROM rezervacije_sync WHERE otpad_id = $1 AND status <> 'otkazano' ORDER BY id DESC LIMIT 30`, [otpadId(req)]);
+  res.json(rows);
+}));
+
+// Pokušaj ponovo (nakon što je program popravljen)
+r.post('/rezervacije/:id/ponovo', asyncH(async (req, res) => {
+  const { rows: [z] } = await q(
+    `UPDATE rezervacije_sync SET status = 'ceka', pokusaja = 0, greska = NULL, sljedeci = NOW()
+     WHERE id = $1 AND otpad_id = $2 AND status IN ('greska','nepodrzano') AND kanal <> 'pull' RETURNING id`,
+    [int(req.params.id), otpadId(req)]);
+  if (!z) return res.status(404).json({ greska: 'Nema šta ponoviti.' });
+  await obradiRed();
+  const { rows: [x] } = await q(`SELECT status, greska FROM rezervacije_sync WHERE id = $1`, [z.id]);
+  res.json(x);
+}));
+
+// ---------- Potražnja (šta kupci traže na cijelom sajtu) ----------
+
+r.get('/potraznja', asyncH(async (req, res) => {
+  const dana = [7, 30, 90, 365].includes(int(req.query.dana)) ? int(req.query.dana) : 30;
+  const P = `p.kreiran > NOW() - make_interval(days => $2::int)`;
+  const par = [otpadId(req), dana];
+  const AKT = `x.status = 'aktivan' AND x.kolicina > 0`;
+  const [ukupno, vozila, tipovi, nema, moji, mojeUkupno, dnevno] = await Promise.all([
+    q(`SELECT p.vrsta, COUNT(*)::int n, COUNT(DISTINCT p.posjetilac)::int kupaca FROM potraznja p WHERE ${P} AND $1::int IS NOT NULL GROUP BY p.vrsta`, par),
+    q(`WITH d AS (
+         SELECT p.generacija_id,
+           COUNT(*) FILTER (WHERE p.vrsta = 'pretraga')::int pretraga,
+           COUNT(*) FILTER (WHERE p.vrsta = 'pregled')::int pregleda,
+           COUNT(*) FILTER (WHERE p.vrsta IN ('upit','zahtjev'))::int upita,
+           COUNT(*) FILTER (WHERE p.vrsta = 'narudzba')::int narudzbi,
+           COUNT(DISTINCT p.posjetilac)::int kupaca
+         FROM potraznja p WHERE ${P} AND p.generacija_id IS NOT NULL GROUP BY p.generacija_id)
+       SELECT d.*, m.naziv marka, g.naziv generacija, g.od_god, g.do_god,
+         (SELECT COUNT(*)::int FROM dijelovi x JOIN otpadi o ON o.id = x.otpad_id AND ${VIDLJIV()} WHERE x.generacija_id = d.generacija_id AND ${AKT}) na_trzistu,
+         (SELECT COUNT(*)::int FROM dijelovi x WHERE x.otpad_id = $1 AND x.generacija_id = d.generacija_id AND ${AKT}) kod_mene
+       FROM d JOIN generacije g ON g.id = d.generacija_id JOIN modeli mo ON mo.id = g.model_id JOIN marke m ON m.id = mo.marka_id
+       ORDER BY d.kupaca DESC, (d.pretraga + d.pregleda + 3 * d.upita + 5 * d.narudzbi) DESC LIMIT 25`, par),
+    q(`WITH d AS (
+         SELECT p.tip_id, COUNT(DISTINCT p.posjetilac)::int kupaca, COUNT(*)::int puta,
+           COUNT(*) FILTER (WHERE p.vrsta IN ('upit','zahtjev','narudzba'))::int ozbiljnih
+         FROM potraznja p WHERE ${P} AND p.tip_id IS NOT NULL GROUP BY p.tip_id)
+       SELECT d.*, t.naziv,
+         (SELECT COUNT(*)::int FROM dijelovi x JOIN otpadi o ON o.id = x.otpad_id AND ${VIDLJIV()} WHERE x.tip_id = d.tip_id AND ${AKT}) na_trzistu,
+         (SELECT COUNT(*)::int FROM dijelovi x WHERE x.otpad_id = $1 AND x.tip_id = d.tip_id AND ${AKT}) kod_mene
+       FROM d JOIN tipovi_dijelova t ON t.id = d.tip_id ORDER BY d.kupaca DESC, d.ozbiljnih DESC LIMIT 20`, par),
+    q(`SELECT COALESCE(p.oem_norm, lower(p.tekst), NULLIF(concat_ws(' · ', NULLIF(concat_ws(' ', m.naziv, g.naziv), ''), k.naziv), '')) pojam,
+         bool_or(p.oem_norm IS NOT NULL) je_oem, bool_or(p.vrsta = 'zahtjev') zahtjev,
+         COUNT(DISTINCT p.posjetilac)::int kupaca, COUNT(*)::int puta, MAX(p.kreiran) zadnje
+       FROM potraznja p
+       LEFT JOIN marke m ON m.id = p.marka_id LEFT JOIN generacije g ON g.id = p.generacija_id LEFT JOIN kategorije k ON k.id = p.kategorija_id
+       WHERE ${P} AND $1::int IS NOT NULL AND ((p.vrsta = 'pretraga' AND p.rezultata = 0) OR p.vrsta = 'zahtjev')
+       GROUP BY 1 HAVING COALESCE(p.oem_norm, lower(p.tekst), NULLIF(concat_ws(' · ', NULLIF(concat_ws(' ', m.naziv, g.naziv), ''), k.naziv), '')) IS NOT NULL
+       ORDER BY kupaca DESC, zadnje DESC LIMIT 25`, par),
+    q(`SELECT d.id, d.naziv, d.oem, d.cijena_km, d.status, m.naziv marka, g.naziv generacija,
+         COUNT(*) FILTER (WHERE p.vrsta = 'pregled')::int pregleda,
+         COUNT(*) FILTER (WHERE p.vrsta = 'upit')::int upita,
+         COUNT(*) FILTER (WHERE p.vrsta = 'narudzba')::int narudzbi
+       FROM potraznja p JOIN dijelovi d ON d.id = p.dio_id
+       LEFT JOIN marke m ON m.id = d.marka_id LEFT JOIN generacije g ON g.id = d.generacija_id
+       WHERE ${P} AND p.otpad_id = $1 GROUP BY d.id, m.naziv, g.naziv ORDER BY pregleda DESC, upita DESC LIMIT 20`, par),
+    q(`SELECT COUNT(*) FILTER (WHERE p.vrsta = 'pregled')::int pregleda, COUNT(*) FILTER (WHERE p.vrsta = 'upit')::int upita,
+         COUNT(*) FILTER (WHERE p.vrsta = 'narudzba')::int narudzbi
+       FROM potraznja p WHERE ${P} AND p.otpad_id = $1`, par),
+    q(`SELECT to_char(s.dan, 'YYYY-MM-DD') dan, COALESCE(x.n, 0)::int n
+       FROM generate_series(CURRENT_DATE - (LEAST($2::int, 90) - 1), CURRENT_DATE, INTERVAL '1 day') s(dan)
+       LEFT JOIN (SELECT p.kreiran::date dan, COUNT(*) n FROM potraznja p
+                  WHERE p.otpad_id = $1 AND p.vrsta = 'pregled' AND ${P} GROUP BY 1) x ON x.dan = s.dan::date
+       ORDER BY s.dan`, par),
+  ]);
+  const zbir = Object.fromEntries(ukupno.rows.map((x) => [x.vrsta, x]));
+  res.json({
+    dana,
+    trziste: {
+      pretraga: zbir.pretraga?.n || 0, pregleda: zbir.pregled?.n || 0, upita: zbir.upit?.n || 0,
+      zahtjeva: zbir.zahtjev?.n || 0, narudzbi: zbir.narudzba?.n || 0,
+      kupaca: Math.max(...ukupno.rows.map((x) => x.kupaca), 0),
+    },
+    vozila: vozila.rows, tipovi: tipovi.rows, nema: nema.rows,
+    moji: { ...mojeUkupno.rows[0], dijelovi: moji.rows, dnevno: dnevno.rows },
+  });
 }));
 
 // ---------- Izdvajanje (Pro) ----------
@@ -312,7 +419,10 @@ r.put('/upiti/:id', asyncH(async (req, res) => {
 
 r.get('/narudzbe', asyncH(async (req, res) => {
   const { rows } = await q(`
-    SELECT n.*, (SELECT json_agg(s ORDER BY s.id) FROM narudzba_stavke s WHERE s.narudzba_id = n.id) stavke
+    SELECT n.*, (SELECT json_agg(s ORDER BY s.id) FROM narudzba_stavke s WHERE s.narudzba_id = n.id) stavke,
+      (SELECT json_agg(json_build_object('id', z.id, 'naziv', z.naziv, 'sifra', z.sifra, 'akcija', z.akcija, 'kanal', z.kanal,
+         'status', z.status, 'greska', z.greska, 'kreiran', z.kreiran) ORDER BY z.id)
+       FROM rezervacije_sync z WHERE z.narudzba_id = n.id AND z.status <> 'otkazano') program
     FROM narudzbe n WHERE n.otpad_id = $1
     ORDER BY (n.status = 'nova') DESC, n.kreiran DESC LIMIT 200`, [otpadId(req)]);
   res.json(rows);
@@ -324,10 +434,15 @@ r.put('/narudzbe/:id', asyncH(async (req, res) => {
   if (!['nova', 'potvrdjena', 'poslana', 'zavrsena', 'otkazana'].includes(status))
     return res.status(400).json({ greska: 'Nepoznat status.' });
   const n = await transakcija(async (db) => {
+    const { rows: [staro] } = await db.query(
+      `SELECT status FROM narudzbe WHERE id = $1 AND otpad_id = $2 FOR UPDATE`, [int(req.params.id), otpadId(req)]);
+    if (!staro) return null;
     const { rows: [n] } = await db.query(
       `UPDATE narudzbe SET status = $3 WHERE id = $1 AND otpad_id = $2 RETURNING *`,
       [int(req.params.id), otpadId(req), status]);
-    if (!n) return null;
+    // u programu otpada: otkazana → oslobodi rezervaciju; ponovo otvorena → rezerviši opet
+    if (status === 'otkazana' && staro.status !== 'otkazana') await zakazi(db, n.id, 'oslobodi');
+    if (staro.status === 'otkazana' && status !== 'otkazana') await zakazi(db, n.id, 'rezervisi');
     const noviStatus = status === 'otkazana' ? 'aktivan' : status === 'nova' ? 'rezervisan' : 'prodan';
     await db.query(
       `UPDATE dijelovi SET status = $2, azuriran = NOW()
@@ -336,6 +451,7 @@ r.put('/narudzbe/:id', asyncH(async (req, res) => {
     return n;
   });
   if (!n) return res.status(404).json({ greska: 'Narudžba nije pronađena.' });
+  odmah();
   res.json(n);
 }));
 

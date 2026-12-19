@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, prije } from '../api.js';
 import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 
 export default function Admin() {
@@ -51,7 +51,7 @@ export default function Admin() {
         <h2>Otpadi</h2>
         <div className="tabela-omot">
           <table className="tabela">
-            <thead><tr><th>Otpad</th><th>Kontakt</th><th>Dijelova</th><th>Paket</th><th>Zadnji uvoz</th><th></th></tr></thead>
+            <thead><tr><th>Otpad</th><th>Kontakt</th><th>Dijelova</th><th>Paket</th><th>Sinhronizacija</th><th></th></tr></thead>
             <tbody>
               {otpadi.map((o) => (
                 <tr key={o.id}>
@@ -63,7 +63,11 @@ export default function Admin() {
                     {o.paket === 'pro' && o.paket_do && <div className="tiho malo">do {new Date(o.paket_do).toLocaleDateString('bs-BA')}</div>}
                     <div><button className="dugme obrub malo" style={{ marginTop: 4 }} onClick={() => paket(o, o.paket === 'pro' ? 'besplatno' : 'pro')}>{o.paket === 'pro' ? 'Ukini Pro' : 'Daj Pro'}</button></div>
                   </td>
-                  <td className="malo">{o.zadnji_uvoz ? new Date(o.zadnji_uvoz).toLocaleString('bs-BA') : '—'}</td>
+                  <td className="malo">
+                    {o.stanje_potvrdjeno ? <span style={{ color: Date.now() - new Date(o.stanje_potvrdjeno) < 864e5 ? 'var(--zelena)' : 'var(--crvena)' }}>{prije(o.stanje_potvrdjeno)}</span> : <span className="tiho">nikad (skriven)</span>}
+                    {o.izvor_greska && <div className="tiho" title={o.izvor_greska}>greška programa</div>}
+                    {o.rez_gresaka > 0 && <div style={{ color: 'var(--crvena)' }}>{o.rez_gresaka} rezerv. nije upisano</div>}
+                  </td>
                   <td>
                     {o.odobren
                       ? <button className="dugme opasno malo" onClick={() => confirm(`Sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Sakrij</button>
