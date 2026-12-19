@@ -1,3 +1,4 @@
+import { specifikacije } from '../specifikacije.js';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, km, STANJA } from '../api.js';
@@ -28,7 +29,7 @@ export default function Dio() {
   const o = d.otpad_info;
   const tel = String(o.telefon || '').replace(/[\s().-]/g, '').replace(/^00/, '+');
   const broj = /^\+[1-9]\d{7,14}$/.test(tel) ? tel.slice(1) : null;
-  const poruka = encodeURIComponent(`Pozdrav, zanima me ${d.naziv}. ${window.location.origin}/dio/${d.id}`);
+  const poruka = encodeURIComponent(`Pozdrav, zanima me ${d.naziv} (BD-${d.id}). ${window.location.origin}/dio/${d.id}`);
   const dostupan = d.status === 'aktivan' && d.kolicina > 0;
   const vozilo = [d.marka, d.generacija || d.model].filter(Boolean).join(' ');
 
@@ -80,6 +81,7 @@ export default function Dio() {
             </div>
             <table className="tabela-podataka">
               <tbody>
+                <tr><td>Internet ID</td><td><b>BD-{d.id}</b></td></tr>
                 {d.oem && <tr><td>OEM broj</td><td><b style={{ fontFamily: 'ui-monospace, monospace' }}>{d.oem}</b></td></tr>}
                 <tr><td>Stanje</td><td>{STANJA[d.stanje]?.naziv}, {STANJA[d.stanje]?.opis.toLowerCase()}</td></tr>
                 {d.km ? <tr><td>Kilometraža vozila</td><td>{km(d.km)}</td></tr> : null}
@@ -88,8 +90,9 @@ export default function Dio() {
                 {d.motor && <tr><td>Motor</td><td>{d.motor}</td></tr>}
                 {d.gorivo && <tr><td>Gorivo</td><td>{d.gorivo}</td></tr>}
                 {d.kategorija && <tr><td>Grupa</td><td>{d.kategorija}</td></tr>}
-                {d.tezina != null && <tr><td>Težina za slanje</td><td>{Number(d.tezina)} kg</td></tr>}
-                <tr><td>Šifra oglasa</td><td>#{d.id}</td></tr>
+                {specifikacije.map(([k, naziv]) => d.spec?.[k] && (
+                  <tr key={k}><td>{naziv}</td><td>{d.spec[k]}</td></tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -110,7 +113,7 @@ export default function Dio() {
                 {d.postarina?.length > 0 ? (
                   <div className="red-info" style={{ alignItems: 'flex-start' }}><I.Kamion />
                     <div style={{ flex: 1 }}>
-                      <div>Poštarina za {Number(d.tezina)} kg{o.licno_preuzimanje ? ' · moguće lično preuzimanje' : ''}</div>
+                      <div>Poštarina{o.licno_preuzimanje ? ' · moguće lično preuzimanje' : ''}</div>
                       {d.postarina.map((pp) => (
                         <div key={pp.id} className="traka malo" style={{ margin: 0 }}>
                           <span>{pp.naziv}</span><b>{pp.cijena_km === null ? 'po dogovoru' : cijena(pp.cijena_km)}</b>

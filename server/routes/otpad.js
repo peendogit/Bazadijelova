@@ -1,3 +1,4 @@
+import { specifikacije } from '../lib/specifikacije.js';
 import { promijeniStatus } from '../lib/prodaja.js';
 // Panel otpada: dijelovi, upiti, narudžbe, profil, uvoz zaliha
 import { Router } from 'express';
@@ -292,7 +293,7 @@ r.get('/dijelovi', asyncH(async (req, res) => {
   if (req.query.q) {
     p.push(`%${req.query.q}%`); const i = p.length;
     p.push(`%${normOem(req.query.q)}%`);
-    gdje += ` AND (d.naziv ILIKE $${i} OR d.oem_norm LIKE $${i + 1} OR d.vanjska_sifra ILIKE $${i})`;
+    gdje += ` AND (d.naziv ILIKE $${i} OR d.oem_norm LIKE $${i + 1} OR d.vanjska_sifra ILIKE $${i} OR d.spec->>'interna_sifra' ILIKE $${i} OR ('BD-' || d.id) ILIKE $${i})`;
   }
   const strana = Math.max(1, int(req.query.strana, 1));
   const { rows } = await q(`
@@ -334,9 +335,9 @@ r.post('/dijelovi', asyncH(async (req, res) => {
     return res.status(403).json({ greska: `Besplatni paket dozvoljava ${paket.limit} dijelova u prodaji. Za više pređite na Pro paket.` });
   const { rows: [d] } = await q(
     `INSERT INTO dijelovi (otpad_id, tip_id, tezina_kg, marka_id, generacija_id, kategorija_id, naziv, oem, oem_norm, stanje, km, godiste,
-       motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, vanjska_sifra)
-     VALUES ($1,$19,$20,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
-    [otpadId(req), ...v, await tipZa(req.body || {}), tezina(req.body?.tezina_kg)]
+       motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, vanjska_sifra, spec)
+     VALUES ($1,$19,$20,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$21) RETURNING *`,
+    [otpadId(req), ...v, await tipZa(req.body || {}), tezina(req.body?.tezina_kg), JSON.stringify(specifikacije(req.body || {}))]
   );
   res.json(d);
 }));
@@ -350,9 +351,9 @@ r.put('/dijelovi/:id', asyncH(async (req, res) => {
   const { rows: [d] } = await q(
     `UPDATE dijelovi SET marka_id=$3, generacija_id=$4, kategorija_id=$5, naziv=$6, oem=$7, oem_norm=$8, stanje=$9,
        km=$10, godiste=$11, motor=$12, gorivo=$13, vin_donora=$14, cijena_km=$15, kolicina=$16, slike=$17, opis=$18,
-       vanjska_sifra=$19, status=CASE WHEN prodan_na_sajtu THEN 'prodan' ELSE $20 END, tip_id=$21, tezina_kg=$22, azuriran=NOW()
+       vanjska_sifra=$19, status=CASE WHEN prodan_na_sajtu THEN 'prodan' ELSE $20 END, tip_id=$21, tezina_kg=$22, spec=$23, azuriran=NOW()
      WHERE id = $1 AND otpad_id = $2 RETURNING *`,
-    [int(req.params.id), otpadId(req), ...v, status, await tipZa(b), tezina(b.tezina_kg)]
+    [int(req.params.id), otpadId(req), ...v, status, await tipZa(b), tezina(b.tezina_kg), JSON.stringify(specifikacije(b))]
   );
   if (!d) return res.status(404).json({ greska: 'Dio nije pronađen.' });
   res.json(d);

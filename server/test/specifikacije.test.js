@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PGlite } from '@electric-sql/pglite';
+import { pool, primijeniSemu, q } from '../db/index.js';
+import { mapirajDio } from '../lib/izvor.js';
+import { uveziDijelove } from '../lib/uvoz.js';
+import { dopuniSpecifikacije, izOpisa } from '../lib/specifikacije.js';
+import javno from '../routes/javno.js';
+
+const primjer = 'Kod boje: C5F Mjenjač: Manuelni 6 brz. (KRM) Karoserija: Limuzina Pogon: Prednji Šifra u otpadu: C4JG';
+const spec = { kod_boje: 'C5F', mjenjac: 'Manuelni', broj_brzina: '6', kod_mjenjaca: 'KRM',
+  karoserija: 'Limuzina', pogon: 'Prednji', interna_sifra: 'C4JG' };
+
+test('izdvajanje iz opisa čuva napomenu', () => {
+  assert.deepEqual(izOpisa('Originalni dio\n' + primjer), { podaci: spec, opis: 'Originalni dio' });
+});
+
+test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
+  const db = new PGlite();
+  const staro = pool.query;
+  pool.query = (sql, p) => p ? db.query(sql, p) : db.exec(sql);
+  t.after(async () => { pool.query = staro; await db.close(); });
+  await primijeniSemu();
+  await db.exec(`INSERT INTO otpadi(naziv,slug,odobren,stanje_potvrdjeno) VALUES
+    ('A','a',true,now()), ('B','b',true,now());
+    INSERT INTO kurirske_sluzbe(otpad_id,naziv) VALUES(1,'Brza pošta');
+    INSERT INTO kurir_cijene(sluzba_id,do_kg,cijena_km) VALUES(1,2,5),(1,10,12);`);
+  const red = mapirajDio({id: 44, available:true, type:'Vrata', internal:'C4JG', gearbox:'Manuelni',
+    gears:6, gearboxCode:'KRM', body:'Limuzina', drive:'Prednji', note:'Kod boje: C5F'}, '');
+  await uveziDijelove(db,1,[{...red,tezina:5}],{izvor:'program'});
+  await uveziDijelove(db,2,[{sifra:'44',naziv:'Far',interna_sifra:'C4JG'}],{izvor:'api'});
+  await uveziDijelove(db,1,[{...red,tezina:5,cijena:55}],{izvor:'program'});
+  const api = (path, query={},params={},body={}) => new Promise((resolve,reject) => {
+    const handler = javno.stack.find(s=>s.route?.path===path).route.stack.at(-1).handle;
+    handler({query,params,body,headers:{'user-agent':'curl'},get:()=> 'curl'}, {json:resolve},reject);
+  });
+  const lista = query => api('/dijelovi',query);
+  const oba = await lista({sifra:'c4jg'});
+  assert.equal(oba.ukupno,2);
+  assert.equal((await lista({internet_id:'BD-1'})).dijelovi[0].naziv,'Vrata');
+  assert.equal((await lista({q:'BD-2'})).dijelovi[0].naziv,'Far');
+  assert.equal((await lista(spec)).ukupno,1);
+  assert.equal((await lista({broj_brzina:'5'})).ukupno,0);
+  assert.equal((await lista({sifra:'44'})).ukupno,0);
+  await db.exec('UPDATE dijelovi SET spec=NULL WHERE id=1');
+  await dopuniSpecifikacije(q);
+  const d = await api('/dijelovi/:id',{}, {id:'1'});
+  assert.deepEqual(d.spec,spec);
+  assert.equal(d.postarina[0].cijena_km,12);
+  assert.ok(!('tezina' in d || 'tezina_kg' in d));
+  const [paket] = await api('/postarina',{}, {},{stavke:[1]});
+  assert.equal(paket.opcije[0].cijena_km,12);
+  assert.ok(!('tezina_kg' in paket));
+});

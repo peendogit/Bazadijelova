@@ -1,11 +1,12 @@
+import { specifikacije } from '../specifikacije.js';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs, STANJA } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Lupa, Filter } from './Ikone.jsx';
 
-export const polja = ['q','oem','model','sifra','marka','generacija','kategorija','gorivo','motor','godiste','grad','stanje','min','max'];
-const osnovna = polja.slice(0, 4);
+export const polja = ['q','oem','model','sifra','internet_id',...specifikacije.slice(1).map(([k]) => k),'marka','generacija','kategorija','gorivo','motor','godiste','grad','stanje','min','max'];
+const osnovna = polja.slice(0, 5);
 const cijena = n => Math.round(n * 100) / 100;
 
 export default function Pretraga({ pocetna = false }) {
@@ -54,13 +55,14 @@ export default function Pretraga({ pocetna = false }) {
   return (
     <form className="kartica bd-pretraga" onSubmit={e => { e.preventDefault(); trazi(); }}>
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
-      <div className="bd-polja">
+      <div className="bd-polja bd-osnova">
         {unos('oem', 'Kataloški broj', 'npr. 5K1941005')}
         {unos('q', 'Naziv dijela', 'npr. lijevi far', { list: 'bd-tipovi', autoComplete: 'off' })}
         <datalist id="bd-tipovi">{tipovi.map(t => <option key={t.id} value={t.naziv} />)}</datalist>
         {unos('model', 'Model', 'npr. Golf', { list: 'bd-modeli' })}
         <datalist id="bd-modeli">{[...new Set(modeli.map(v => v.model).filter(Boolean))].map(m => <option key={m} value={m} />)}</datalist>
-        {unos('sifra', 'Interna šifra', 'Šifra u otpadu')}
+        {unos('sifra', 'Šifra u otpadu', 'npr. C4JG')}
+        {unos('internet_id', 'Internet ID', 'npr. BD-12345')}
       </div>
       {!pocetna && <div id="detalji-pretrage">
         <div className="bd-polja bd-detalji">
@@ -79,6 +81,9 @@ export default function Pretraga({ pocetna = false }) {
           {unos('godiste', 'Godište', 'npr. 2014', { type: 'number', min: 1886, max: new Date().getFullYear()+1 })}
           {unos('gorivo', 'Gorivo', 'npr. dizel')}
           {unos('motor', 'Motor', 'npr. 2.0 TDI')}
+          {specifikacije.slice(1).map(([k, naziv, primjer]) => (
+            <div key={k}>{unos(k, naziv, 'npr. ' + primjer)}</div>
+          ))}
           {unos('grad', 'Grad', 'Lokacija otpada')}
           <div className="bd-cijene">
             {unos('min', 'Od (' + valuta + ')', '0', { type: 'number', min: 0, step: '0.01', max: f.max || undefined })}

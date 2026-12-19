@@ -1,3 +1,4 @@
+import { specifikacije } from '../specifikacije.js';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
 import { useEffect, useState, useCallback } from 'react';
 import { NavLink, Routes, Route, Link } from 'react-router-dom';
@@ -87,7 +88,7 @@ const PRAZAN = { tip_id: '', tezina_kg: '', naziv: '', oem: '', marka_id: '', ge
 
 function FormaDijela({ dio, onZatvori, onSnimljeno }) {
   const { obavijest } = useApp();
-  const [f, setF] = useState(() => ({ ...PRAZAN, ...Object.fromEntries(Object.entries(dio || {}).map(([k, v]) => [k, v ?? ''])) }));
+  const [f, setF] = useState(() => ({ ...PRAZAN, ...dio?.spec, ...Object.fromEntries(Object.entries(dio || {}).map(([k, v]) => [k, v ?? ''])) }));
   const [marke, setMarke] = useState([]);
   const [modeli, setModeli] = useState([]);
   const [kategorije, setKategorije] = useState([]);
@@ -210,6 +211,14 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
             </div>
           )}
         </div>
+        {dio?.id && <p>Internet ID <b>BD-{dio.id}</b></p>}
+        <div className="red-polja">
+          {specifikacije.map(([k, naziv, primjer]) => (
+            <label className="oznaka" key={k}>{naziv}
+              <input className="unos" value={f[k] ?? ''} placeholder={primjer} onChange={p(k)} />
+            </label>
+          ))}
+        </div>
         <label className="oznaka">Opis</label>
         <textarea className="unos" rows="3" value={f.opis} onChange={p('opis')} />
         <label className="oznaka">Slike</label>
@@ -279,7 +288,7 @@ function PanelDijelovi({ onPromjena, pro }) {
               <tbody>
                 {podaci.dijelovi.map((d) => (
                   <tr key={d.id}>
-                    <td><b>{d.naziv}</b>{d.izdvojen_do && new Date(d.izdvojen_do) > new Date() && <span className="oznaka-stanja izdvojeno" style={{ marginLeft: 6 }}>★</span>}<div className="tiho malo">{d.oem}{d.vanjska_sifra ? ` · šifra ${d.vanjska_sifra}` : ''}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
+                    <td><b>{d.naziv}</b>{d.izdvojen_do && new Date(d.izdvojen_do) > new Date() && <span className="oznaka-stanja izdvojeno" style={{ marginLeft: 6 }}>★</span>}<div className="tiho malo">{d.oem} · BD-{d.id}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
                     <td className="malo">{[d.marka, d.generacija].filter(Boolean).join(' ') || <span className="tiho">nije povezano</span>}</td>
                     <td>{STANJA[d.stanje]?.naziv}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{d.cijena_km > 0 ? cijena(d.cijena_km) : <span className="tiho">na upit</span>}</td>
@@ -397,9 +406,9 @@ function PanelUpiti({ onPromjena }) {
 
 // ---------- Uvoz zaliha ----------
 
-const PRIMJER_CSV = `sifra;naziv;oem;marka;model;godiste;kategorija;stanje;km;cijena;kolicina;slike
-1001;Far lijevi xenon;1K6941005;Volkswagen;Golf;2007;svjetla;A;185000;150;1;https://primjer.ba/slika1.jpg
-1002;Alternator;06F903023F;Audi;A3;2006;motor;B;210000;120;1;`;
+const PRIMJER_CSV = `sifra;naziv;oem;marka;model;godiste;kategorija;stanje;km;cijena;kolicina;slike;interna_sifra;kod_boje;mjenjac;broj_brzina;kod_mjenjaca;karoserija;pogon
+1001;Far lijevi xenon;1K6941005;Volkswagen;Golf;2007;svjetla;A;185000;150;1;https://primjer.ba/slika1.jpg;C4JG;C5F;Manuelni;6;KRM;Limuzina;Prednji
+1002;Alternator;06F903023F;Audi;A3;2006;motor;B;210000;120;1;;A02;;;;;;`;
 
 function PanelUvoz({ profil, onPromjena }) {
   const [fajl, setFajl] = useState(null);
@@ -445,7 +454,7 @@ function PanelUvoz({ profil, onPromjena }) {
         <h2>Uvoz iz CSV / Excel fajla</h2>
         <p className="tiho malo" style={{ marginTop: 0 }}>
           Iz Excela snimite kao „CSV UTF-8”. Dijelovi se uparuju po koloni <code>sifra</code>: postojeći se ažuriraju, novi dodaju.
-          Kolone: <code>sifra, naziv, oem, marka, model, godiste, kategorija, stanje (A/B/C/N), km, cijena, kolicina, slike, opis, motor, gorivo</code>.
+          Kolone: <code>sifra, naziv, oem, marka, model, godiste, kategorija, stanje (A/B/C/N), km, cijena, kolicina, slike, opis, motor, gorivo, interna_sifra, kod_boje, mjenjac, broj_brzina, kod_mjenjaca, karoserija, pogon</code>.
           Obavezan je samo <code>naziv</code>; bez cijene dio ide kao „cijena na upit”.
         </p>
         <button className="dugme obrub malo" onClick={primjer}>Preuzmi primjer fajla</button>
@@ -485,7 +494,9 @@ Content-Type: application/json
 {
   "potpuno": true,
   "dijelovi": [
-    { "sifra": "1001", "naziv": "Far lijevi", "oem": "1K6941005",
+    { "sifra": "1001", "interna_sifra": "C4JG", "kod_boje": "C5F",
+      "mjenjac": "Manuelni", "broj_brzina": 6, "kod_mjenjaca": "KRM",
+      "karoserija": "Limuzina", "pogon": "Prednji", "naziv": "Far lijevi", "oem": "1K6941005",
       "marka": "Volkswagen", "model": "Golf", "godiste": 2007,
       "kategorija": "svjetla", "stanje": "A", "km": 185000,
       "cijena": 150, "kolicina": 1,

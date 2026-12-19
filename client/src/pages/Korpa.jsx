@@ -31,7 +31,7 @@ export default function Korpa() {
     const opcije = p?.opcije || [];
     const izbor = opcije.find((o) => o.id === kuriri[g.otpad_id]) || opcije[0] || null;
     const dostava = izbor ? izbor.cijena_km : g.pausal;   // null = po dogovoru
-    return { ...g, tezina: p && !p.nepoznato ? p.tezina_kg : null, opcije, izbor, dostava };
+    return { ...g, opcije, izbor, dostava };
   });
   const dijelovi = korpa.reduce((s, d) => s + d.cijena_km, 0);
   const dostava = nacin === 'dostava' ? poOtpadu.reduce((s, g) => s + (g.dostava || 0), 0) : 0;
@@ -87,7 +87,7 @@ export default function Korpa() {
                     <div className="stavka-slika">{d.slika ? <img src={d.slika} alt="" /> : <I.Dio />}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Link to={`/dio/${d.id}`} style={{ color: 'inherit', fontWeight: 500 }}>{d.naziv}</Link>
-                      <div className="tiho malo">{d.vozilo}{d.oem ? ` · ${d.oem}` : ''}</div>
+                      <div className="tiho malo">BD-{d.id}{d.vozilo && ` · ${d.vozilo}`}{d.oem ? ` · ${d.oem}` : ''}</div>
                     </div>
                     <b style={{ whiteSpace: 'nowrap' }}>{cijena(d.cijena_km)}</b>
                     <button className="ikona-dugme" onClick={() => izbaciIzKorpe(d.id)} aria-label="Ukloni"><I.Zatvori /></button>
@@ -97,7 +97,7 @@ export default function Korpa() {
                   <div className="dostava-otpada">
                     {g.opcije.length > 0 ? (
                       <>
-                        <div className="tiho malo">Paket {g.tezina} kg · izaberite brzu poštu:</div>
+                        <div className="tiho malo">Izaberite brzu poštu</div>
                         {g.opcije.map((o) => (
                           <label key={o.id} className={`opcija-poste ${g.izbor?.id === o.id ? 'izabrano' : ''}`}>
                             <input type="radio" name={`posta-${g.otpad_id}`} checked={g.izbor?.id === o.id} onChange={() => setKuriri({ ...kuriri, [g.otpad_id]: o.id })} />

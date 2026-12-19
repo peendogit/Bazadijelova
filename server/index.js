@@ -4,7 +4,8 @@ import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { primijeniSemu } from './db/index.js';
+import { dopuniSpecifikacije } from './lib/specifikacije.js';
+import { primijeniSemu, q } from './db/index.js';
 import javno from './routes/javno.js';
 import auth from './routes/auth.js';
 import kupac from './routes/kupac.js';
@@ -72,6 +73,7 @@ app.use((err, _req, res, _next) => {
 
 await primijeniSemu();
 app.listen(PORT, () => console.log(`bazadijelova radi na portu ${PORT}`));
+dopuniSpecifikacije(q).catch(e => console.error('Specifikacije:', e.message));
 pokreniPolling();
 pokreniSinhronizaciju();
 pokreniNadzor();

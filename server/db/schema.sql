@@ -307,3 +307,7 @@ WHERE (NOT d.prodan_na_sajtu OR d.status <> 'prodan') AND EXISTS (
 
 -- Model iz programa za oglase bez pouzdano određene generacije.
 ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS model_izvora TEXT;
+
+-- Internet ID je postojeći primarni ključ, a interna šifra pripada otpadu.
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS spec JSONB;
+CREATE INDEX IF NOT EXISTS idx_dijelovi_interna ON dijelovi (lower(spec->>'interna_sifra'));

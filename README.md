@@ -91,7 +91,7 @@ Content-Type: application/json
                   "cijena": 150, "kolicina": 1, "slike": ["https://..."] } ] }
 ```
 
-Dijelovi se uparuju po `sifra`. Uz `"potpuno": true`, sve čega nema u listi označava se kao prodano.
+Dijelovi se uparuju po otpadu i stabilnoj vrijednosti `sifra`. Svaki oglas dobija svoj internet ID u obliku `BD-12345`. Za ažuriranje koristite istu šifru izvora. Ako je interna šifra promjenljiva, šaljite je odvojeno kao `interna_sifra`. CSV i API prihvataju i `kod_boje`, `mjenjac`, `broj_brzina`, `kod_mjenjaca`, `karoserija` i `pogon`. U javnoj pretrazi `internet_id` označava oglas, a `sifra` internu šifru otpada. Uz `"potpuno": true`, sve čega nema u listi označava se kao prodano.
 
 ## Struktura
 

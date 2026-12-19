@@ -468,3 +468,10 @@ h1, h2, h3, .logo, .logo b, .cijena, .velika-cijena { font-weight: 800; }
 .bd-polja .unos { background: #fff; border-color: #ccd4df; font-weight: 500; }
 .bd-pretraga { border: 1px solid var(--linija); }
 #rezultati-pretrage { scroll-margin-top: 82px; }
+
+.dio-id { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: .9rem; overflow-wrap: anywhere; }
+.dio-id b { color: var(--plava-tamna); }
+.tabela-podataka td { overflow-wrap: anywhere; }
+.bd-detalji > div { min-width: 0; }
+@media (min-width: 901px) { .bd-osnova { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .bd-osnova > label:last-child { grid-column: 1 / -1; } }

@@ -1,3 +1,4 @@
+import { izOpisa, atributi } from '../lib/specifikacije.js';
 // Javni API: katalog, pretraga dijelova, otpadi
 import { Router } from 'express';
 import { q } from '../db/index.js';
@@ -61,7 +62,7 @@ r.get('/tipovi', asyncH(async (_req, res) => {
 // Poštarina za stavke iz korpe: { stavke: [id...] } → po otpadu: težina i cijena svake pošte
 r.post('/postarina', asyncH(async (req, res) => {
   const ids = [...new Set((req.body?.stavke || []).map((x) => int(x)).filter(Boolean))].slice(0, 100);
-  res.json(ids.length ? await izracunaj(ids) : []);
+  res.json(ids.length ? (await izracunaj(ids)).map(({ tezina_kg, ...ponuda }) => ponuda) : []);
 }));
 
 r.get('/kategorije', asyncH(async (_req, res) => {
@@ -88,7 +89,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 // ---------- Dijelovi ----------
 
 const POLJA_LISTE = `
-  d.id, d.naziv, d.oem, d.stanje, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
+  d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.stanje, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
   d.slike[1] AS slika, (d.izdvojen_do > NOW()) AS izdvojen, m.naziv marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id,
   k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
@@ -115,7 +116,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const dodaj = (sql, v) => { p.push(v); uslovi.push(sql.replace('?', `$${p.length}`)); };
 
   const tekst = String(req.query.q || '').trim();
-  if (tekst) {
+  if (tekst && !/^BD-\d+$/i.test(tekst)) {
     const oem = normOem(tekst);
     // Pojmovi pretrage moraju se svi pojaviti (naziv, OEM, marka, model, generacija)
     const rijeci = normalizuj(tekst).replace(/prednje svjetlo/g, 'far').split(/\s+/).slice(0, 6);
@@ -134,12 +135,19 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   if (req.query.motor) sadrzi('d.motor', req.query.motor);
   if (req.query.gorivo) sadrzi('d.gorivo', req.query.gorivo);
   if (req.query.godiste) dodaj('d.godiste = ?', int(req.query.godiste));
-  if (req.query.sifra) {
-    // Program šalje internu šifru u opisu, dok CSV koristi vanjsku šifru.
-    p.push(String(req.query.sifra).trim().toLowerCase());
-    const broj = `$${p.length}`;
-    uslovi.push(`(lower(d.vanjska_sifra) = ${broj}
-      OR lower('Šifra u otpadu: ' || ${broj}) = ANY(string_to_array(lower(d.opis), chr(10))))`);
+  const internetId = req.query.internet_id || (/^BD-\d+$/i.test(tekst) ? tekst : '');
+  if (internetId) {
+    const id = String(internetId).trim().replace(/^(BD-?|#)/i, '');
+    if (!/^\d+$/.test(id) || Number(id) > 2147483647) uslovi.push('FALSE');
+    else dodaj('d.id = ?', Number(id));
+  }
+  for (const k of atributi) {
+    const vrijednost = k === 'interna_sifra' ? req.query.sifra || req.query.interna_sifra : req.query[k];
+    if (!vrijednost) continue;
+    const kolona = `d.spec->>'${k}'`;
+    if (['interna_sifra','kod_boje','kod_mjenjaca','broj_brzina'].includes(k)) {
+      dodaj(`lower(${kolona}) = lower(?)`, String(vrijednost).trim());
+    } else sadrzi(kolona, vrijednost);
   }
   if (req.query.marka) dodaj('m.slug = ?', String(req.query.marka));
   if (req.query.generacija) dodaj('d.generacija_id = ?', int(req.query.generacija));
@@ -189,6 +197,9 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
              'licno_preuzimanje', o.licno_preuzimanje, 'stanje_potvrdjeno', o.stanje_potvrdjeno, 'ocjene', (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id)) otpad_info
     ${SPOJEVI} WHERE d.id = $1`, [int(req.params.id)]);
   if (!dio) return res.status(404).json({ greska: 'Dio nije pronađen.' });
+  const stari = izOpisa(dio.opis);
+  dio.opis = stari.opis;
+  dio.spec ??= stari.podaci;
   delete dio.vanjska_sifra;
   zabiljezi(req, { vrsta: 'pregled', dio_id: dio.id, otpad_id: dio.otpad_id, marka_id: dio.marka_id, generacija_id: dio.generacija_id,
     kategorija_id: dio.kategorija_id, tip_id: dio.tip_id, oem_norm: dio.oem_norm });
@@ -202,6 +213,8 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
   }
   const sluzbe = await cjenovnik(dio.otpad_id);
   const postarina = dio.tezina != null && sluzbe.length ? opcije(sluzbe, Number(dio.tezina)) : [];
+  delete dio.tezina;
+  delete dio.tezina_kg;
   res.json({ ...dio, isti_oem: isti, postarina });
 }));
 

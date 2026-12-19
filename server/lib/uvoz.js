@@ -1,3 +1,4 @@
+import { specifikacije, atributi } from './specifikacije.js';
 import crypto from 'crypto';
 // Uvoz zaliha otpada (iz CSV-a ili preko API-ja).
 // Svaki red se upari po "sifra" (šifra dijela u programu otpada): postoji → ažurira, ne postoji → dodaje.
@@ -8,6 +9,11 @@ import { ucitajTipove, nadjiTip } from './tipovi.js';
 
 // Prihvata različite nazive kolona
 const ALIASI = {
+  interna_sifra: ['interna_sifra','sifra_u_otpadu','internal','internal_code'],
+  kod_boje: ['kod_boje','boja','color_code','colorCode','paintCode'],
+  mjenjac: ['mjenjac','menjac','gearbox'], broj_brzina: ['broj_brzina','brzine','gears'],
+  kod_mjenjaca: ['kod_mjenjaca','kod_menjaca','gearbox_code','gearboxCode'],
+  karoserija: ['karoserija','body'], pogon: ['pogon','drive'],
   sifra: ['sifra', 'šifra', 'id', 'sku', 'artikal', 'external_id'],
   naziv: ['naziv', 'dio', 'naziv_dijela', 'name', 'title'],
   oem: ['oem', 'oem_broj', 'kataloski_broj', 'kataloški_broj', 'part_number'],
@@ -175,7 +181,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   let slobodno = paket.slobodno;
   // šta već imamo: šifra → otisak i status (nepromijenjeni dijelovi se preskaču)
   const { rows: postojeci } = await db.query(
-    `SELECT vanjska_sifra, uvoz_otisak, status, prodan_na_sajtu FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL`, [otpadId]);
+    `SELECT vanjska_sifra, uvoz_otisak, status, prodan_na_sajtu, spec FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL`, [otpadId]);
   const otisci = new Map(postojeci.map((p) => [p.vanjska_sifra, p]));
   const aktivneSifre = new Set();
   if (!potpuno && !paket.pro) {
@@ -201,7 +207,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     if (!r.naziv) { rez.gresaka++; rez.greske.push(`Red ${brojReda}: nema naziva dijela`); continue; }
     const cijena = broj(r.cijena) ?? 0; // bez cijene = "cijena na upit"
 
-    const sifra = r.sifra || `${normOem(r.oem)}-${slugify(r.naziv)}`.slice(0, 120);
+    const sifra = r.sifra || r.interna_sifra || `${normOem(r.oem)}-${slugify(r.naziv)}`.slice(0, 120);
     if (potpuno && videneSifre.has(sifra)) {
       throw Object.assign(new Error(`Red ${brojReda}: ponovljena šifra dijela. Uvoz je poništen.`), { status: 400 });
     }
@@ -230,15 +236,16 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const podaciZaOtisak = modelIzvora ? [...parametri, modelIzvora] : parametri;
     const otisak = crypto.createHash('sha1').update(JSON.stringify(podaciZaOtisak)).digest('base64').slice(0, 22);
     const bilo = otisci.get(sifra);
-    if (bilo && bilo.uvoz_otisak === otisak &&
+    const spec = specifikacije(r, izvor);
+    if (bilo && bilo.uvoz_otisak === otisak && atributi.every(k => bilo.spec?.[k] === spec[k]) &&
         (kolicina > 0 && !bilo.prodan_na_sajtu ? bilo.status === 'aktivan' : bilo.status === 'prodan')) {
       rez.nepromijenjenih++;
       continue;
     }
     const { rows: [red] } = await db.query(
       `INSERT INTO dijelovi (otpad_id, vanjska_sifra, marka_id, generacija_id, kategorija_id, naziv, oem, oem_norm,
-         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak, model_izvora)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak, model_izvora, spec)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
        ON CONFLICT (otpad_id, vanjska_sifra) DO UPDATE SET
          marka_id = EXCLUDED.marka_id, generacija_id = EXCLUDED.generacija_id, kategorija_id = EXCLUDED.kategorija_id,
          naziv = EXCLUDED.naziv, oem = EXCLUDED.oem, oem_norm = EXCLUDED.oem_norm, stanje = EXCLUDED.stanje,
@@ -248,10 +255,10 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
          opis = EXCLUDED.opis, tip_id = EXCLUDED.tip_id,
          tezina_kg = COALESCE(EXCLUDED.tezina_kg, dijelovi.tezina_kg),
          status = CASE WHEN dijelovi.prodan_na_sajtu THEN 'prodan' ELSE EXCLUDED.status END,
-         uvoz_otisak = EXCLUDED.uvoz_otisak, model_izvora = EXCLUDED.model_izvora,
+         uvoz_otisak = EXCLUDED.uvoz_otisak, model_izvora = EXCLUDED.model_izvora, spec = EXCLUDED.spec,
          azuriran = NOW()
        RETURNING (xmax = 0) AS nov`,
-      [...parametri, otisak, modelIzvora]
+      [...parametri, otisak, modelIzvora, JSON.stringify(spec)]
     );
     red.nov ? rez.novih++ : rez.azuriranih++;
   }
