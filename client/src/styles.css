@@ -19,7 +19,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: 'Exo 2 Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Barlow Condensed', sans-serif;
   background: var(--pozadina);
   color: var(--tekst);
   font-size: 16px;
@@ -463,8 +463,8 @@ code { background: var(--polje); padding: 1px 6px; border-radius: 5px; font-size
 .kontakt-poruke a:last-child { background: #6552ac; }
 .kontakt-poruke a:hover { filter: brightness(.9); }
 
-h1, h2, h3, .logo, .logo b, .cijena, .velika-cijena { font-weight: 850; }
-.dugme, .bd-link, .bd-reset, .dio-naziv, .bd-polja label, .bd-stanja legend { font-weight: 720; }
-.bd-polja .unos { background: #fff; border-color: #ccd4df; font-weight: 550; }
+h1, h2, h3, .logo, .logo b, .cijena, .velika-cijena { font-weight: 800; }
+.dugme, .bd-link, .bd-reset, .dio-naziv, .bd-polja label, .bd-stanja legend { font-weight: 700; }
+.bd-polja .unos { background: #fff; border-color: #ccd4df; font-weight: 500; }
 .bd-pretraga { border: 1px solid var(--linija); }
 #rezultati-pretrage { scroll-margin-top: 82px; }
