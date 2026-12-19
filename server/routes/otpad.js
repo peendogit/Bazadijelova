@@ -13,7 +13,6 @@ import { BOT_IME, ukljucen as tgUkljucen, noviKod, posalji, poruke } from '../li
 import { sinhronizujUPozadini, uToku } from '../lib/izvor.js';
 import { cjenovnik, TEZINA } from '../lib/postarina.js';
 import { ucitajTipove, nadjiTip } from '../lib/tipovi.js';
-import { zakazi, odmah, kanalZa, REZ_DANA, obradiRed } from '../lib/rezervacije.js';
 import { VIDLJIV, ZIVO_SATI, SAMO_ZIVI } from '../lib/zivo.js';
 
 const r = Router();
@@ -42,13 +41,12 @@ r.get('/profil', asyncH(async (req, res) => {
   const { rows: [o] } = await q(`SELECT * FROM otpadi WHERE id = $1`, [otpadId(req)]);
   const { rows: [s] } = await q(`
     SELECT COUNT(*) FILTER (WHERE status = 'aktivan')::int aktivnih,
-           COUNT(*) FILTER (WHERE status = 'rezervisan')::int rezervisanih,
            COUNT(*) FILTER (WHERE status = 'prodan')::int prodanih,
            (SELECT COUNT(*)::int FROM upiti WHERE otpad_id = $1 AND status = 'novi') novih_upita,
            (SELECT COUNT(*)::int FROM narudzbe WHERE otpad_id = $1 AND status = 'nova') novih_narudzbi
     FROM dijelovi WHERE otpad_id = $1`, [otpadId(req)]);
   const paket = await stanjePaketa(otpadId(req));
-  const { izvor_kljuc, telegram_kod, ...ostalo } = o;
+  const { izvor_kljuc, telegram_kod, rezervacija_url, ...ostalo } = o;
   res.json({
     ...ostalo, statistika: s,
     paket: { ...paket, slobodno: paket.slobodno === Infinity ? null : paket.slobodno, ...POSTAVKE() },
@@ -56,7 +54,6 @@ r.get('/profil', asyncH(async (req, res) => {
     izvor: { povezan: !!(o.izvor_url && izvor_kljuc), url: o.izvor_url, zadnje: o.izvor_zadnje, greska: o.izvor_greska },
     zivo: { pravilo: SAMO_ZIVI(), sati: ZIVO_SATI(), potvrdjeno: o.stanje_potvrdjeno,
       vidljiv: !SAMO_ZIVI() || (!!o.stanje_potvrdjeno && Date.now() - new Date(o.stanje_potvrdjeno) < ZIVO_SATI() * 3600000) },
-    rezervacije: { kanal: kanalZa({ ...o, izvor_kljuc }), url: o.rezervacija_url, dana: REZ_DANA() },
   });
 }));
 
@@ -178,41 +175,6 @@ r.get('/izvor/stanje', asyncH(async (req, res) => {
   const { rows: [u] } = await q(
     `SELECT novih, azuriranih, prodanih, greske, kreiran FROM uvozi WHERE otpad_id = $1 AND izvor = 'program' ORDER BY id DESC LIMIT 1`, [id]);
   res.json({ u_toku: uToku.get(id) || null, zadnje: o?.izvor_zadnje, greska: o?.izvor_greska, zadnji_uvoz: u || null });
-}));
-
-// ---------- Rezervacije nazad u program ----------
-
-// Adresa na koju šaljemo rezervacije (samo za otpade koji šalju stanje preko /api/uvoz)
-r.put('/rezervacije', asyncH(async (req, res) => {
-  const url = String(req.body?.url || '').trim();
-  if (url) {
-    let u;
-    try { u = new URL(url); } catch { return res.status(400).json({ greska: 'Adresa nije ispravna.' }); }
-    if (u.protocol !== 'https:') return res.status(400).json({ greska: 'Adresa mora počinjati sa https://' });
-    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[)/i.test(u.hostname))
-      return res.status(400).json({ greska: 'Adresa mora biti javna (ne localhost ili lokalna mreža).' });
-  }
-  await q(`UPDATE otpadi SET rezervacija_url = $2 WHERE id = $1`, [otpadId(req), url || null]);
-  res.json({ ok: true, url: url || null });
-}));
-
-r.get('/rezervacije', asyncH(async (req, res) => {
-  const { rows } = await q(`
-    SELECT id, narudzba_id, sifra, naziv, akcija, kanal, status, greska, pokusaja, rezervisano_do, poslano, kreiran
-    FROM rezervacije_sync WHERE otpad_id = $1 AND status <> 'otkazano' ORDER BY id DESC LIMIT 30`, [otpadId(req)]);
-  res.json(rows);
-}));
-
-// Pokušaj ponovo (nakon što je program popravljen)
-r.post('/rezervacije/:id/ponovo', asyncH(async (req, res) => {
-  const { rows: [z] } = await q(
-    `UPDATE rezervacije_sync SET status = 'ceka', pokusaja = 0, greska = NULL, sljedeci = NOW()
-     WHERE id = $1 AND otpad_id = $2 AND status IN ('greska','nepodrzano') AND kanal <> 'pull' RETURNING id`,
-    [int(req.params.id), otpadId(req)]);
-  if (!z) return res.status(404).json({ greska: 'Nema šta ponoviti.' });
-  await obradiRed();
-  const { rows: [x] } = await q(`SELECT status, greska FROM rezervacije_sync WHERE id = $1`, [z.id]);
-  res.json(x);
 }));
 
 // ---------- Potražnja (šta kupci traže na cijelom sajtu) ----------
@@ -382,7 +344,8 @@ r.put('/dijelovi/:id', asyncH(async (req, res) => {
   const b = req.body || {};
   const v = poljaDijela(b);
   if (!v[3]) return res.status(400).json({ greska: 'Unesite naziv dijela.' });
-  const status = ['aktivan', 'rezervisan', 'prodan'].includes(b.status) ? b.status : 'aktivan';
+  const status = b.status ?? 'aktivan';
+  if (!['aktivan', 'prodan'].includes(status)) return res.status(400).json({ greska: 'Nepoznat status dijela.' });
   const { rows: [d] } = await q(
     `UPDATE dijelovi SET marka_id=$3, generacija_id=$4, kategorija_id=$5, naziv=$6, oem=$7, oem_norm=$8, stanje=$9,
        km=$10, godiste=$11, motor=$12, gorivo=$13, vin_donora=$14, cijena_km=$15, kolicina=$16, slike=$17, opis=$18,
@@ -426,10 +389,7 @@ r.put('/upiti/:id', asyncH(async (req, res) => {
 
 r.get('/narudzbe', asyncH(async (req, res) => {
   const { rows } = await q(`
-    SELECT n.*, (SELECT json_agg(s ORDER BY s.id) FROM narudzba_stavke s WHERE s.narudzba_id = n.id) stavke,
-      (SELECT json_agg(json_build_object('id', z.id, 'naziv', z.naziv, 'sifra', z.sifra, 'akcija', z.akcija, 'kanal', z.kanal,
-         'status', z.status, 'greska', z.greska, 'kreiran', z.kreiran) ORDER BY z.id)
-       FROM rezervacije_sync z WHERE z.narudzba_id = n.id AND z.status <> 'otkazano') program
+    SELECT n.*, (SELECT json_agg(s ORDER BY s.id) FROM narudzba_stavke s WHERE s.narudzba_id = n.id) stavke
     FROM narudzbe n WHERE n.otpad_id = $1
     ORDER BY (n.status = 'nova') DESC, n.kreiran DESC LIMIT 200`, [otpadId(req)]);
   res.json(rows);
@@ -447,18 +407,24 @@ r.put('/narudzbe/:id', asyncH(async (req, res) => {
     const { rows: [n] } = await db.query(
       `UPDATE narudzbe SET status = $3 WHERE id = $1 AND otpad_id = $2 RETURNING *`,
       [int(req.params.id), otpadId(req), status]);
-    // u programu otpada: otkazana → oslobodi rezervaciju; ponovo otvorena → rezerviši opet
-    if (status === 'otkazana' && staro.status !== 'otkazana') await zakazi(db, n.id, 'oslobodi');
-    if (staro.status === 'otkazana' && status !== 'otkazana') await zakazi(db, n.id, 'rezervisi');
-    const noviStatus = status === 'otkazana' ? 'aktivan' : status === 'nova' ? 'rezervisan' : 'prodan';
-    await db.query(
-      `UPDATE dijelovi SET status = $2, azuriran = NOW()
-       WHERE id IN (SELECT dio_id FROM narudzba_stavke WHERE narudzba_id = $1) AND otpad_id = $3`,
-      [n.id, noviStatus, otpadId(req)]);
+    const prodaja = (s) => ['potvrdjena', 'poslana', 'zavrsena'].includes(s);
+    if (prodaja(staro.status) !== prodaja(status)) {
+      const { rows: dijelovi } = await db.query(
+        `SELECT d.id, d.status, d.kolicina FROM narudzba_stavke s
+         JOIN dijelovi d ON d.id = s.dio_id
+         WHERE s.narudzba_id = $1 AND d.otpad_id = $2 ORDER BY d.id FOR UPDATE OF d`,
+        [n.id, otpadId(req)]);
+      if (prodaja(status) && dijelovi.some(d => d.status !== 'aktivan' || d.kolicina <= 0)) {
+        throw Object.assign(new Error('Dio više nije dostupan za prodaju.'), { status: 409 });
+      }
+      await db.query(
+        `UPDATE dijelovi SET status = $2, azuriran = NOW()
+         WHERE id = ANY($1::int[]) AND otpad_id = $3 AND kolicina > 0`,
+        [dijelovi.map(d => d.id), prodaja(status) ? 'prodan' : 'aktivan', otpadId(req)]);
+    }
     return n;
   });
   if (!n) return res.status(404).json({ greska: 'Narudžba nije pronađena.' });
-  odmah();
   res.json(n);
 }));
 

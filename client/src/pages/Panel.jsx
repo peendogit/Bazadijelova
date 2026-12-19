@@ -66,7 +66,6 @@ function Pregled({ s, profil }) {
       </div>
       <div className="brojke">
         <div className="brojka"><b>{s.aktivnih}</b><span>dijelova u prodaji</span></div>
-        <div className="brojka"><b>{s.rezervisanih}</b><span>rezervisano</span></div>
         <div className="brojka"><b>{s.prodanih}</b><span>prodano</span></div>
         <Link to="/panel/narudzbe" className="brojka"><b>{s.novih_narudzbi}</b><span>novih narudžbi</span></Link>
         <Link to="/panel/upiti" className="brojka"><b>{s.novih_upita}</b><span>novih upita</span></Link>
@@ -206,7 +205,7 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
           {dio?.id && (
             <div><label className="oznaka">Status</label>
               <select className="unos" value={f.status} onChange={p('status')}>
-                <option value="aktivan">U prodaji</option><option value="rezervisan">Rezervisan</option><option value="prodan">Prodan</option>
+                <option value="aktivan">U prodaji</option><option value="prodan">Prodan</option>
               </select>
             </div>
           )}
@@ -266,7 +265,7 @@ function PanelDijelovi({ onPromjena, pro }) {
         <form style={{ display: 'flex', gap: 8, flex: 1, minWidth: 220 }} onSubmit={(e) => { e.preventDefault(); setStrana(1); setTrazi(q); }}>
           <input className="unos" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Naziv, OEM ili šifra" />
           <select className="unos" style={{ width: 'auto' }} value={status} onChange={(e) => { setStatus(e.target.value); setStrana(1); }}>
-            <option value="aktivan">U prodaji</option><option value="rezervisan">Rezervisani</option><option value="prodan">Prodani</option><option value="">Svi</option>
+            <option value="aktivan">U prodaji</option><option value="prodan">Prodani</option><option value="">Svi</option>
           </select>
         </form>
         <button className="dugme" onClick={() => setUredi({})}><I.Dio />Dodaj dio</button>
@@ -317,7 +316,7 @@ function PanelNarudzbe({ onPromjena }) {
   const ucitaj = () => api('/moj-otpad/narudzbe').then(setLista).catch(() => setLista([]));
   useEffect(() => { ucitaj(); }, []);
   async function status(n, s) {
-    await api(`/moj-otpad/narudzbe/${n.id}`, { metoda: 'PUT', tijelo: { status: s } });
+    try { await api(`/moj-otpad/narudzbe/${n.id}`, { metoda: 'PUT', tijelo: { status: s } }); } catch (e) { alert(e.message); return; }
     ucitaj(); onPromjena();
   }
   if (!lista) return <Ucitavanje />;
@@ -336,13 +335,12 @@ function PanelNarudzbe({ onPromjena }) {
             </div>
             {(n.stavke || []).map((s) => <div key={s.id} className="malo">• {s.naziv}{s.oem ? ` (${s.oem})` : ''} · {cijena(s.cijena_km)}</div>)}
             {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
-            <ProgramStatus lista={n.program} />
             <div className="malo"><b>Ukupno {cijena(n.ukupno_km + n.dostava_km)}</b> <span className="tiho">· {new Date(n.kreiran).toLocaleString('bs-BA')}</span></div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
               {n.status === 'potvrdjena' && n.nacin === 'dostava' && <button className="dugme malo" onClick={() => status(n, 'poslana')}>Poslano</button>}
               {['potvrdjena', 'poslana'].includes(n.status) && <button className="dugme sekundarno malo" onClick={() => status(n, 'zavrsena')}>Završeno</button>}
-              {!['zavrsena', 'otkazana'].includes(n.status) && <button className="dugme opasno malo" onClick={() => confirm('Otkazati narudžbu? Dijelovi se vraćaju u prodaju.') && status(n, 'otkazana')}>Otkaži</button>}
+              {!['zavrsena', 'otkazana'].includes(n.status) && <button className="dugme opasno malo" onClick={() => confirm('Otkazati narudžbu?') && status(n, 'otkazana')}>Otkaži</button>}
             </div>
           </div>
         ))}
@@ -443,7 +441,6 @@ function PanelUvoz({ profil, onPromjena }) {
   return (
     <>
       <PoveziProgram izvor={profil.izvor} onPromjena={() => { ucitajUvoze(); onPromjena(); }} />
-      <RezervacijeProgram rez={profil.rezervacije} kljuc={kljuc} onPromjena={onPromjena} />
       <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
         <h2>Uvoz iz CSV / Excel fajla</h2>
         <p className="tiho malo" style={{ marginTop: 0 }}>
@@ -918,93 +915,6 @@ function ZivoStanje({ zivo, izvor }) {
     </div>
   );
   return <div className="uspjeh">Stanje provjereno {prije(zivo.potvrdjeno)}. Dijelovi su vidljivi kupcima.</div>;
-}
-
-// ---------- Rezervacije u programu ----------
-
-const REZ_STATUS = {
-  ceka: ['⏳', 'čeka slanje'], poslano: ['✓', 'upisano u program'], preuzeto: ['✓', 'program preuzeo'],
-  greska: ['⚠️', 'nije upisano'], nepodrzano: ['⚠️', 'program ne podržava'],
-};
-
-function ProgramStatus({ lista }) {
-  if (!lista?.length) return null;
-  return (
-    <div className="program-status">
-      {lista.map((z) => (
-        <div key={z.id} style={{ color: ['greska', 'nepodrzano'].includes(z.status) ? 'var(--crvena)' : undefined }}>
-          {REZ_STATUS[z.status]?.[0]} U programu: {z.akcija === 'rezervisi' ? 'rezervacija' : 'oslobađanje'} „{z.naziv || z.sifra}” · {REZ_STATUS[z.status]?.[1]}
-          {['greska', 'nepodrzano'].includes(z.status) ? <span className="tiho">{z.status === 'greska' && z.greska ? ` (${z.greska})` : ''}. Uradite to ručno u programu.</span> : null}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function RezervacijeProgram({ rez, kljuc, onPromjena }) {
-  const [lista, setLista] = useState([]);
-  const [url, setUrl] = useState(rez.url || '');
-  const [poruka, setPoruka] = useState(null);
-  const ucitaj = () => api('/moj-otpad/rezervacije').then(setLista).catch(() => {});
-  useEffect(() => { ucitaj(); }, []);
-  async function snimi(e) {
-    e.preventDefault(); setPoruka(null);
-    try { await api('/moj-otpad/rezervacije', { metoda: 'PUT', tijelo: { url } }); setPoruka({ ok: true, t: url ? 'Adresa sačuvana.' : 'Adresa uklonjena.' }); onPromjena(); }
-    catch (err) { setPoruka({ ok: false, t: err.message }); }
-  }
-  async function ponovo(z) {
-    try { const r = await api(`/moj-otpad/rezervacije/${z.id}/ponovo`, { metoda: 'POST' }); setPoruka({ ok: r.status === 'poslano', t: r.status === 'poslano' ? 'Upisano u program.' : r.greska || 'Nije uspjelo.' }); }
-    catch (err) { setPoruka({ ok: false, t: err.message }); }
-    ucitaj();
-  }
-  const opis = {
-    program: <>Kad kupac naruči, dio se odmah rezerviše i u vašem programu ({rez.dana} dana), a kad otkažete narudžbu, rezervacija se oslobađa. Program treba da ima <code>POST /shop-api/reserve</code> i <code>/shop-api/release</code>.</>,
-    webhook: <>Rezervacije šaljemo na adresu ispod. Kad otkažete narudžbu, šaljemo oslobađanje.</>,
-    pull: <>Vaš program sam preuzima rezervacije sa <code>GET /api/uvoz/rezervacije</code> i potvrđuje sa <code>POST /api/uvoz/rezervacije/potvrdi</code>. Ili upišite adresu pa ih šaljemo mi.</>,
-  };
-  return (
-    <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
-      <h2>Rezervacije u vašem programu</h2>
-      <p className="tiho malo" style={{ marginTop: 0 }}>
-        {rez.kanal ? opis[rez.kanal] : 'Kad povežete program ili počnete slati stanje preko API-ja, naručeni dijelovi će se rezervisati i u njemu, da ih niko ne proda na placu.'}
-      </p>
-      {rez.kanal !== 'program' && (
-        <form onSubmit={snimi}>
-          <label className="oznaka">Adresa za rezervacije (za programe koji šalju stanje preko API-ja)</label>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input className="unos" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://vas-program.ba/rezervacije" />
-            <button className="dugme malo" style={{ height: 'auto' }}>Sačuvaj</button>
-          </div>
-          <pre className="kod" style={{ marginTop: 10 }}>{`POST <vaša adresa>
-X-Api-Key: ${kljuc || '<vaš API ključ>'}
-
-{ "akcija": "rezervisi" | "oslobodi", "sifra": "1001", "naziv": "Far lijevi",
-  "rezervisano_do": "2026-12-22T10:00:00Z", "narudzba_id": 15,
-  "kupac": { "ime": "...", "telefon": "..." } }
-
-Odgovor 200 = upisano. 404 = program ne podržava.`}</pre>
-        </form>
-      )}
-      {poruka && <div className={poruka.ok ? 'uspjeh' : 'greska'}>{poruka.t}</div>}
-      {lista.length > 0 && (
-        <div className="lista-stavki" style={{ marginTop: 10 }}>
-          <h3 style={{ margin: 0 }}>Zadnje rezervacije</h3>
-          {lista.map((z) => (
-            <div key={z.id}>
-              <div className="traka" style={{ margin: 0 }}>
-                <b className="malo">{z.akcija === 'rezervisi' ? '🔒' : '🔓'} {z.naziv} <span className="tiho">· šifra {z.sifra}</span></b>
-                {['greska', 'nepodrzano'].includes(z.status) && z.kanal !== 'pull' && <button className="dugme obrub malo" onClick={() => ponovo(z)}>Ponovo</button>}
-              </div>
-              <div className="malo" style={{ color: ['greska', 'nepodrzano'].includes(z.status) ? 'var(--crvena)' : undefined }}>
-                {REZ_STATUS[z.status]?.[0]} {z.akcija === 'rezervisi' ? 'Rezervacija' : 'Oslobađanje'}: {REZ_STATUS[z.status]?.[1]}{z.status === 'greska' && z.greska ? ` (${z.greska})` : ''}
-              </div>
-              <div className="tiho malo">{new Date(z.kreiran).toLocaleString('bs-BA')}{z.narudzba_id ? ` · narudžba #${z.narudzba_id}` : ''}</div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 // ---------- Potražnja ----------

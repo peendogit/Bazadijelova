@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS dijelovi (
   vin_donora    TEXT,
   cijena_km     NUMERIC(10,2) NOT NULL DEFAULT 0,
   kolicina      INTEGER NOT NULL DEFAULT 1,
-  status        TEXT NOT NULL DEFAULT 'aktivan' CHECK (status IN ('aktivan','rezervisan','prodan')),
+  status        TEXT NOT NULL DEFAULT 'aktivan' CHECK (status IN ('aktivan','prodan')),
   slike         TEXT[] DEFAULT '{}',
   opis          TEXT,
   kreiran       TIMESTAMPTZ DEFAULT NOW(),
@@ -92,6 +92,10 @@ CREATE TABLE IF NOT EXISTS dijelovi (
 );
 
 CREATE INDEX IF NOT EXISTS idx_dijelovi_oem ON dijelovi(oem_norm);
+-- Ukidanje rezervacija. Sačuvaj istoriju narudžbi i stare zapise sinhronizacije.
+UPDATE dijelovi SET status = CASE WHEN kolicina > 0 THEN 'aktivan' ELSE 'prodan' END, azuriran = NOW()
+WHERE status = 'rezervisan';
+
 CREATE INDEX IF NOT EXISTS idx_dijelovi_gen ON dijelovi(generacija_id, kategorija_id) WHERE status = 'aktivan';
 CREATE INDEX IF NOT EXISTS idx_dijelovi_marka ON dijelovi(marka_id) WHERE status = 'aktivan';
 CREATE INDEX IF NOT EXISTS idx_dijelovi_otpad ON dijelovi(otpad_id);
@@ -254,41 +258,16 @@ CREATE TABLE IF NOT EXISTS otpad_tezine (
   PRIMARY KEY (otpad_id, tip_id)
 );
 
--- ===== v2.3: živa sinhronizacija, rezervacije nazad u program, potražnja =====
+-- ===== v2.3: živa sinhronizacija, potražnja =====
 
 -- Kad je program otpada zadnji put potvrdio stanje (uspješno povlačenje ili API poziv).
 -- Kupci vide samo otpade čije je stanje potvrđeno u zadnjih ZIVO_SATI sati (standardno 24).
 ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS stanje_potvrdjeno TIMESTAMPTZ;
 ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS skriven_javljeno BOOLEAN NOT NULL DEFAULT FALSE;
--- Adresa na koju šaljemo rezervacije otpadima koji stanje šalju preko API-ja (nemaju shop-api)
-ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS rezervacija_url TEXT;
-
 UPDATE otpadi SET stanje_potvrdjeno = izvor_zadnje
   WHERE stanje_potvrdjeno IS NULL AND izvor_zadnje IS NOT NULL AND izvor_greska IS NULL;
 UPDATE otpadi o SET stanje_potvrdjeno = (SELECT MAX(kreiran) FROM uvozi u WHERE u.otpad_id = o.id AND u.izvor = 'api')
   WHERE stanje_potvrdjeno IS NULL;
-
--- Rezervacije i oslobađanja koje treba upisati u program otpada
-CREATE TABLE IF NOT EXISTS rezervacije_sync (
-  id             SERIAL PRIMARY KEY,
-  otpad_id       INTEGER NOT NULL REFERENCES otpadi(id) ON DELETE CASCADE,
-  narudzba_id    INTEGER REFERENCES narudzbe(id) ON DELETE SET NULL,
-  dio_id         INTEGER REFERENCES dijelovi(id) ON DELETE SET NULL,
-  sifra          TEXT NOT NULL,                 -- šifra dijela u programu otpada
-  naziv          TEXT,
-  akcija         TEXT NOT NULL CHECK (akcija IN ('rezervisi','oslobodi')),
-  kanal          TEXT NOT NULL CHECK (kanal IN ('program','webhook','pull')),
-  rezervisano_do TIMESTAMPTZ,
-  status         TEXT NOT NULL DEFAULT 'ceka' CHECK (status IN ('ceka','poslano','greska','nepodrzano','preuzeto','otkazano')),
-  pokusaja       INTEGER NOT NULL DEFAULT 0,
-  greska         TEXT,
-  sljedeci       TIMESTAMPTZ DEFAULT NOW(),
-  poslano        TIMESTAMPTZ,
-  kreiran        TIMESTAMPTZ DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_rez_sync_red ON rezervacije_sync(status, sljedeci);
-CREATE INDEX IF NOT EXISTS idx_rez_sync_otpad ON rezervacije_sync(otpad_id, kreiran DESC);
-CREATE INDEX IF NOT EXISTS idx_rez_sync_nar ON rezervacije_sync(narudzba_id);
 
 -- Potražnja: šta kupci traže i gledaju (bez ličnih podataka; posjetilac je dnevni anonimni otisak)
 CREATE TABLE IF NOT EXISTS potraznja (

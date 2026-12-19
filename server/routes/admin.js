@@ -12,8 +12,7 @@ r.get('/otpadi', asyncH(async (_req, res) => {
     SELECT o.id, o.naziv, o.slug, o.grad, o.telefon, o.email, o.odobren, o.kreiran, o.paket, o.paket_do,
       (o.telegram_chat_id IS NOT NULL) telegram, (o.izvor_url IS NOT NULL) povezan_program,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.status = 'aktivan') aktivnih,
-      (SELECT MAX(kreiran) FROM uvozi u WHERE u.otpad_id = o.id) zadnji_uvoz, o.stanje_potvrdjeno, o.izvor_greska,
-      (SELECT COUNT(*)::int FROM rezervacije_sync z WHERE z.otpad_id = o.id AND z.status = 'greska' AND z.sljedeci IS NULL) rez_gresaka
+      (SELECT MAX(kreiran) FROM uvozi u WHERE u.otpad_id = o.id) zadnji_uvoz, o.stanje_potvrdjeno, o.izvor_greska
     FROM otpadi o ORDER BY o.odobren, o.kreiran DESC`);
   res.json(rows);
 }));

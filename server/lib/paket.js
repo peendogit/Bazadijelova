@@ -15,7 +15,7 @@ export const JE_PRO = `(o.paket = 'pro' AND (o.paket_do IS NULL OR o.paket_do >=
 export async function stanjePaketa(otpadId, db = { query: q }) {
   const { rows: [r] } = await db.query(`
     SELECT o.paket, o.paket_do, ${JE_PRO} AS pro,
-      (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.status IN ('aktivan','rezervisan')) aktivnih,
+      (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.status = 'aktivan') aktivnih,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.izdvojen_do > NOW() AND d.status = 'aktivan') izdvojenih
     FROM otpadi o WHERE o.id = $1`, [otpadId]);
   const p = POSTAVKE();

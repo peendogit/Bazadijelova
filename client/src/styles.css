@@ -310,7 +310,7 @@ label.oznaka { display: block; font-size: .85rem; color: var(--siva); margin: 12
 .tabela-omot { overflow-x: auto; }
 .status { font-size: .75rem; font-weight: 600; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
 .status-aktivan, .status-nova, .status-novi { background: var(--plava-svijetla); color: var(--plava); }
-.status-rezervisan, .status-potvrdjena, .status-poslana { background: #fff4e0; color: #9a5b00; }
+.status-potvrdjena, .status-poslana { background: #fff4e0; color: #9a5b00; }
 .status-prodan, .status-zavrsena, .status-odgovoren { background: #e6f6ef; color: #12704a; }
 .status-otkazana, .status-zatvoren { background: #eef0f3; color: var(--siva); }
 .lista-stavki > * + * { border-top: 1px solid var(--linija); }
@@ -419,4 +419,3 @@ code { background: var(--polje); padding: 1px 6px; border-radius: 5px; font-size
 .izbor-perioda button { border: 1px solid var(--linija); background: var(--kartica); padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; color: var(--tekst); }
 .izbor-perioda button.aktivan { background: var(--plava); color: #fff; border-color: var(--plava); }
 .potr-mreza { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
-.program-status { font-size: .8rem; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--polje); }

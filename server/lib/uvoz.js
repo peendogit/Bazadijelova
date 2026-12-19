@@ -173,7 +173,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   const paket = await stanjePaketa(otpadId, db);
   let slobodno = paket.slobodno;
   const { rows: aktivne } = await db.query(
-    `SELECT vanjska_sifra FROM dijelovi WHERE otpad_id = $1 AND status IN ('aktivan','rezervisan') AND vanjska_sifra IS NOT NULL`, [otpadId]);
+    `SELECT vanjska_sifra FROM dijelovi WHERE otpad_id = $1 AND status = 'aktivan' AND vanjska_sifra IS NOT NULL`, [otpadId]);
   const aktivneSifre = new Set(aktivne.map((a) => a.vanjska_sifra));
   // šta već imamo: šifra → otisak i status (nepromijenjeni dijelovi se preskaču)
   const { rows: postojeci } = await db.query(
@@ -182,7 +182,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   if (potpuno && !paket.pro) {
     // Cijelo stanje stiže u uvozu: limit se računa samo na dijelove iz uvoza + ručno unesene (bez šifre)
     const { rows: [{ n }] } = await db.query(
-      `SELECT COUNT(*)::int n FROM dijelovi WHERE otpad_id = $1 AND status IN ('aktivan','rezervisan') AND vanjska_sifra IS NULL`, [otpadId]);
+      `SELECT COUNT(*)::int n FROM dijelovi WHERE otpad_id = $1 AND status = 'aktivan' AND vanjska_sifra IS NULL`, [otpadId]);
     slobodno = Math.max(0, paket.limit - n);
     aktivneSifre.clear();
   }
@@ -219,7 +219,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const otisak = crypto.createHash('sha1').update(JSON.stringify(parametri)).digest('base64').slice(0, 22);
     const bilo = otisci.get(sifra);
     if (bilo && bilo.uvoz_otisak === otisak &&
-        (kolicina > 0 ? ['aktivan', 'rezervisan'].includes(bilo.status) : bilo.status === 'prodan')) {
+        (kolicina > 0 ? bilo.status === 'aktivan' : bilo.status === 'prodan')) {
       rez.nepromijenjenih++;
       continue;
     }
@@ -235,7 +235,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
          slike = CASE WHEN array_length(EXCLUDED.slike, 1) > 0 THEN EXCLUDED.slike ELSE dijelovi.slike END,
          opis = EXCLUDED.opis, tip_id = EXCLUDED.tip_id,
          tezina_kg = COALESCE(EXCLUDED.tezina_kg, dijelovi.tezina_kg),
-         status = CASE WHEN dijelovi.status = 'rezervisan' THEN 'rezervisan' ELSE EXCLUDED.status END, -- naša narudžba drži rezervaciju (i kad je program pokaže kao nedostupnu)
+         status = EXCLUDED.status,
          uvoz_otisak = EXCLUDED.uvoz_otisak,
          azuriran = NOW()
        RETURNING (xmax = 0) AS nov`,

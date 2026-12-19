@@ -6,7 +6,6 @@ import { opcionalno, prijavljen } from '../lib/auth.js';
 import crypto from 'crypto';
 import { izracunaj } from '../lib/postarina.js';
 import { VIDLJIV } from '../lib/zivo.js';
-import { zakazi, odmah } from '../lib/rezervacije.js';
 import { zabiljezi, tipIzTeksta } from '../lib/potraznja.js';
 import { obavijestiOtpad, obavijestiAdmina, poruke, posalji, BOT_IME, ukljucen as tgUkljucen } from '../lib/telegram.js';
 
@@ -40,7 +39,6 @@ r.post('/upiti', opcionalno, asyncH(async (req, res) => {
 }));
 
 // Narudžba iz korpe: stavke se razdvoje po otpadu, svaki otpad dobije svoju narudžbu.
-// Naručeni dijelovi se odmah rezervišu da ih niko drugi ne naruči.
 r.post('/narudzbe', opcionalno, asyncH(async (req, res) => {
   const { stavke, ime, telefon, email, adresa, grad, nacin, napomena, kuriri } = req.body || {};
   const ids = [...new Set((stavke || []).map((s) => int(s)).filter(Boolean))];
@@ -91,8 +89,6 @@ r.post('/narudzbe', opcionalno, asyncH(async (req, res) => {
           [n.id, d.id, d.naziv, d.oem, d.cijena_km]
         );
       }
-      await db.query(`UPDATE dijelovi SET status = 'rezervisan', azuriran = NOW() WHERE id = ANY($1)`, [lista.map((d) => d.id)]);
-      await zakazi(db, n.id, 'rezervisi'); // rezervacija i u programu otpada
       narudzbe.push({ id: n.id, otpad_id: otpadId, otpad: lista[0].otpad, ukupno_km: ukupno, dostava_km: dostava, kurir, dostava_po_dogovoru: poDogovoru, token: n.token, _n: n, _stavke: lista });
     }
     return narudzbe;
@@ -102,7 +98,6 @@ r.post('/narudzbe', opcionalno, asyncH(async (req, res) => {
     for (const d of n._stavke) zabiljezi(req, { vrsta: 'narudzba', dio_id: d.id, otpad_id: d.otpad_id, marka_id: d.marka_id,
       generacija_id: d.generacija_id, kategorija_id: d.kategorija_id, tip_id: d.tip_id, oem_norm: d.oem_norm });
   }
-  odmah();
   res.json({ ok: true, narudzbe: rezultat.map(({ _n, _stavke, ...n }) => n) });
 }));
 

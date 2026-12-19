@@ -66,7 +66,6 @@ export default function Admin() {
                   <td className="malo">
                     {o.stanje_potvrdjeno ? <span style={{ color: Date.now() - new Date(o.stanje_potvrdjeno) < 864e5 ? 'var(--zelena)' : 'var(--crvena)' }}>{prije(o.stanje_potvrdjeno)}</span> : <span className="tiho">nikad (skriven)</span>}
                     {o.izvor_greska && <div className="tiho" title={o.izvor_greska}>greška programa</div>}
-                    {o.rez_gresaka > 0 && <div style={{ color: 'var(--crvena)' }}>{o.rez_gresaka} rezerv. nije upisano</div>}
                   </td>
                   <td>
                     {o.odobren

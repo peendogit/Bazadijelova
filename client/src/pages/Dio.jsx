@@ -61,7 +61,7 @@ export default function Dio() {
             <h1 style={{ marginTop: 8, marginBottom: 2 }}>{d.naziv}</h1>
             <div className="tiho">{vozilo}{d.godiste ? ` · ${d.godiste}` : ''}</div>
             <div className={`velika-cijena ${d.cijena_km > 0 ? '' : 'na-upit'}`} style={{ marginTop: 12 }}>{cijenaDijela(d.cijena_km)}</div>
-            {!dostupan && <div className="greska">{d.status === 'rezervisan' ? 'Dio je rezervisan.' : 'Dio je prodan.'}</div>}
+            {!dostupan && <div className="greska">Dio nije dostupan.</div>}
             <div className="akcije">
               {d.cijena_km > 0 ? (
                 <button className="dugme" disabled={!dostupan || uKorpi(d.id)} onClick={() => dodajUKorpu(d)}>

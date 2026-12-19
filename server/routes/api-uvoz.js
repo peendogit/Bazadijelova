@@ -32,24 +32,6 @@ r.post('/potvrda', kljucOtpada, asyncH(async (req, res) => {
   res.json({ ok: true, potvrdjeno: new Date().toISOString() });
 }));
 
-// Rezervacije koje program treba upisati (za programe bez "Adrese za rezervacije")
-r.get('/rezervacije', kljucOtpada, asyncH(async (req, res) => {
-  const { rows } = await q(`
-    SELECT id, akcija, sifra, naziv, rezervisano_do, narudzba_id, kreiran FROM rezervacije_sync
-    WHERE otpad_id = $1 AND kanal = 'pull' AND status = 'ceka' ORDER BY id LIMIT 500`, [req.otpadId]);
-  res.json({ rezervacije: rows });
-}));
-
-// Program potvrdi da je upisao: { "ids": [1, 2] }
-r.post('/rezervacije/potvrdi', kljucOtpada, asyncH(async (req, res) => {
-  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
-  if (!ids.length) return res.status(400).json({ greska: 'Pošaljite "ids".' });
-  const { rowCount } = await q(
-    `UPDATE rezervacije_sync SET status = 'preuzeto', poslano = NOW() WHERE otpad_id = $1 AND kanal = 'pull' AND status = 'ceka' AND id = ANY($2)`,
-    [req.otpadId, ids]);
-  res.json({ ok: true, potvrdjeno: rowCount });
-}));
-
 r.post('/', kljucOtpada, asyncH(async (req, res) => {
   const o = { id: req.otpadId };
   const lista = Array.isArray(req.body) ? req.body : req.body?.dijelovi;
