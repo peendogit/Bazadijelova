@@ -419,3 +419,33 @@ code { background: var(--polje); padding: 1px 6px; border-radius: 5px; font-size
 .izbor-perioda button { border: 1px solid var(--linija); background: var(--kartica); padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; color: var(--tekst); }
 .izbor-perioda button.aktivan { background: var(--plava); color: #fff; border-color: var(--plava); }
 .potr-mreza { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
+
+/* Pretraga na početnoj i u katalogu */
+.bd-link { font-weight: 600; padding: 10px; }
+.bd-pretraga { margin-bottom: 18px; padding: clamp(16px,3vw,30px); }
+.bd-pretraga h1 { font-size: clamp(1.3rem,3vw,1.75rem); margin: 0 0 18px; }
+.bd-polja { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
+.bd-polja label, .bd-stanja legend { font-size: .85rem; font-weight: 600; min-width: 0; }
+.bd-polja .unos { margin-top: 6px; font-size: 1rem; font-weight: 400; min-width: 0; background: var(--polje); height: 48px; padding: 9px 11px; }
+.bd-polja .unos:focus { background: white; }
+.bd-detalji { margin-top: 18px; border-top: 1px solid var(--linija); padding-top: 18px; }
+.bd-cijene { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bd-stanja { padding: 0; border: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.bd-stanja label { display:flex; align-items:center; gap: 5px; padding: 6px 0; }
+.bd-stanja input { width: 18px; height: 18px; accent-color: var(--plava); }
+.bd-akcije { display:flex; align-items:center; gap: 14px; margin-top: 20px; }
+.bd-akcije button[type=submit] { min-width: 155px; }
+.bd-reset { margin-left: auto; color: var(--plava-tamna); background: none; border: 0; cursor:pointer; padding: 10px; }
+.bd-reset:hover { text-decoration: underline; }
+@media(max-width: 900px) { .bd-polja { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width: 650px) {
+  .bd-link { display:none; }
+  .bd-akcije { flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .bd-akcije .dugme { padding: 0 10px; font-size:.88rem; }
+  .bd-akcije button[type=submit] { width:100%; }
+  .bd-reset { padding: 8px 2px; font-size: .84rem; }
+  .bd-polja { gap: 12px 8px; }
+  .bd-cijene { grid-column: 1/-1; }
+  .bd-polja .unos { padding: 8px; }
+}
+@media(max-width: 370px) { .bd-polja { grid-template-columns: minmax(0,1fr); } }

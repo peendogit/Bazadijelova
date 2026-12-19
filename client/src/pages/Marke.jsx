@@ -21,7 +21,7 @@ export default function Marke() {
         <div className="mreza-marki">
           {lista.map((m) => (
             <Link key={m.id} to={`/marka/${m.slug}`} className="marka-plocica">
-              {m.naziv}<span>{m.broj.toLocaleString('bs-BA')} dijelova</span>
+              {m.naziv}
             </Link>
           ))}
         </div>

@@ -15,6 +15,16 @@ const AKTIVAN = `d.status = 'aktivan' AND d.kolicina > 0`;
 
 // ---------- Katalog ----------
 
+// Izbor vozila bez brojanja oglasa za svaku generaciju.
+r.get('/vozila', asyncH(async (_req, res) => {
+  const { rows } = await q(`
+    SELECT m.slug, m.naziv marka, mo.naziv model, g.id, g.naziv, g.od_god AS od, g.do_god AS "do"
+    FROM marke m LEFT JOIN modeli mo ON mo.marka_id = m.id
+    LEFT JOIN generacije g ON g.model_id = mo.id
+    ORDER BY m.naziv, mo.naziv, g.od_god DESC`);
+  res.json(rows);
+}));
+
 r.get('/marke', asyncH(async (_req, res) => {
   const { rows } = await q(`
     SELECT m.id, m.naziv, m.slug,
@@ -110,6 +120,18 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     uslovi.push(sql);
   }
   if (req.query.oem) dodaj('d.oem_norm LIKE ?', `%${normOem(req.query.oem)}%`);
+  const sadrzi = (kolona, vrijednost) => dodaj(`strpos(lower(${kolona}), lower(?)) > 0`, String(vrijednost).trim());
+  if (req.query.model) sadrzi("concat_ws(' ', m.naziv, mo.naziv, g.naziv, g.kod)", req.query.model);
+  if (req.query.motor) sadrzi('d.motor', req.query.motor);
+  if (req.query.gorivo) sadrzi('d.gorivo', req.query.gorivo);
+  if (req.query.godiste) dodaj('d.godiste = ?', int(req.query.godiste));
+  if (req.query.sifra) {
+    // Program šalje internu šifru u opisu, dok CSV koristi vanjsku šifru.
+    p.push(String(req.query.sifra).trim().toLowerCase());
+    const broj = `$${p.length}`;
+    uslovi.push(`(lower(d.vanjska_sifra) = ${broj}
+      OR lower('Šifra u otpadu: ' || ${broj}) = ANY(string_to_array(lower(d.opis), chr(10))))`);
+  }
   if (req.query.marka) dodaj('m.slug = ?', String(req.query.marka));
   if (req.query.generacija) dodaj('d.generacija_id = ?', int(req.query.generacija));
   if (req.query.kategorija) dodaj('k.slug = ?', String(req.query.kategorija));

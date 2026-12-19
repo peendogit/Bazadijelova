@@ -19,6 +19,7 @@ export default function Zaglavlje() {
           <button className="ikona-dugme" onClick={() => setMeni(true)} aria-label="Meni"><I.Meni /></button>
           <Link to="/" className="logo"><I.LogoZnak className="logo-znak" /><span>baza<b>{SRBIJA ? 'delova' : 'dijelova'}</b></span></Link>
           <div className="razmak" />
+          <Link className="bd-link" to="/dijelovi">Dijelovi</Link>
           <Link to="/sacuvano" className="ikona-dugme sakrij-mob" aria-label="Sačuvano">
             <I.Zastavica />{sacuvano.length > 0 && <span className="znacka">{sacuvano.length}</span>}
           </Link>
@@ -47,8 +48,7 @@ export default function Zaglavlje() {
               <button className="ikona-dugme" onClick={zatvori} aria-label="Zatvori"><I.Zatvori /></button>
             </div>
             <Link to="/"><I.Kuca width="20" />Početna</Link>
-            <Link to="/dijelovi"><I.Lupa width="20" />Svi dijelovi</Link>
-            <Link to="/marke"><I.Auto width="20" />Marke vozila</Link>
+            <Link to="/dijelovi"><I.Lupa width="20" />Dijelovi</Link>
             <Link to="/trazim"><I.Poruka width="20" />Tražim dio</Link>
             <Link to="/otpadi"><I.Lokacija width="20" />Otpadi</Link>
             <Link to="/sacuvano"><I.Zastavica width="20" />Sačuvano ({sacuvano.length})</Link>
