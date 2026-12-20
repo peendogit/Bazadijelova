@@ -1,3 +1,4 @@
+import { usePovratak } from '../povratak.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, qs } from '../api.js';
@@ -6,16 +7,21 @@ import Pretraga from '../components/Pretraga.jsx';
 import { InstalirajBaner } from '../components/Instaliraj.jsx';
 
 export default function Pocetna() {
-  const [novi, setNovi] = useState([]);
-  const [stat, setStat] = useState(null);
+  const { snimak, mreza, zapamti } = usePovratak();
+  const [novi, setNovi] = useState(snimak?.novi || []);
+  const [stat, setStat] = useState(snimak?.stat || null);
 
-  const [filteri, pretrazi] = useState({});
+  const [filteri, pretrazi] = useState(snimak?.filteri || {});
   const [greska, setGreska] = useState(false);
   const upit = qs(filteri);
   useEffect(() => {
     let aktivno = true;
     setGreska(false);
-    setNovi(null);
+    if (snimak?.upit !== upit) setNovi(null);
+    else {
+      setNovi(snimak.novi);
+      if (Date.now() - snimak.vrijeme < 120000) return;
+    }
     api('/dijelovi' + upit).then(r => { if (aktivno) setNovi(r.dijelovi.slice(0,8)); })
       .catch(() => { if (aktivno) setGreska(true); });
     return () => { aktivno = false; };
@@ -27,7 +33,7 @@ export default function Pocetna() {
   return (
     <>
       <InstalirajBaner />
-      <Pretraga pocetna onPretraga={pretrazi} />
+      <Pretraga pocetna pocetni={filteri} onPretraga={pretrazi} />
       {stat && (
         <div className="statistika" style={{ padding: '0 6px' }}>
           <span><b>{stat.dijelova.toLocaleString('bs-BA')}</b> {stat.dijelova === 1 ? 'dio' : 'dijelova'} na stanju</span>
@@ -39,7 +45,7 @@ export default function Pocetna() {
       {novi?.length > 0 && (
         <div className="odjeljak">
           <div className="traka" style={{ padding: '0 4px' }}><h2 style={{ margin: 0 }}>{upit ? "Rezultati pretrage" : "Novo u ponudi"}</h2><Link to={"/dijelovi"+upit}>{upit ? "Svi rezultati" : "Svi dijelovi"} →</Link></div>
-          <div className="mreza-dijelova">{novi.map((d) => <DioKartica key={d.id} d={d} />)}</div>
+          <div className="mreza-dijelova" ref={mreza} onClickCapture={zapamti({ novi, stat, filteri, upit })}>{novi.map((d) => <DioKartica key={d.id} d={d} />)}</div>
         </div>
       )}
     </>

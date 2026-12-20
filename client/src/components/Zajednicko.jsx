@@ -55,7 +55,7 @@ export function DioKartica({ d }) {
   const { cijenaDijela, jeSacuvan, prebaciSacuvano } = useApp();
   const sac = jeSacuvan(d.id);
   return (
-    <div className="kartica dio-kartica">
+    <div className="kartica dio-kartica" data-dio={d.id}>
       <SlikeKartice d={d} />
       <Link to={dioUrl(d)} style={{ color: 'inherit', display: 'contents' }}>
         <div className="dio-tijelo">

@@ -1,3 +1,4 @@
+import { imaPovratak } from "./povratak.js";
 import { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { useApp } from './store.jsx';
@@ -31,8 +32,9 @@ function Zasticeno({ uloge, children }) {
 
 export default function App() {
   const { poruka } = useApp();
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
   useEffect(() => {
+    if (imaPovratak(key)) return;
     if (hash === '#rezultati-pretrage') document.getElementById('rezultati-pretrage')?.scrollIntoView();
     else window.scrollTo(0, 0);
   }, [pathname, hash]);

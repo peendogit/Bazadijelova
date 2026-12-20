@@ -11,7 +11,7 @@ import { gradovi } from '../gradovi.js';
 export const polja = ['q','model','oznaka',...specifikacije.slice(1).map(([k]) => k),'marka','generacija','kategorija','gorivo','grad'];
 const kubikaze = Array.from({ length: 59 }, (_, i) => String(700 + i * 100));
 
-export default function Pretraga({ pocetna = false, onPretraga }) {
+export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) {
   const [sp, postavi] = useSearchParams();
   const nav = useNavigate();
   const [vozila, setVozila] = useState([]);
@@ -21,7 +21,7 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
   const timer = useRef();
   function izUrl() {
     return Object.fromEntries(polja.map(k => {
-      const v = pocetna ? '' : sp.get(k) ||
+      const v = pocetna ? pocetni[k] || '' : sp.get(k) ||
         (k === 'oznaka' && (sp.get('oem') || sp.get('sifra') || sp.get('internet_id'))) || '';
       return [k, v];
     }));

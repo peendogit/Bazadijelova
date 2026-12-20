@@ -1,3 +1,4 @@
+import { usePovratak } from '../povratak.js';
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api, qs } from '../api.js';
@@ -8,7 +9,8 @@ import Pretraga, { polja } from '../components/Pretraga.jsx';
 export function ListaDijelova({ fiksno = {} }) {
   const [sp, setSp] = useSearchParams();
   const { valuta } = useApp();
-  const [podaci, setPodaci] = useState(null);
+  const { snimak, mreza, zapamti } = usePovratak();
+  const [podaci, setPodaci] = useState(snimak?.podaci || null);
   const [greska, setGreska] = useState(false);
   const filteri = {
     ...Object.fromEntries([...polja,'godiste','sifra','internet_id','oem'].map(k => [k, sp.get(k) || ''])),
@@ -17,7 +19,10 @@ export function ListaDijelova({ fiksno = {} }) {
   const kljuc = qs(filteri);
   useEffect(() => {
     let aktivno = true;
-    setPodaci(null);
+    if (snimak?.kljuc === kljuc) {
+      setPodaci(snimak.podaci);
+      if (Date.now() - snimak.vrijeme < 120000) return;
+    } else setPodaci(null);
     setGreska(false);
     api('/dijelovi' + kljuc).then(r => { if (aktivno) setPodaci(r); })
       .catch(() => { if (aktivno) setGreska(true); });
@@ -51,7 +56,7 @@ export function ListaDijelova({ fiksno = {} }) {
           </Prazno></div>
         ) : (
           <>
-            <div className="mreza-dijelova">{podaci.dijelovi.map((d) => <DioKartica key={d.id} d={d} />)}</div>
+            <div className="mreza-dijelova" ref={mreza} onClickCapture={zapamti({ podaci, kljuc })}>{podaci.dijelovi.map((d) => <DioKartica key={d.id} d={d} />)}</div>
             {podaci.strana_ukupno > 1 && (
               <div className="stranice">
                 <button className="dugme obrub malo" disabled={podaci.strana <= 1} onClick={() => postavi({ strana: podaci.strana - 1 })}>← Nazad</button>
