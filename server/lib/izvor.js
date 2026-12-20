@@ -11,7 +11,7 @@ const STRANA = 500;
 // Jedan dio iz shop-api u red za uvoz
 export function mapirajDio(p, baza) {
   const naziv = [p.type, p.side].filter(Boolean).join(' ').trim() || p.group || 'Dio';
-  const motor = [p.displacement ? `${(Number(p.displacement) / 1000).toFixed(1)}` : null, p.power ? `${p.power} kW` : null, p.engineCode]
+  const motor = [p.displacement ? `${(Number(p.displacement) / 1000).toFixed(1)}` : null, p.engineCode]
     .filter(Boolean).join(' ');
   const detalji = [
     p.gearbox && `Mjenjač: ${p.gearbox}${p.gears ? ` ${p.gears} brz.` : ''}${p.gearboxCode ? ` (${p.gearboxCode})` : ''}`,
@@ -27,6 +27,8 @@ export function mapirajDio(p, baza) {
     interna_sifra: p.internal, kod_boje: p.colorCode || p.paintCode || p.kod_boje,
     mjenjac: p.gearbox, broj_brzina: p.gears, kod_mjenjaca: p.gearboxCode,
     karoserija: p.body, pogon: p.drive,
+    kw: p.power, ccm: p.displacement, kod_motora: p.engineCode,
+    model_izvora: p.model, tip_izvora: p.type, strana_dijela: p.side, vozilo: p.vehicle, drugi_oem: p.catalog2,
     tip: p.type || null,
     naziv,
     oem: p.catalog || null,
@@ -36,7 +38,7 @@ export function mapirajDio(p, baza) {
     godiste: Number(p.year) > 1950 ? Number(p.year) : godiste,
     km: Number(p.mileage) > 0 ? Number(p.mileage) : null,
     kategorija: p.group || null,
-    stanje: 'B',
+    stanje: p.damaged || /Dio ima oštećenje/i.test(p.note || '') ? 'C' : 'B',
     cijena: p.price ?? 0,
     kolicina: p.available ? p.qty || 1 : 0,
     motor: motor || null,

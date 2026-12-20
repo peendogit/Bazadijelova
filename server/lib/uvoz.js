@@ -9,6 +9,8 @@ import { ucitajTipove, nadjiTip } from './tipovi.js';
 
 // Prihvata različite nazive kolona
 const ALIASI = {
+  model_izvora: ['model_izvora'], tip_izvora: ['tip_izvora'], kw: ['kw','power'], ccm: ['ccm','displacement'], kod_motora: ['kod_motora','engineCode'],
+  strana_dijela: ['strana_dijela','strana','side'], drugi_oem: ['drugi_oem','catalog2'], vozilo: ['vozilo','vehicle'],
   interna_sifra: ['interna_sifra','sifra_u_otpadu','internal','internal_code'],
   kod_boje: ['kod_boje','boja','color_code','colorCode','paintCode'],
   mjenjac: ['mjenjac','menjac','gearbox'], broj_brzina: ['broj_brzina','brzine','gears'],

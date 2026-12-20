@@ -11,7 +11,7 @@ export function ListaDijelova({ fiksno = {} }) {
   const [podaci, setPodaci] = useState(null);
   const [greska, setGreska] = useState(false);
   const filteri = {
-    ...Object.fromEntries([...polja,'sifra','internet_id','oem'].map(k => [k, sp.get(k) || ''])),
+    ...Object.fromEntries([...polja,'godiste','sifra','internet_id','oem'].map(k => [k, sp.get(k) || ''])),
     sort: sp.get('sort') || 'novo', strana: sp.get('strana') || '1', ...fiksno,
   };
   const kljuc = qs(filteri);
@@ -32,7 +32,7 @@ export function ListaDijelova({ fiksno = {} }) {
   };
   return (
     <>
-      <Pretraga key={sp.toString() + ':' + valuta} />
+      <Pretraga key={valuta} />
       <section id="rezultati-pretrage">
         <div className="traka">
           <span className="tiho" aria-live="polite">{podaci ? `${podaci.ukupno.toLocaleString('bs-BA')} ${podaci.ukupno % 10 === 1 && podaci.ukupno % 100 !== 11 ? 'rezultat' : 'rezultata'}` : ' '}</span>

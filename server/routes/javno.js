@@ -111,6 +111,22 @@ const sinonimi = [
 const normalizuj = s => s.toLowerCase().replace(/[čć]/g,'c').replace(/š/g,'s').replace(/ž/g,'z').replace(/đ/g,'dj');
 const bezKvacica = sql => `replace(translate(lower(${sql}), 'čćšž', 'ccsz'), 'đ', 'dj')`;
 
+// Samo javno dostupne zalihe. Strane su vezane za izvorni tip dijela.
+r.get('/filteri', asyncH(async (_req, res) => {
+  const polja = ['gorivo','karoserija','pogon','mjenjac','broj_brzina','ccm','kod_boje','kod_motora','kod_mjenjaca'];
+  const izraz = k => k === 'gorivo' ? 'd.gorivo' : "d.spec->>'" + k + "'";
+  const izbor = polja.map(k => 'array_agg(DISTINCT ' + izraz(k) + ') AS ' + k);
+  const { rows: [opcije] } = await q(`SELECT ${izbor.join(', ')},
+    array_agg(DISTINCT o.grad) grad,
+    array_agg(DISTINCT ARRAY[m.slug, COALESCE(d.spec->>'model_izvora',d.model_izvora)])
+      FILTER (WHERE COALESCE(d.spec->>'model_izvora',d.model_izvora) IS NOT NULL) modeli
+    ${SPOJEVI} WHERE ${AKTIVAN}`, []);
+  const { rows: strane } = await q(`SELECT DISTINCT d.spec->>'strana_dijela' strana,
+    COALESCE(d.spec->>'tip_izvora', d.naziv) tip
+    ${SPOJEVI} WHERE ${AKTIVAN} AND (d.spec->>'strana_dijela' IS NOT NULL OR d.spec->>'tip_izvora' IS NOT NULL)`, []);
+  res.json({ ...opcije, tipovi: [...new Set(strane.map(x => x.tip))], strane: strane.filter(x => x.strana) });
+}));
+
 r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const uslovi = [AKTIVAN];
   const p = [];
@@ -135,7 +151,10 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   if (oznaka) {
     const opcije = [`lower(d.spec->>'interna_sifra') = lower($${p.push(oznaka)})`];
     const oem = normOem(oznaka);
-    if (oem) opcije.push(`d.oem_norm = $${p.push(oem)}`);
+    if (oem) {
+      const n = p.push(oem);
+      opcije.push(`d.oem_norm = $${n}`, `regexp_replace(upper(d.spec->>'drugi_oem'), '[^A-Z0-9]', '', 'g') = $${n}`);
+    }
     const id = brojOglasa(oznaka);
     if (id) {
       const pogodak = `d.id = $${p.push(id)}`;
@@ -146,10 +165,13 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   }
   if (req.query.oem) dodaj('d.oem_norm LIKE ?', `%${normOem(req.query.oem)}%`);
   const sadrzi = (kolona, vrijednost) => dodaj(`strpos(${bezKvacica(kolona)}, ?) > 0`, normalizuj(String(vrijednost).trim()));
-  if (req.query.model) sadrzi("concat_ws(' ', m.naziv, mo.naziv, g.naziv, g.kod, d.model_izvora)", req.query.model);
+  if (req.query.model) sadrzi("concat_ws(' ', m.naziv, mo.naziv, g.naziv, g.kod, d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo')", req.query.model);
   if (req.query.motor) sadrzi('d.motor', req.query.motor);
   if (req.query.gorivo) sadrzi('d.gorivo', req.query.gorivo);
   if (req.query.godiste) dodaj('d.godiste = ?', int(req.query.godiste));
+  for (const [k, uslov] of Object.entries({
+    godiste_od: 'd.godiste >= ?', godiste_do: 'd.godiste <= ?', km_od: 'd.km >= ?', km_do: 'd.km <= ?',
+  })) if (req.query[k]) dodaj(uslov, int(req.query[k]));
   if (req.query.internet_id) {
     const id = brojOglasa(req.query.internet_id);
     if (id === null) uslovi.push('FALSE');
@@ -159,7 +181,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     const vrijednost = k === 'interna_sifra' ? req.query.sifra || req.query.interna_sifra : req.query[k];
     if (!vrijednost) continue;
     const kolona = `d.spec->>'${k}'`;
-    if (['interna_sifra','kod_boje','kod_mjenjaca','broj_brzina'].includes(k)) {
+    if (['kw','ccm','strana_dijela','interna_sifra','kod_boje','kod_mjenjaca','broj_brzina'].includes(k)) {
       dodaj(`lower(${kolona}) = lower(?)`, String(vrijednost).trim());
     } else sadrzi(kolona, vrijednost);
   }
@@ -213,7 +235,13 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
   if (!dio) return res.status(404).json({ greska: 'Dio nije pronađen.' });
   const stari = izOpisa(dio.opis);
   dio.opis = stari.opis;
-  dio.spec ??= stari.podaci;
+  dio.spec = { ...stari.podaci, ...dio.spec };
+  // Prethodni uvoz spajao je kW i motor. Prikaži ih odvojeno i prije nove sinhronizacije.
+  const snaga = dio.motor?.match(/\b(\d+(?:[.,]\d+)?)\s*kW\b/i);
+  if (snaga) {
+    dio.spec.kw ||= snaga[1];
+    dio.motor = dio.motor.replace(snaga[0], '').replace(/\s+/g, ' ').trim();
+  }
   delete dio.vanjska_sifra;
   zabiljezi(req, { vrsta: 'pregled', dio_id: dio.id, otpad_id: dio.otpad_id, marka_id: dio.marka_id, generacija_id: dio.generacija_id,
     kategorija_id: dio.kategorija_id, tip_id: dio.tip_id, oem_norm: dio.oem_norm });

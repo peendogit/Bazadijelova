@@ -46,6 +46,22 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   assert.equal((await lista({oznaka:'c4jg'})).ukupno,2);
   await q('UPDATE dijelovi SET oem_norm=$1 WHERE id=2',[internetId(1)]);
   assert.deepEqual((await lista({oznaka:internetId(1).toLowerCase()})).dijelovi.map(d=>d.id),[1,2]);
+  const far = mapirajDio({id:45, available:true, type:'Far', side:'Lijeva', power:77, displacement:1896,
+    year:2011, mileage:120000, engineCode:'BKC', model:'Golf V', note:'Dio ima oštećenje (pogledajte slike).\nDrugi kat. broj: AB 987'}, '');
+  await uveziDijelove(db,1,[far],{izvor:'program'});
+  const filteri = await api('/filteri');
+  assert.deepEqual(filteri.strane,[{tip:'Far',strana:'Lijeva'}]);
+  const [oglas] = (await lista({oznaka:'AB987'})).dijelovi;
+  const detalj = await api('/dijelovi/:id',{}, {id:String(oglas.id)});
+  assert.equal(detalj.spec.kw,'77');
+  assert.ok(!detalj.motor.includes('kW'));
+  assert.equal(detalj.spec.drugi_oem,'AB 987');
+  assert.equal(filteri.modeli[0][1], 'Golf V');
+  const uslovi = {model:'Golf', kw:'77', ccm:'1896', kod_motora:'BKC', stanje:'C', oznaka:'AB987',
+    godiste_od:'2010',godiste_do:'2011',km_do:'120000',strana_dijela:'Lijeva'};
+  assert.equal((await lista(uslovi)).ukupno,1);
+  for (const [k,v] of Object.entries({kw:'7',godiste_od:'2012',godiste_do:'2010',strana_dijela:'Desna'}))
+    assert.equal((await lista({...uslovi,[k]:v})).ukupno,0);
   await db.exec('UPDATE dijelovi SET spec=NULL WHERE id=1');
   await dopuniSpecifikacije(q);
   const d = await api('/dijelovi/:id',{}, {id:'1'});

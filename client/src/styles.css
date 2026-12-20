@@ -493,3 +493,9 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .foto-lijevo,.foto-desno { position:absolute; top:calc(50% - 22px); }
 .foto-lijevo { left:8px; }
 .foto-desno { right:8px; }
+
+.bd-izbor { position: relative; min-width: 0; }
+.bd-izbor label { display: block; }
+.bd-opcije { position: absolute; z-index: 15; width: 100%; max-height: min(280px, 40vh); overflow: auto; background: white; border: 1px solid #ccd4df; border-radius: 8px; box-shadow: 0 8px 20px #1232; }
+.bd-opcije [role=option] { cursor: pointer; padding: 11px; overflow-wrap: anywhere; }
+.bd-opcije [aria-selected=true], .bd-opcije [role=option]:hover { background: #e6f1ff; color: #064f99; }

@@ -79,9 +79,8 @@ export default function Dio() {
                 {d.km ? <tr><td>Kilometraža vozila</td><td>{km(d.km)}</td></tr> : null}
                 {vozilo && <tr><td>Vozilo</td><td>{vozilo}{d.od_god ? ` (${d.od_god}–${d.do_god})` : ''}</td></tr>}
                 {d.godiste && <tr><td>Godište vozila</td><td>{d.godiste}</td></tr>}
-                {d.motor && <tr><td>Motor</td><td>{d.motor}</td></tr>}
+                {d.motor && !d.spec?.ccm && !d.spec?.kod_motora && <tr><td>Motor</td><td>{d.motor}</td></tr>}
                 {d.gorivo && <tr><td>Gorivo</td><td>{d.gorivo}</td></tr>}
-                {d.kategorija && <tr><td>Grupa</td><td>{d.kategorija}</td></tr>}
                 {specifikacije.map(([k, naziv]) => d.spec?.[k] && (
                   <tr key={k}><td>{naziv}</td><td>{d.spec[k]}</td></tr>
                 ))}

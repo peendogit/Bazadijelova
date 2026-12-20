@@ -1,10 +1,11 @@
 // Stari izvoz stavlja podatke u opis. Izvorni opis ostaje sačuvan u bazi.
 const oznake = {
+  'drugi kat. broj': 'drugi_oem',
   'kod boje': 'kod_boje', 'mjenjač': 'mjenjac', 'mjenjac': 'mjenjac',
   'kod mjenjača': 'kod_mjenjaca', 'broj brzina': 'broj_brzina',
   karoserija: 'karoserija', pogon: 'pogon', 'šifra u otpadu': 'interna_sifra',
 };
-const zaglavlje = new RegExp('(?:^|\\s)(' + Object.keys(oznake).join('|') + '):[ \\t]*', 'giu');
+const zaglavlje = new RegExp('(?:^|\\s)(' + Object.keys(oznake).map(k => k.replaceAll(".", "[.]")).join('|') + '):[ \\t]*', 'giu');
 
 export function izOpisa(opis = '') {
   const tekst = String(opis || '');
@@ -29,7 +30,7 @@ export function izOpisa(opis = '') {
   return { podaci, opis: (ostatak + tekst.slice(kraj)).trim() };
 }
 
-export const atributi = [...new Set(Object.values(oznake))];
+export const atributi = ['model_izvora','tip_izvora','kw','ccm','kod_motora','strana_dijela','vozilo',...new Set(Object.values(oznake))];
 export function specifikacije(red, izvor = '') {
   const { podaci } = izOpisa(red.opis);
   for (const k of atributi) {
