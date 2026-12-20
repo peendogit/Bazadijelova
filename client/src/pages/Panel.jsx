@@ -1,3 +1,4 @@
+import { nazivVozila } from '../../../model.mjs';
 import { internetId } from '../../../internet-id.mjs';
 import { specifikacije, euroNorme } from '../specifikacije.js';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
@@ -178,7 +179,7 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
               <option value="">Izaberi</option>
               {modeli.map((mo) => (
                 <optgroup key={mo.id} label={mo.naziv}>
-                  {mo.generacije.map((g) => <option key={g.id} value={g.id}>{g.naziv} ({g.od}–{g.do})</option>)}
+                  {mo.generacije.map((g) => <option key={g.id} value={g.id}>{g.naziv} ({g.od}–{g.do || ''})</option>)}
                 </optgroup>
               ))}
             </select>
@@ -290,7 +291,7 @@ function PanelDijelovi({ onPromjena, pro }) {
                 {podaci.dijelovi.map((d) => (
                   <tr key={d.id}>
                     <td><b>{d.naziv}</b>{d.izdvojen_do && new Date(d.izdvojen_do) > new Date() && <span className="oznaka-stanja izdvojeno" style={{ marginLeft: 6 }}>★</span>}<div className="tiho malo">{d.oem} · ID {internetId(d.id, d.otpad_id)}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
-                    <td className="malo">{[d.marka, d.generacija].filter(Boolean).join(' ') || <span className="tiho">nije povezano</span>}</td>
+                    <td className="malo">{nazivVozila(d) || <span className="tiho">nije povezano</span>}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{d.cijena_km > 0 ? cijena(d.cijena_km) : <span className="tiho">na upit</span>}</td>
                     <td><span className={`status status-${d.status}`}>{d.status}</span></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
@@ -344,7 +345,7 @@ function PanelNarudzbe({ onPromjena }) {
             </div>
             {(n.stavke || []).map((s) => <div key={s.id} className="malo">• {s.naziv}{s.oem ? ` (${s.oem})` : ''} · {cijena(s.cijena_km)}</div>)}
             {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
-            <div className="malo"><b>Ukupno {cijena(n.ukupno_km + n.dostava_km)}</b> <span className="tiho">· {new Date(n.kreiran).toLocaleString('bs-BA')}</span></div>
+            <div className="malo"><b>Ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + poštarina po dogovoru' : ''}</b> <span className="tiho">· {new Date(n.kreiran).toLocaleString('bs-BA')}</span></div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
               {n.status === 'potvrdjena' && n.nacin === 'dostava' && <button className="dugme malo" onClick={() => status(n, 'poslana')}>Poslano</button>}
@@ -632,7 +633,7 @@ function PanelZahtjevi() {
               <span className="tiho malo">{new Date(z.kreiran).toLocaleDateString('bs-BA')} · {z.broj_ponuda} ponuda</span>
             </div>
             <div className="malo">
-              {[z.marka, z.generacija].filter(Boolean).join(' ')}{z.godiste ? `, ${z.godiste}` : ''}{z.motor ? `, ${z.motor}` : ''}{z.oem ? ` · OEM ${z.oem}` : ''}{z.grad ? ` · ${z.grad}` : ''}
+              {nazivVozila(z)}{z.godiste ? `, ${z.godiste}` : ''}{z.motor ? `, ${z.motor}` : ''}{z.oem ? ` · OEM ${z.oem}` : ''}{z.grad ? ` · ${z.grad}` : ''}
             </div>
             {z.opis && <div className="malo tiho">{z.opis}</div>}
             {z.ponuda_id ? (
@@ -737,7 +738,7 @@ function StranicaPosta({ pausal }) {
       <CjenovnikPoste />
       <TezineTipova />
       <div className="info">
-        Dijelovi bez težine (nepoznat tip) šalju se po paušalu od <b>{cijena(pausal || 0)}</b>. Paušal mijenjate u <Link to="/panel/profil">Profil i dostava</Link>.
+        Za dijelove bez poznate težine kupac vas kontaktira za cijenu dostave. Bez cjenovnika za dijelove poznate težine važi paušal od <b>{cijena(pausal || 0)}</b>. Paušal mijenjate u <Link to="/panel/profil">Profil i dostava</Link>.
       </div>
     </>
   );
@@ -999,7 +1000,7 @@ function PanelPotraznja() {
             <h3 style={{ marginTop: 0 }}>Najtraženija vozila</h3>
             {!d.vozila.length && <p className="tiho malo">Još nema podataka za ovaj period.</p>}
             <Skraceno lista={d.vozila}>{(v) => (
-              <Red key={v.generacija_id} naziv={`${v.marka} ${v.generacija}`} pod={v.od_god ? `${v.od_god}–${v.do_god || ''}` : null}
+              <Red key={v.generacija_id} naziv={nazivVozila(v)}
                 vrijednost={v.kupaca} max={maxV} oznaka={<OznakaZalihe kodMene={v.kod_mene} naTrzistu={v.na_trzistu} />}
                 brojevi={<><span>{v.kupaca} kupaca</span><span>{v.pretraga} pretraga</span><span>{v.pregleda} pregleda</span>{v.upita > 0 && <span>{v.upita} upita</span>}{v.narudzbi > 0 && <span>{v.narudzbi} naručeno</span>}<span>na sajtu {v.na_trzistu} dijelova</span></>} />
             )}</Skraceno>
@@ -1038,7 +1039,7 @@ function PanelPotraznja() {
             <Skraceno lista={d.moji.dijelovi}>{(x) => (
               <div key={x.id} className="potr-red">
                 <div><Link to={`/dio/${x.id}`} className="potr-naziv">{x.naziv}</Link>
-                  <div className="tiho malo">{[x.marka, x.generacija].filter(Boolean).join(' ')}{x.oem ? ` · ${x.oem}` : ''} · {x.cijena_km > 0 ? cijena(x.cijena_km) : 'na upit'}{x.status !== 'aktivan' ? ` · ${x.status}` : ''}</div></div>
+                  <div className="tiho malo">{nazivVozila(x)}{x.oem ? ` · ${x.oem}` : ''} · {x.cijena_km > 0 ? cijena(x.cijena_km) : 'na upit'}{x.status !== 'aktivan' ? ` · ${x.status}` : ''}</div></div>
                 <div className="malo" style={{ textAlign: 'right' }}><b>{x.pregleda}</b> pregleda{x.upita ? <div className="tiho">{x.upita} upita</div> : null}</div>
               </div>
             )}</Skraceno>

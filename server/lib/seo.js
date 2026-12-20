@@ -1,5 +1,6 @@
 // SEO: naslov, opis i strukturirani podaci se ubacuju u HTML na serveru,
 // da Google i dijeljenje na Viber/Facebook vide pravi sadržaj svake stranice.
+import { nazivVozila } from '../../model.mjs';
 import { q } from '../db/index.js';
 import { slugify, int } from './util.js';
 import { uEkavicu } from './ekavica.js';
@@ -26,11 +27,12 @@ async function podaci(putanja) {
   if ((m = putanja.match(/^\/dio\/(\d+)/))) {
     const { rows: [d] } = await q(`
       SELECT d.id, d.naziv, d.oem, d.cijena_km, d.km, d.godiste, d.status, d.slike, d.opis,
-             m.naziv marka, g.naziv generacija, o.naziv otpad, o.grad
+             COALESCE(m.naziv,d.spec->>'marka_izvora') marka, g.naziv generacija, g.od_god, g.do_god,
+             d.model_izvora model, d.spec->>'vozilo' vozilo_izvora, o.naziv otpad, o.grad
       FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
       LEFT JOIN marke m ON m.id = d.marka_id LEFT JOIN generacije g ON g.id = d.generacija_id WHERE d.id = $1`, [int(m[1])]);
     if (!d) return { status: 404, naslov: 'Dio nije pronađen' };
-    const vozilo = [d.marka, d.generacija].filter(Boolean).join(' ');
+    const vozilo = nazivVozila(d);
     const cijena = d.cijena_km > 0 ? `${Math.round(d.cijena_km)} KM` : 'cijena na upit';
     return {
       naslov: `${d.naziv}${vozilo ? ` ${vozilo}` : ''}${d.oem ? ` ${d.oem}` : ''} — ${cijena}`,

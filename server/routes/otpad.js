@@ -218,13 +218,14 @@ r.get('/potraznja', asyncH(async (req, res) => {
        WHERE ${P} AND $1::int IS NOT NULL AND ((p.vrsta = 'pretraga' AND p.rezultata = 0) OR p.vrsta = 'zahtjev')
        GROUP BY 1 HAVING COALESCE(p.oem_norm, lower(p.tekst), NULLIF(concat_ws(' · ', NULLIF(concat_ws(' ', m.naziv, g.naziv), ''), k.naziv), '')) IS NOT NULL
        ORDER BY kupaca DESC, zadnje DESC LIMIT 25`, par),
-    q(`SELECT d.id, d.naziv, d.oem, d.cijena_km, d.status, m.naziv marka, g.naziv generacija,
+    q(`SELECT d.id, d.naziv, d.oem, d.cijena_km, d.status, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, g.naziv generacija,
+         g.od_god, g.do_god, d.model_izvora model, d.spec->>'vozilo' vozilo_izvora,
          COUNT(*) FILTER (WHERE p.vrsta = 'pregled')::int pregleda,
          COUNT(*) FILTER (WHERE p.vrsta = 'upit')::int upita,
          COUNT(*) FILTER (WHERE p.vrsta = 'narudzba')::int narudzbi
        FROM potraznja p JOIN dijelovi d ON d.id = p.dio_id
        LEFT JOIN marke m ON m.id = d.marka_id LEFT JOIN generacije g ON g.id = d.generacija_id
-       WHERE ${P} AND p.otpad_id = $1 GROUP BY d.id, m.naziv, g.naziv ORDER BY pregleda DESC, upita DESC LIMIT 20`, par),
+       WHERE ${P} AND p.otpad_id = $1 GROUP BY d.id, m.naziv, g.id ORDER BY pregleda DESC, upita DESC LIMIT 20`, par),
     q(`SELECT COUNT(*) FILTER (WHERE p.vrsta = 'pregled')::int pregleda, COUNT(*) FILTER (WHERE p.vrsta = 'upit')::int upita,
          COUNT(*) FILTER (WHERE p.vrsta = 'narudzba')::int narudzbi
        FROM potraznja p WHERE ${P} AND p.otpad_id = $1`, par),
@@ -300,7 +301,7 @@ r.get('/dijelovi', asyncH(async (req, res) => {
   }
   const strana = Math.max(1, int(req.query.strana, 1));
   const { rows } = await q(`
-    SELECT d.*, m.naziv marka, g.naziv generacija, mo.naziv model, k.naziv kategorija, t.naziv tip, ${TEZINA} AS tezina
+    SELECT d.*, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, g.naziv generacija, g.od_god, g.do_god, COALESCE(mo.naziv,d.model_izvora) model, k.naziv kategorija, t.naziv tip, ${TEZINA} AS tezina
     FROM dijelovi d LEFT JOIN marke m ON m.id = d.marka_id LEFT JOIN generacije g ON g.id = d.generacija_id
     LEFT JOIN modeli mo ON mo.id = g.model_id LEFT JOIN kategorije k ON k.id = d.kategorija_id
     LEFT JOIN tipovi_dijelova t ON t.id = d.tip_id
@@ -414,7 +415,7 @@ r.put('/narudzbe/:id', asyncH(async (req, res) => {
 
 r.get('/zahtjevi', asyncH(async (req, res) => {
   const { rows } = await q(`
-    SELECT z.id, z.naziv, z.godiste, z.motor, z.oem, z.opis, z.grad, z.kreiran, m.naziv marka, g.naziv generacija, mo.naziv model,
+    SELECT z.id, z.naziv, z.godiste, z.motor, z.oem, z.opis, z.grad, z.kreiran, m.naziv marka, g.naziv generacija, g.od_god, g.do_god, mo.naziv model,
       p.id ponuda_id, p.cijena_km ponuda_cijena, p.poruka ponuda_poruka,
       (SELECT COUNT(*)::int FROM ponude x WHERE x.zahtjev_id = z.id) broj_ponuda,
       (SELECT json_agg(json_build_object('id', d.id, 'naziv', d.naziv, 'cijena_km', d.cijena_km, 'oem', d.oem))

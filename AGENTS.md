@@ -62,3 +62,5 @@ Demo prijava ostaje privatna za administratora iz ADMIN_EMAIL. Ne vraćaj javne 
 Javne prijedloge za Tip dijela uređuje admin u kartici Tipovi dijelova (javni_tipovi). Uvoz ne dodaje prijedloge. Sačuvaj izvorne nazive za pretragu i strane. Kartica Težine i tipovi_dijelova služe za dostavu.
 
 Nazad prvo zatvara otvorenu galeriju, meni ili dijalog, zatim vraća prethodnu stranicu. Provjeri i zatvaranje na × te navigaciju iz menija bez dodatnog koraka.
+
+Na oglasu kubikažu prikaži u litrima (4200 → 4.2 L), API i dalje koristi cm³. Uz model zadrži raspon iz vozilo, a ako ga nema koristi raspon kataloške generacije. Ne izmišljaj godišta. Ne prikazuj objašnjenje prefiksa. Uz Pozovi koristi zajednički Kontakt za Viber i WhatsApp. Ako težina nije poznata ni preko tipa, prikaži „Kontaktirajte nas za cijenu dostave.“ i evidentiraj poštarinu po dogovoru.

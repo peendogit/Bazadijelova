@@ -1,4 +1,4 @@
-import { upitModela } from '../../../model.mjs';
+import { upitModela, nazivVozila } from '../../../model.mjs';
 import { normOem } from './useOem.js';
 import { specifikacije, euroNorme } from '../specifikacije.js';
 import { useEffect, useState, useRef, useMemo } from 'react';
@@ -45,24 +45,22 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
   const upit = upitModela(f.model);
   const { marke, modeli, odgovaraMarka } = useMemo(() => {
     const marke = new Map(vozila.map(v => [v.slug, v.marka]));
-    const ponuda = (opcije.modeli || []).map(([slug, model, izvor]) => {
+    const ponuda = (opcije.modeli || []).map(([slug, model, izvor, vozilo]) => {
       if (!slug && izvor) {
         slug = 'izvor:' + izvor;
         marke.set(slug, izvor);
       }
-      return { slug, model, marka: marke.get(slug) || izvor || '' };
+      return { slug, model, vozilo_izvora: vozilo, marka: marke.get(slug) || izvor || '' };
     });
-    const nazivModela = ({ marka, model }) => {
-      if (!model || !marka || upitModela(model).startsWith(upitModela(marka) + ' ')) return model;
-      return marka + ' ' + model;
-    };
-    const svi = [...ponuda, ...vozila];
+    const svi = [...ponuda, ...vozila.map(v => ({
+      ...v, generacija: v.naziv, od_god: v.od, do_god: v.do
+    }))];
     const odgovara = v => {
       const [prva, ...ostatak] = upit.split(' ');
-      return upitModela(nazivModela(v) || '').includes(upit) ||
-        (upitModela(v.marka || '').includes(prva) && upitModela(v.model || '').includes(ostatak.join(' ')));
+      return upitModela(nazivVozila(v) || '').includes(upit) ||
+        (upitModela(v.marka || '').includes(prva) && upitModela([v.model, v.generacija, v.vozilo_izvora].join(' ')).includes(ostatak.join(' ')));
     };
-    const modeli = lista(svi.filter(v => (!f.marka || v.slug === f.marka) && odgovara(v)).map(nazivModela));
+    const modeli = lista(svi.filter(v => (!f.marka || v.slug === f.marka) && odgovara(v)).map(nazivVozila));
     const odgovaraMarka = slug => svi.some(x => x.slug === slug && odgovara(x));
     return { marke, modeli, odgovaraMarka };
   }, [vozila, opcije.modeli, f.marka, upit]);

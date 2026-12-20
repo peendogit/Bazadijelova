@@ -1,3 +1,5 @@
+import Kontakt from '../components/Kontakt.jsx';
+import { nazivVozila } from '../../../model.mjs';
 // "Tražim dio": kupac objavi šta mu treba, otpadi šalju ponude
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -77,7 +79,7 @@ export function Trazim() {
                 <option value="">Izaberi</option>
                 {modeli.map((mo) => (
                   <optgroup key={mo.id} label={mo.naziv}>
-                    {mo.generacije.map((g) => <option key={g.id} value={g.id}>{g.naziv} ({g.od}–{g.do})</option>)}
+                    {mo.generacije.map((g) => <option key={g.id} value={g.id}>{g.naziv} ({g.od}–{g.do || ''})</option>)}
                   </optgroup>
                 ))}
               </select>
@@ -112,7 +114,7 @@ export function Trazim() {
               <div key={z.id}>
                 <b>{z.naziv}</b>
                 <div className="tiho malo">
-                  {[z.marka, z.generacija].filter(Boolean).join(' ')}{z.godiste ? `, ${z.godiste}` : ''}{z.grad ? ` · ${z.grad}` : ''} · {z.broj_ponuda} ponuda
+                  {nazivVozila(z)}{z.godiste ? `, ${z.godiste}` : ''}{z.grad ? ` · ${z.grad}` : ''} · {z.broj_ponuda} ponuda
                 </div>
               </div>
             ))}
@@ -146,7 +148,7 @@ export function Zahtjev() {
         <div className="traka">
           <div>
             <h1 style={{ marginBottom: 2 }}>{z.naziv}</h1>
-            <div className="tiho">{[z.marka, z.generacija].filter(Boolean).join(' ')}{z.godiste ? `, ${z.godiste}` : ''}{z.oem ? ` · OEM ${z.oem}` : ''}</div>
+            <div className="tiho">{nazivVozila(z)}{z.godiste ? `, ${z.godiste}` : ''}{z.oem ? ` · OEM ${z.oem}` : ''}</div>
           </div>
           <span className={`status status-${z.status === 'otvoren' ? 'aktivan' : 'zatvoren'}`}>{z.status === 'otvoren' ? 'Otvoren' : 'Zatvoren'}</span>
         </div>
@@ -161,9 +163,9 @@ export function Zahtjev() {
               </div>
               {p.poruka && <p style={{ margin: '4px 0' }}>{p.poruka}</p>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-                {p.telefon && <a className="dugme malo" href={`tel:${p.telefon}`}><I.Telefon />Nazovi</a>}
+                <Kontakt telefon={p.telefon} grad={p.grad} />
                 {p.dio_id && <Link className="dugme sekundarno malo" to={`/dio/${p.dio_id}`}>Pogledaj dio</Link>}
-                <span className="tiho malo" style={{ alignSelf: 'center' }}>Dostava {cijena(p.dostava_cijena_km)}</span>
+                <span className="tiho malo" style={{ alignSelf: 'center' }}>{p.dostava_na_upit ? 'Kontaktirajte nas za cijenu dostave.' : 'Dostava ' + cijena(p.dostava_cijena_km)}</span>
               </div>
             </div>
           ))}

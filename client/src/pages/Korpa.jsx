@@ -20,8 +20,12 @@ export default function Korpa() {
 
   const kljuc = korpa.map((d) => d.id).join(',');
   useEffect(() => {
-    if (!korpa.length) return setPostarina([]);
-    api('/postarina', { metoda: 'POST', tijelo: { stavke: korpa.map((d) => d.id) } }).then(setPostarina).catch(() => setPostarina([]));
+    let aktivno = true;
+    setPostarina([]);
+    if (!korpa.length) return;
+    api('/postarina', { metoda: 'POST', tijelo: { stavke: korpa.map((d) => d.id) } })
+      .then(r => { if (aktivno) setPostarina(r); }).catch(() => {});
+    return () => { aktivno = false; };
   }, [kljuc]);
 
   const poOtpadu = Object.values(korpa.reduce((acc, d) => {
@@ -31,7 +35,7 @@ export default function Korpa() {
     const p = postarina.find((x) => x.otpad_id === g.otpad_id);
     const opcije = p?.opcije || [];
     const izbor = opcije.find((o) => o.id === kuriri[g.otpad_id]) || opcije[0] || null;
-    const dostava = izbor ? izbor.cijena_km : g.pausal;   // null = po dogovoru
+    const dostava = !p || p.nepoznato ? null : izbor ? izbor.cijena_km : p.pausal_km ?? g.pausal;   // null = po dogovoru
     return { ...g, opcije, izbor, dostava };
   });
   const dijelovi = korpa.reduce((s, d) => s + d.cijena_km, 0);
@@ -77,7 +81,6 @@ export default function Korpa() {
       ) : (
         <div className="detalj">
           <div>
-            <p className="tiho malo">Isti prefiks internet ID-a označava isti otpad. Zajednička dostava može smanjiti troškove i broj pošiljki.</p>
             {poOtpadu.map((g) => (
               <div key={g.otpad_id} className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
                 <div className="traka" style={{ marginBottom: 4 }}>
@@ -109,7 +112,7 @@ export default function Korpa() {
                         ))}
                       </>
                     ) : (
-                      <div className="tiho malo">Dostava od ovog otpada: {cijena(g.pausal)}</div>
+                      <div className="tiho malo">{g.dostava === null ? 'Kontaktirajte nas za cijenu dostave.' : 'Dostava od ovog otpada: ' + cijena(g.dostava)}</div>
                     )}
                   </div>
                 )}
@@ -144,9 +147,8 @@ export default function Korpa() {
             <textarea className="unos" rows="2" value={f.napomena} onChange={p('napomena')} />
             <div style={{ marginTop: 16 }}>
               <div className="ukupno"><span>Dijelovi ({korpa.length})</span><span>{cijena(dijelovi)}</span></div>
-              <div className="ukupno"><span>Poštarina</span><span>{cijena(dostava)}{poDogovoru ? ' + po dogovoru' : ''}</span></div>
-              <div className="ukupno glavno"><span>Ukupno</span><span>{cijena(dijelovi + dostava)}</span></div>
-              {poDogovoru && <div className="tiho malo">Paket je teži od cjenovnika pošte, otpad će vam javiti cijenu poštarine.</div>}
+              <div className="ukupno"><span>Poštarina</span><span>{poDogovoru && !dostava ? 'Po dogovoru' : cijena(dostava) + (poDogovoru ? ' + po dogovoru' : '')}</span></div>
+              <div className="ukupno glavno"><span>Ukupno</span><span>{cijena(dijelovi + dostava)}{poDogovoru ? ' + poštarina po dogovoru' : ''}</span></div>
               <div className="tiho malo">Plaćanje pouzećem ili po dogovoru s otpadom.</div>
             </div>
             {greska && <div className="greska">{greska}</div>}

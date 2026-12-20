@@ -1,3 +1,4 @@
+import { nazivVozila, litre } from '../../model.mjs';
 import { internetId, procitajInternetId, prefiksOtpada } from '../../internet-id.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,7 +59,7 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   await q('UPDATE dijelovi SET oem_norm=$1 WHERE id=2',[puni.replace('-', '')]);
   assert.deepEqual((await lista({oznaka:puni.toLowerCase()})).dijelovi.map(d=>d.id),[1,2]);
   const far = mapirajDio({id:45, euroNorm:"EURO-6", available:true, type:'Far', side:'Lijeva', power:77, displacement:1896,
-    year:2011, mileage:120000, engineCode:'BKC', model:'Golf V', note:'Dio ima oštećenje (pogledajte slike).\nDrugi kat. broj: AB 987'}, '');
+    year:2011, mileage:120000, engineCode:'BKC', model:'Golf V', vehicle:'Golf V (03-08)', note:'Dio ima oštećenje (pogledajte slike).\nDrugi kat. broj: AB 987'}, '');
   await uveziDijelove(db,1,[far],{izvor:'program'});
   assert.equal((await lista({euro_norma:'Euro 6'})).ukupno, 1);
   assert.equal((await lista({euro_norma:'Euro 5'})).ukupno, 0);
@@ -75,6 +76,11 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   assert.deepEqual(filteri.strane,[{tip:'Far',strana:'Lijeva'}]);
   const [oglas] = (await lista({oznaka:'AB987'})).dijelovi;
   const detalj = await api('/dijelovi/:id',{}, {id:String(oglas.id)});
+  assert.equal(detalj.dostava_na_upit, true);
+  assert.equal(nazivVozila(oglas), 'Golf V (03-08)');
+  assert.equal(nazivVozila(detalj), 'Golf V (03-08)');
+  assert.equal((await lista({model:'Golf V (03-08)'})).ukupno, 1);
+  assert.equal((await api('/postarina', {}, {}, {stavke:[1,oglas.id]}))[0].nepoznato, 1);
   assert.equal(detalj.spec.kw,'77');
   assert.ok(!detalj.motor.includes('kW'));
   assert.equal(detalj.spec.drugi_oem,'AB 987');
@@ -88,6 +94,7 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   await dopuniSpecifikacije(q);
   const d = await api('/dijelovi/:id',{}, {id:'1'});
   assert.deepEqual(d.spec,spec);
+  assert.equal(d.dostava_na_upit, false);
   assert.equal(d.postarina[0].cijena_km,12);
   assert.ok(!('tezina' in d || 'tezina_kg' in d));
   const [paket] = await api('/postarina',{}, {},{stavke:[1]});
@@ -121,4 +128,14 @@ test('Prefiks je jedinstven po otpadu i ne zavisi od dijela', () => {
   }
   for (const kod of ['C4JG', 'ABC23', '12345', 'AA-00000', 'AA-000001', 'ZZZZZZZ-12345', 'AA-2147483648'])
     assert.equal(procitajInternetId(kod), null);
+});
+
+test('Litri i raspon generacije za prikaz vozila', () => {
+  assert.equal(litre('4200'), '4.2');
+  assert.equal(litre(1968), '2.0');
+  assert.equal(litre(null), '');
+  const d = { marka: 'Ford', generacija: 'Focus III', od_god: 2011, do_god: 2018 };
+  assert.equal(nazivVozila(d), 'Ford Focus III (2011–2018)');
+  assert.equal(nazivVozila({...d, spec:{vozilo:'Focus 3 [restyling] (14-18)'}}), 'Ford Focus 3 [restyling] (14-18)');
+  assert.equal(nazivVozila({marka:'Mazda', model:'CX-5'}), 'Mazda CX-5');
 });

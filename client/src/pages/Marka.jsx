@@ -59,7 +59,7 @@ export default function Marka() {
               <div className="grupa-naslov">{mo.naziv}</div>
               {mo.generacije.map((g) => (
                 <Link key={g.id} to={`/generacija/${g.id}`} className={`generacija-link ${g.broj ? '' : 'nema'}`}>
-                  {m.naziv} {g.naziv} ({g.od}-{g.do})
+                  {m.naziv} {g.naziv} ({g.od}–{g.do || ''})
                   {g.broj > 0 && <small>{g.broj} kom</small>}
                 </Link>
               ))}

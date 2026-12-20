@@ -36,14 +36,14 @@ export async function izracunaj(ids, db = { query: q }) {
   for (const d of rows) {
     if (!grupe.has(d.otpad_id)) grupe.set(d.otpad_id, { otpad_id: d.otpad_id, tezina_kg: 0, nepoznato: 0, pausal_km: Number(d.dostava_cijena_km) || 0 });
     const g = grupe.get(d.otpad_id);
-    if (d.tezina == null) g.nepoznato++;
+    if (!(Number(d.tezina) > 0)) g.nepoznato++;
     else g.tezina_kg += Number(d.tezina);
   }
   const rez = [];
   for (const g of grupe.values()) {
     g.tezina_kg = Math.round(g.tezina_kg * 100) / 100;
     const sluzbe = await cjenovnik(g.otpad_id, db);
-    // Bez cjenovnika ili s dijelom nepoznate težine: paušal otpada
+    // Nepoznata težina znači dostavu po dogovoru.
     g.opcije = g.nepoznato || !sluzbe.length ? [] : opcije(sluzbe, g.tezina_kg);
     rez.push(g);
   }

@@ -451,10 +451,24 @@ code { background: var(--polje); padding: 1px 6px; border-radius: 5px; font-size
 .dio-kartica .dio-dno { flex-wrap: wrap; border-top: 1px solid var(--linija); margin-top: auto; }
 .dio-kartica .cijena { font-size: clamp(1rem, 1.65vw, 1.25rem); white-space: normal; }
 .dio-kartica .cijena.na-upit { font-size: .95rem; }
-.kontakt-poruke { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.kontakt-poruke a:first-child { background: #08734d; }
-.kontakt-poruke a:last-child { background: #6552ac; }
-.kontakt-poruke a:hover { filter: brightness(.9); }
+.kontakt-otpada { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin: 5px 0; vertical-align: middle; }
+.kontakt-otpada a { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; }
+.kontakt-otpada .pozovi { gap: 5px; margin-right: 3px; line-height: 1.25; font-size: .95rem; min-width: 0; }
+.pozovi svg { flex: none; }
+.pozovi b { white-space: nowrap; font-weight: 500; }
+.kontakt-viber, .kontakt-wa { width: 34px; flex: none; border-radius: 10px; }
+.kontakt-otpada .kontakt-viber { color: #7050bc; background: #f2effd; }
+.kontakt-otpada .kontakt-wa { color: #087c49; background: #e6f8ee; }
+.kontakt-otpada a:not(.pozovi) svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.kontakt-otpada a:not(.pozovi):hover { filter: brightness(.95); }
+.spisak-otpad { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.spisak-otpad > .otpad-kartica { min-width: min(240px, 100%); }
+.profil-otpada { flex-wrap: wrap; }
+.profil-otpada > div:nth-child(2) { min-width: min(220px, 100%); }
+@media (max-width: 480px) {
+  .otpad-kartica:has(.kontakt-otpada) > .otpad-ikona { display: none; }
+  .profil-otpada > button { width: 100%; }
+}
 
 h1, h2, h3, .logo, .logo b, .cijena, .velika-cijena { font-weight: 800; }
 .dugme, .bd-link, .bd-reset, .dio-naziv, .bd-polja label { font-weight: 700; }

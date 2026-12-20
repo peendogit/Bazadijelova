@@ -16,18 +16,18 @@ export default function Generacija() {
 
   if (greska) return <div className="greska">{greska}</div>;
   if (!g) return <Ucitavanje />;
-  const naziv = `${g.marka} ${g.naziv}`;
+  const naziv = `${g.marka} ${g.naziv}${g.od_god ? ` (${g.od_god}–${g.do_god || ''})` : ''}`;
 
   return (
     <>
       <div className="traka">
-        <Mrvice stavke={[['Početna', '/'], [g.marka, `/marka/${g.marka_slug}`], [`${g.naziv} (${g.od_god}-${g.do_god})`]]} />
+        <Mrvice stavke={[['Početna', '/'], [g.marka, `/marka/${g.marka_slug}`], [naziv]]} />
       </div>
       <div className="kartica kartica-tijelo">
         <div className="traka">
           <div>
             <h1 style={{ marginBottom: 2 }}>{naziv}</h1>
-            <div className="tiho">{g.model} · {g.od_god}–{g.do_god}{g.kod ? ` · kod ${g.kod}` : ''}</div>
+            <div className="tiho">{g.model}{g.kod ? ` · kod ${g.kod}` : ''}</div>
           </div>
           <Link to={`/dijelovi?generacija=${g.id}`} className="dugme"><I.Lupa />Svi dijelovi ({g.ukupno})</Link>
         </div>

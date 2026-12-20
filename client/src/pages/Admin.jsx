@@ -1,3 +1,4 @@
+import Kontakt from '../components/Kontakt.jsx';
 import JavniTipovi from './JavniTipovi.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -62,7 +63,7 @@ export default function Admin() {
               {otpadi.map((o) => (
                 <tr key={o.id}>
                   <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div></td>
-                  <td className="malo">{o.telefon}<br />{o.email}</td>
+                  <td className="malo"><Kontakt telefon={o.telefon} grad={o.grad} /><br />{o.email}</td>
                   <td>{o.aktivnih}<div className="tiho malo">{o.telegram ? 'Telegram ✓' : ''}{o.povezan_program ? ' · program ✓' : ''}</div></td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {o.paket === 'pro' ? <b>Pro</b> : 'Besplatno'}
@@ -140,7 +141,7 @@ function TipoviDijelova() {
       </div>
       <p className="tiho malo" style={{ marginTop: 0 }}>
         Težina tipa određuje poštarinu. Dio dobije tip sam, po nazivu i ključnim riječima.
-        {podaci.bez_tipa > 0 && <> Dijelova u prodaji bez tipa: <b>{podaci.bez_tipa}</b> (za njih važi paušal otpada).</>}
+        {podaci.bez_tipa > 0 && <> Dijelova u prodaji bez tipa: <b>{podaci.bez_tipa}</b>.</>}
       </p>
       <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         <input className="unos" style={{ flex: 1, minWidth: 180 }} placeholder="Traži tip" value={filter} onChange={(e) => setFilter(e.target.value)} />

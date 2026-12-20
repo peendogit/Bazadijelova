@@ -1,5 +1,7 @@
+import Kontakt from '../components/Kontakt.jsx';
+import { nazivVozila, litre } from '../../../model.mjs';
 import Galerija from '../components/Galerija.jsx';
-import { internetId, prefiksOtpada } from '../../../internet-id.mjs';
+import { internetId } from '../../../internet-id.mjs';
 import { specifikacije } from '../specifikacije.js';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -28,11 +30,9 @@ export default function Dio() {
   if (greska) return <div className="greska">{greska}</div>;
   if (!d) return <Ucitavanje />;
   const o = d.otpad_info;
-  const tel = String(o.telefon || '').replace(/[\s().-]/g, '').replace(/^00/, '+');
-  const broj = /^\+[1-9]\d{7,14}$/.test(tel) ? tel.slice(1) : null;
-  const poruka = encodeURIComponent(`Pozdrav, zanima me ${d.naziv} (ID ${internetId(d.id, d.otpad_id)}). ${window.location.origin}/dio/${d.id}`);
+  const poruka = `Pozdrav, zanima me ${d.naziv} (ID ${internetId(d.id, d.otpad_id)}). ${window.location.origin}/dio/${d.id}`;
   const dostupan = d.status === 'aktivan' && d.kolicina > 0;
-  const vozilo = [d.marka, d.generacija || d.model].filter(Boolean).join(' ');
+  const vozilo = nazivVozila(d);
 
   return (
     <>
@@ -40,7 +40,7 @@ export default function Dio() {
         <Mrvice stavke={[
           ['Početna', '/'],
           ...(d.marka ? [[d.marka, `/marka/${d.marka_slug}`]] : []),
-          ...(d.generacija_id ? [[d.generacija, `/generacija/${d.generacija_id}`]] : []),
+          ...(d.generacija_id ? [[nazivVozila({ ...d, marka: null }), `/generacija/${d.generacija_id}`]] : []),
           [d.naziv],
         ]} />
       </div>
@@ -76,12 +76,12 @@ export default function Dio() {
                 {d.spec?.interna_sifra && <tr><td>Šifra u otpadu</td><td><b>{d.spec.interna_sifra}</b></td></tr>}
                 {d.oem && <tr><td>OEM broj</td><td><b style={{ fontFamily: 'ui-monospace, monospace' }}>{d.oem}</b></td></tr>}
                 {d.km ? <tr><td>Kilometraža vozila</td><td>{km(d.km)}</td></tr> : null}
-                {vozilo && <tr><td>Vozilo</td><td>{vozilo}{d.od_god ? ` (${d.od_god}–${d.do_god})` : ''}</td></tr>}
+                {vozilo && <tr><td>Vozilo</td><td>{vozilo}</td></tr>}
                 {d.godiste && <tr><td>Godište vozila</td><td>{d.godiste}</td></tr>}
                 {d.motor && !d.spec?.ccm && !d.spec?.kod_motora && <tr><td>Motor</td><td>{d.motor}</td></tr>}
                 {d.gorivo && <tr><td>Gorivo</td><td>{d.gorivo}</td></tr>}
                 {specifikacije.filter(([k]) => k !== "interna_sifra").map(([k, naziv]) => d.spec?.[k] && (
-                  <tr key={k}><td>{naziv}</td><td>{d.spec[k]}</td></tr>
+                  <tr key={k}><td>{k === 'ccm' ? 'Kubikaža' : naziv}</td><td>{k === 'ccm' && litre(d.spec[k]) ? litre(d.spec[k]) + ' L' : d.spec[k]}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -95,13 +95,10 @@ export default function Dio() {
                 <Zvjezdice ocjene={o.ocjene} malo />
                 {o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
                 <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
-                {o.telefon && <div className="red-info"><I.Telefon /><a href={`tel:${o.telefon}`}>Pozovi {o.telefon}</a></div>}
-                {broj && <div className="kontakt-poruke">
-                  <a className="dugme malo" href={`https://wa.me/${broj}?text=${poruka}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                  <a className="dugme malo" href={`viber://chat?number=%2B${broj}`}>Viber</a>
-                </div>}
-                <p className="tiho malo">Dijelovi s prefiksom <b>{prefiksOtpada(d.otpad_id)}-</b> dolaze iz istog otpada. Naručite ih zajedno i možete uštedjeti na dostavi.</p>
-                {d.postarina?.length > 0 ? (
+                <Kontakt telefon={o.telefon} grad={o.grad} poruka={poruka} />
+                {d.dostava_na_upit ? (
+                  <div className="red-info"><I.Kamion /><span>Kontaktirajte nas za cijenu dostave.{o.licno_preuzimanje ? ' Moguće lično preuzimanje.' : ''}</span></div>
+                ) : d.postarina?.length > 0 ? (
                   <div className="red-info" style={{ alignItems: 'flex-start' }}><I.Kamion />
                     <div style={{ flex: 1 }}>
                       <div>Poštarina{o.licno_preuzimanje ? ' · moguće lično preuzimanje' : ''}</div>

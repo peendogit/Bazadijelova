@@ -1,3 +1,4 @@
+import Kontakt from '../components/Kontakt.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -32,7 +33,8 @@ export default function MojNalog() {
                 <span className={`status status-${n.status}`}>{STATUSI[n.status]}</span>
               </div>
               {(n.stavke || []).map((s) => <div key={s.id} className="malo">{s.naziv} · {cijena(s.cijena_km)}</div>)}
-              <div className="tiho malo">{new Date(n.kreiran).toLocaleDateString('bs-BA')} · ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.otpad_telefon ? ` · otpad: ${n.otpad_telefon}` : ''}</div>
+              <div className="tiho malo">{new Date(n.kreiran).toLocaleDateString('bs-BA')} · ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + poštarina po dogovoru' : ''}</div>
+              <Kontakt telefon={n.otpad_telefon} grad={n.otpad_grad} />
               {['poslana', 'zavrsena'].includes(n.status) && n.token && (
                 <Link to={`/ocjena/${n.token}`} className="malo">{n.ocjena ? `Vaša ocjena: ${'★'.repeat(n.ocjena)} (izmijeni)` : '★ Ocijenite otpad'}</Link>
               )}

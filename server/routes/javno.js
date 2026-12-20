@@ -90,7 +90,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 
 const POLJA_LISTE = `
   d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
-  d.slike[1] AS slika, d.slike, (d.izdvojen_do > NOW()) AS izdvojen, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id,
+  d.slike[1] AS slika, d.slike, (d.izdvojen_do > NOW()) AS izdvojen, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id, g.od_god, g.do_god, d.spec->>'vozilo' vozilo_izvora,
   k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
 const SPOJEVI = `
@@ -135,7 +135,7 @@ r.get('/filteri', asyncH(async (_req, res) => {
   const izbor = polja.map(k => 'array_agg(DISTINCT ' + izraz(k) + ') AS ' + k);
   const { rows: [opcije] } = await q(`SELECT ${izbor.join(', ')},
     array_agg(DISTINCT o.grad) grad,
-    array_agg(DISTINCT ARRAY[m.slug, COALESCE(d.spec->>'model_izvora',d.model_izvora), d.spec->>'marka_izvora'])
+    array_agg(DISTINCT ARRAY[m.slug, COALESCE(d.spec->>'model_izvora',d.model_izvora), d.spec->>'marka_izvora', d.spec->>'vozilo'])
       FILTER (WHERE COALESCE(d.spec->>'model_izvora',d.model_izvora) IS NOT NULL) modeli
     ${SPOJEVI} WHERE ${AKTIVAN}`, []);
   const { rows: strane } = await q(`SELECT DISTINCT d.spec->>'strana_dijela' strana,
@@ -198,7 +198,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     const upit = upitModela(req.query.model);
     const [prva, ...ostalo] = upit.split(' ');
     const marka = "coalesce(m.naziv, d.spec->>'marka_izvora')";
-    const model = "concat_ws(' ', mo.naziv, g.naziv, g.kod, d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo')";
+    const model = "concat_ws(' ', mo.naziv, g.naziv, CASE WHEN g.od_god IS NOT NULL THEN concat('(',g.od_god,'–',g.do_god,')') END, g.kod, d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo')";
     if (!ostalo.length) sadrzi(`concat_ws(' ', ${marka}, ${model})`, upit);
     else {
       // Marka i model mogu biti razdvojeni klasom, npr. Mercedes-Benz E W212.
@@ -296,17 +296,18 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
        ORDER BY d.cijena_km LIMIT 8`, [dio.oem_norm, dio.id]));
   }
   const sluzbe = await cjenovnik(dio.otpad_id);
-  const postarina = dio.tezina != null && sluzbe.length ? opcije(sluzbe, Number(dio.tezina)) : [];
+  const dostava_na_upit = !(Number(dio.tezina) > 0);
+  const postarina = !dostava_na_upit && sluzbe.length ? opcije(sluzbe, Number(dio.tezina)) : [];
   delete dio.tezina;
   delete dio.tezina_kg;
-  res.json({ ...dio, isti_oem: isti, postarina });
+  res.json({ ...dio, isti_oem: isti, postarina, dostava_na_upit });
 }));
 
 // ---------- Otpadi ----------
 
 r.get('/otpadi', asyncH(async (_req, res) => {
   const { rows } = await q(`
-    SELECT o.id, o.naziv, o.slug, o.grad, o.lat, o.lng, o.dostava_cijena_km, o.stanje_potvrdjeno, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
+    SELECT o.id, o.naziv, o.slug, o.grad, o.telefon, o.lat, o.lng, o.dostava_cijena_km, o.stanje_potvrdjeno, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND ${AKTIVAN}) broj
     FROM otpadi o WHERE ${VIDLJIV()} ORDER BY o.naziv`);
   res.json(rows);

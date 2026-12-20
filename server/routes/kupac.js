@@ -4,7 +4,7 @@ import { q, transakcija } from '../db/index.js';
 import { asyncH, int, normOem } from '../lib/util.js';
 import { opcionalno, prijavljen } from '../lib/auth.js';
 import crypto from 'crypto';
-import { izracunaj } from '../lib/postarina.js';
+import { izracunaj, TEZINA } from '../lib/postarina.js';
 import { VIDLJIV } from '../lib/zivo.js';
 import { zabiljezi, tipIzTeksta } from '../lib/potraznja.js';
 import { obavijestiOtpad, obavijestiAdmina, poruke, posalji, BOT_IME, ukljucen as tgUkljucen } from '../lib/telegram.js';
@@ -70,7 +70,8 @@ r.post('/narudzbe', opcionalno, asyncH(async (req, res) => {
       let dostava = 0, kurir = null, poDogovoru = false;
       const p = postarine.find((x) => x.otpad_id === otpadId);
       if (nacinP === 'dostava') {
-        if (p?.opcije.length) {
+        if (p?.nepoznato) poDogovoru = true;
+        else if (p?.opcije.length) {
           const izbor = p.opcije.find((o) => o.id === int(kuriri?.[otpadId])) || p.opcije[0];
           kurir = izbor.naziv;
           if (izbor.cijena_km === null) poDogovoru = true; else dostava = izbor.cijena_km;
@@ -103,7 +104,7 @@ r.post('/narudzbe', opcionalno, asyncH(async (req, res) => {
 
 r.get('/moje-narudzbe', prijavljen, asyncH(async (req, res) => {
   const { rows } = await q(`
-    SELECT n.*, o.naziv otpad, o.telefon otpad_telefon,
+    SELECT n.*, o.naziv otpad, o.telefon otpad_telefon, o.grad otpad_grad,
       (SELECT ocjena FROM ocjene WHERE narudzba_id = n.id) ocjena,
       (SELECT json_agg(s ORDER BY s.id) FROM narudzba_stavke s WHERE s.narudzba_id = n.id) stavke
     FROM narudzbe n JOIN otpadi o ON o.id = n.otpad_id
@@ -175,7 +176,7 @@ r.post('/zahtjevi', opcionalno, asyncH(async (req, res) => {
 // Javna lista otvorenih zahtjeva (bez kontakt podataka kupca)
 r.get('/zahtjevi', asyncH(async (_req, res) => {
   const { rows } = await q(`
-    SELECT z.id, z.naziv, z.godiste, z.grad, z.kreiran, m.naziv marka, g.naziv generacija,
+    SELECT z.id, z.naziv, z.godiste, z.grad, z.kreiran, m.naziv marka, g.naziv generacija, g.od_god, g.do_god,
       (SELECT COUNT(*)::int FROM ponude p WHERE p.zahtjev_id = z.id) broj_ponuda
     FROM zahtjevi z LEFT JOIN marke m ON m.id = z.marka_id LEFT JOIN generacije g ON g.id = z.generacija_id
     WHERE z.status = 'otvoren' AND z.istice > NOW() ORDER BY z.kreiran DESC LIMIT 50`);
@@ -185,13 +186,14 @@ r.get('/zahtjevi', asyncH(async (_req, res) => {
 // Kupac gleda svoj zahtjev i ponude (preko tajnog linka)
 r.get('/zahtjevi/:token', asyncH(async (req, res) => {
   const { rows: [z] } = await q(`
-    SELECT z.*, m.naziv marka, g.naziv generacija FROM zahtjevi z
+    SELECT z.*, m.naziv marka, g.naziv generacija, g.od_god, g.do_god FROM zahtjevi z
     LEFT JOIN marke m ON m.id = z.marka_id LEFT JOIN generacije g ON g.id = z.generacija_id
     WHERE z.token = $1`, [req.params.token]);
   if (!z) return res.status(404).json({ greska: 'Zahtjev nije pronađen.' });
   const { rows: ponude } = await q(`
     SELECT p.id, p.cijena_km, p.poruka, p.kreiran, p.dio_id,
       o.naziv otpad, o.slug otpad_slug, o.grad, o.telefon, o.dostava_cijena_km,
+      p.dio_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dijelovi d WHERE d.id=p.dio_id AND ${TEZINA} > 0) dostava_na_upit,
       (SELECT ROUND(AVG(ocjena)::numeric, 1) FROM ocjene WHERE otpad_id = o.id) ocjena
     FROM ponude p JOIN otpadi o ON o.id = p.otpad_id WHERE p.zahtjev_id = $1 ORDER BY p.cijena_km NULLS LAST`, [z.id]);
   res.json({ ...z, ponude });
