@@ -1,3 +1,4 @@
+import { normOem } from './useOem.js';
 import { specifikacije } from '../specifikacije.js';
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -51,7 +52,7 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
     if (!pocetna && sp.get('sort')) params.sort = sp.get('sort');
     return params;
   }
-  function promijeni(k, v) {
+  function promijeni(k, v, izabrano = false) {
     const red = {...f, [k]:v};
     if (k === 'q') { red.strana_dijela = ''; red.kategorija = ''; }
     if (k === 'marka' || k === 'model') red.generacija = '';
@@ -59,14 +60,19 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
         && !(opcije.modeli || []).some(([slug,m]) => slug === v && normalno(m).includes(normalno(f.model)))) red.model = '';
     setF(red);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const p = parametri(red);
+    const unosiBroj = k === 'oznaka' && v.trim() && !izabrano;
+    function prikazi(p) {
       if (pocetna) onPretraga(p);
       else {
         vlastiti.current = new URLSearchParams(p).toString();
         postavi(p, {replace:true});
       }
-    }, 220);
+    }
+    if (unosiBroj && normOem(v).length < 4) {
+      if (normOem(f.oznaka).length >= 4) prikazi(parametri({...red, oznaka: ''}));
+      return;
+    }
+    timer.current = setTimeout(() => prikazi(parametri(red)), unosiBroj ? 550 : 220);
   }
   function trazi(detaljno = false) {
     clearTimeout(timer.current);
@@ -91,7 +97,8 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
       <div className="bd-polja bd-osnova">
         {izbor('q','Tip dijela','npr. Far',lista([...tipovi.map(t => t.naziv),...(opcije.tipovi || [])]))}
         {izbor('model','Model','Upišite ili izaberite',modeli)}
-        {unos('oznaka','Šifra ili OEM broj','Šifra, internet ID ili OEM')}
+        <Izbor oem naziv="Šifra ili OEM broj" primjer="Šifra, internet ID ili OEM" value={f.oznaka}
+          promjena={(v, izabrano) => promijeni('oznaka', v, izabrano)} />
       </div>
       {!pocetna && <div id="detalji-pretrage">
         <div className="bd-polja bd-detalji">

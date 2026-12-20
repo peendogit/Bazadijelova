@@ -1,16 +1,18 @@
+import useOem from './useOem.js';
 import { useId, useState } from 'react';
 
 export const normalno = s => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g,'dj');
 export const lista = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'bs',{numeric:true}));
 
-export default function Izbor({ naziv, primjer, value, izbor, promjena }) {
+export default function Izbor({ naziv, primjer, value, izbor, promjena, oem = false }) {
   const id = useId();
   const [otvoren, otvori] = useState(false);
   const [indeks, oznaci] = useState(-1);
-  const stavke = izbor.filter(x => normalno(x).includes(normalno(value)));
+  const brojevi = useOem(oem && otvoren ? value : '');
+  const stavke = oem ? brojevi : izbor.filter(x => normalno(x).includes(normalno(value)));
   const vidi = otvoren && stavke.length > 0;
   function izaberi(x) {
-    promjena(x);
+    promjena(x, true);
     otvori(false);
     oznaci(-1);
   }

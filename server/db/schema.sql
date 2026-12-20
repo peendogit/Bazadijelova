@@ -311,3 +311,10 @@ ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS model_izvora TEXT;
 -- Internet ID je postojeći primarni ključ, a interna šifra pripada otpadu.
 ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS spec JSONB;
 CREATE INDEX IF NOT EXISTS idx_dijelovi_interna ON dijelovi (lower(spec->>'interna_sifra'));
+
+-- Redoslijed za pretragu po početku normalizovanog kataloškog broja.
+CREATE INDEX IF NOT EXISTS idx_oem_pocetak ON dijelovi (oem_norm COLLATE "C")
+  WHERE status = 'aktivan' AND kolicina > 0;
+CREATE INDEX IF NOT EXISTS idx_drugi_oem_pocetak ON dijelovi
+  (regexp_replace(upper(spec->>'drugi_oem'), '[^A-Z0-9]', '', 'g') COLLATE "C")
+  WHERE status = 'aktivan' AND kolicina > 0;

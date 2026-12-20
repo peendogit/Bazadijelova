@@ -49,6 +49,14 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   const far = mapirajDio({id:45, available:true, type:'Far', side:'Lijeva', power:77, displacement:1896,
     year:2011, mileage:120000, engineCode:'BKC', model:'Golf V', note:'Dio ima oštećenje (pogledajte slike).\nDrugi kat. broj: AB 987'}, '');
   await uveziDijelove(db,1,[far],{izvor:'program'});
+  const predlozi = q => api('/oem-prijedlozi', {q});
+  assert.deepEqual(await predlozi('ab-9'), []);
+  assert.deepEqual(await predlozi('ab-98'), ['AB987']);
+  await db.exec("UPDATE dijelovi SET oem_norm='AB987' WHERE id=1");
+  assert.deepEqual(await predlozi('AB98'), ['AB987']);
+  await db.exec("UPDATE dijelovi SET oem_norm='AB981' WHERE id=1");
+  assert.deepEqual(await predlozi('AB98'), ['AB981','AB987']);
+  await db.exec("UPDATE dijelovi SET oem_norm=NULL WHERE id=1");
   const filteri = await api('/filteri');
   assert.deepEqual(filteri.strane,[{tip:'Far',strana:'Lijeva'}]);
   const [oglas] = (await lista({oznaka:'AB987'})).dijelovi;

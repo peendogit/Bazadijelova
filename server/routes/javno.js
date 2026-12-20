@@ -112,6 +112,24 @@ const normalizuj = s => s.toLowerCase().replace(/[čć]/g,'c').replace(/š/g,'s'
 const bezKvacica = sql => `replace(translate(lower(${sql}), 'čćšž', 'ccsz'), 'đ', 'dj')`;
 
 // Samo javno dostupne zalihe. Strane su vezane za izvorni tip dijela.
+const drugiOem = "regexp_replace(upper(d.spec->>'drugi_oem'), '[^A-Z0-9]', '', 'g')";
+function prijedloziOem(izraz) {
+  const broj = '(' + izraz + ' COLLATE "C")';
+  return `(SELECT DISTINCT ${broj} AS broj FROM dijelovi d
+    JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
+    WHERE ${AKTIVAN} AND ${broj} >= $1 AND ${broj} < $2
+    ORDER BY broj LIMIT 8)`;
+}
+
+r.get('/oem-prijedlozi', asyncH(async (req, res) => {
+  const pocetak = normOem(req.query.q);
+  if (pocetak.length < 4 || pocetak.length > 64) return res.json([]);
+  // U C redoslijedu '[' dolazi odmah iza 'Z', posljednjeg dozvoljenog znaka.
+  const { rows } = await q(`${prijedloziOem('d.oem_norm')}
+    UNION ${prijedloziOem(drugiOem)} ORDER BY broj LIMIT 8`, [pocetak, pocetak + '[']);
+  res.json(rows.map(r => r.broj));
+}));
+
 r.get('/filteri', asyncH(async (_req, res) => {
   const polja = ['gorivo','karoserija','pogon','mjenjac','broj_brzina','ccm','kod_boje','kod_motora','kod_mjenjaca'];
   const izraz = k => k === 'gorivo' ? 'd.gorivo' : "d.spec->>'" + k + "'";
@@ -153,7 +171,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     const oem = normOem(oznaka);
     if (oem) {
       const n = p.push(oem);
-      opcije.push(`d.oem_norm = $${n}`, `regexp_replace(upper(d.spec->>'drugi_oem'), '[^A-Z0-9]', '', 'g') = $${n}`);
+      opcije.push(`d.oem_norm = $${n}`, `${drugiOem} = $${n}`);
     }
     const id = brojOglasa(oznaka);
     if (id) {
