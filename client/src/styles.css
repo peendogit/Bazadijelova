@@ -491,3 +491,12 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .bd-opcije { position: absolute; z-index: 15; width: 100%; max-height: min(280px, 40vh); overflow: auto; background: white; border: 1px solid #ccd4df; border-radius: 8px; box-shadow: 0 8px 20px #1232; }
 .bd-opcije [role=option] { cursor: pointer; padding: 11px; overflow-wrap: anywhere; }
 .bd-opcije [aria-selected=true], .bd-opcije [role=option]:hover { background: #e6f1ff; color: #064f99; }
+
+.dio-kartica .dio-slika { position: relative; }
+.pregled-slike { position: absolute; inset: 0; display: grid; place-items: center; grid-template: 100% / 100%; touch-action: pan-y pinch-zoom; user-select: none; color: inherit; }
+.broj-slika, .dio-slika .listaj { position: absolute; background: #13263dcc; color: white; border-radius: 20px; }
+.broj-slika { bottom: 7px; right: 7px; padding: 2px 9px; font-size: .8rem; pointer-events: none; }
+.dio-slika .listaj { top: 50%; transform: translateY(-50%); width: 34px; height: 34px; padding: 0; border: 0; font: 26px/1 sans-serif; cursor: pointer; }
+.dio-slika .prethodna { left: 5px; }
+.dio-slika .sljedeca { right: 5px; }
+@media (hover: none) { .dio-slika .listaj:not(:focus) { opacity: 0; pointer-events: none; } }

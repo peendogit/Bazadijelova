@@ -91,7 +91,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 
 const POLJA_LISTE = `
   d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
-  d.slike[1] AS slika, (d.izdvojen_do > NOW()) AS izdvojen, m.naziv marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id,
+  d.slike[1] AS slika, d.slike, (d.izdvojen_do > NOW()) AS izdvojen, m.naziv marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id,
   k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
 const SPOJEVI = `

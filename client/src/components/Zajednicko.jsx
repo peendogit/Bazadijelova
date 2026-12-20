@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../store.jsx';
 import { api, km, dioUrl, prije } from '../api.js';
@@ -28,13 +28,53 @@ export function Provjereno({ ts, kratko }) {
 }
 
 
+function SlikeKartice({ d }) {
+  const slike = d.slike?.length ? d.slike : d.slika ? [d.slika] : [];
+  const [indeks, postavi] = useState(0);
+  const pocetak = useRef(null);
+  const povuceno = useRef(false);
+  const n = slike.length;
+  const i = indeks < n ? indeks : 0;
+  const pomjeri = korak => postavi((i + korak + n) % n);
+
+  function pritisni(e) {
+    povuceno.current = false;
+    if (n < 2 || !e.isPrimary || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pocetak.current = { x: e.clientX, y: e.clientY };
+  }
+  function pusti(e) {
+    if (!e.isPrimary || !pocetak.current) return;
+    const dx = e.clientX - pocetak.current.x;
+    const dy = e.clientY - pocetak.current.y;
+    pocetak.current = null;
+    if (Math.abs(dx) < 30 || Math.abs(dx) <= Math.abs(dy)) return;
+    povuceno.current = true;
+    pomjeri(dx < 0 ? 1 : -1);
+  }
+
+  return <div className="dio-slika">
+    <Link to={dioUrl(d)} className="pregled-slike" draggable={false}
+      onPointerDown={pritisni} onPointerUp={pusti}
+      onPointerCancel={() => { pocetak.current = null; }}
+      onClick={e => { if (povuceno.current && e.detail) e.preventDefault(); }}>
+      {n ? <img src={slike[i]} alt={d.naziv} draggable={false} loading="lazy" /> : <I.Dio />}
+    </Link>
+    {n > 1 && <>
+      <span className="broj-slika" aria-live="polite">{i+1} / {n}</span>
+      <button type="button" className="listaj prethodna" aria-label="Prethodna slika" onClick={() => pomjeri(-1)}>‹</button>
+      <button type="button" className="listaj sljedeca" aria-label="Sljedeća slika" onClick={() => pomjeri(1)}>›</button>
+    </>}
+  </div>;
+}
+
 export function DioKartica({ d }) {
   const { cijenaDijela, jeSacuvan, prebaciSacuvano } = useApp();
   const sac = jeSacuvan(d.id);
   return (
     <div className="kartica dio-kartica">
+      <SlikeKartice d={d} />
       <Link to={dioUrl(d)} style={{ color: 'inherit', display: 'contents' }}>
-        <div className="dio-slika">{d.slika ? <img src={d.slika} alt={d.naziv} loading="lazy" /> : <I.Dio />}</div>
         <div className="dio-tijelo">
           {d.izdvojen && <span className="oznaka-stanja izdvojeno">★ Izdvojeno</span>}
           <div className="dio-naziv">{d.naziv}</div>

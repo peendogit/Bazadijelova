@@ -81,7 +81,7 @@ export function Provider({ children }) {
   const jeSacuvan = (id) => sacuvano.some((k) => k.id === id);
   const prebaciSacuvano = (d) => {
     if (jeSacuvan(d.id)) setSacuvano((s) => s.filter((x) => x.id !== d.id));
-    else { setSacuvano((s) => [snimak(d), ...s]); obavijest('Sačuvano'); }
+    else { setSacuvano((s) => [{ ...snimak(d), slike: d.slike }, ...s]); obavijest('Sačuvano'); }
   };
 
   // Koliko jedinica izabrane valute vrijedi 1 KM
