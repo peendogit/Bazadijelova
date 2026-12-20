@@ -56,3 +56,5 @@ Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde koris
 Posljednja provjerena funkcionalna izmjena je `30391dd` na main. Uklanjanje strelica s rezultata potvrđeno je na sajtu u Chromiumu na 320, 390 i 1366 px. Prije nastavka provjeri novije commitove i sajt. Za serverske testove, ako nedostaje PGlite, u server/ je lokalno korišten `npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3`.
 
 Traka aktivnih filtera, nedavne i sačuvane pretrage prikazane su samo kao vizuelni prijedlozi. Nisu odobrene za implementaciju. Opterećenje na dva miliona dijelova nije testirano. Ažuriraj ove upute kada se dogovor ili postupak rada promijene.
+
+Demo prijava ostaje privatna za administratora iz ADMIN_EMAIL. Ne vraćaj javne prečice ni direktnu prijavu demo lozinkom.

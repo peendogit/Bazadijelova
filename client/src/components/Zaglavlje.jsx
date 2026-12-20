@@ -69,7 +69,7 @@ export default function Zaglavlje() {
                 <Link to="/za-otpade"><I.Upload width="20" />Za otpade</Link>
               </>
             )}
-            <DemoPrijava kompaktno onGotovo={zatvori} />
+            {korisnik?.mozeDemo && <DemoPrijava key={korisnik.id} kompaktno onGotovo={zatvori} />}
           </nav>
         </>
       )}

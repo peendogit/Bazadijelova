@@ -6,13 +6,12 @@ import { useApp } from '../store.jsx';
 
 const pocetnaZa = (k) => (k.uloga === 'admin' ? '/admin' : k.uloga === 'otpad' ? '/panel' : '/moj-nalog');
 const IKONA = { kupac: '🛒', otpad: '🏭', admin: '🔑' };
-let kes = null;
-
-export function useDemoNalozi() {
-  const [nalozi, setNalozi] = useState(kes || []);
+function useDemoNalozi() {
+  const [nalozi, setNalozi] = useState([]);
   useEffect(() => {
-    if (kes) return;
-    api('/auth/demo').then((r) => { kes = r.nalozi; setNalozi(r.nalozi); }).catch(() => { kes = []; });
+    let aktivno = true;
+    api('/auth/demo').then(r => { if (aktivno) setNalozi(r.nalozi); }).catch(() => {});
+    return () => { aktivno = false; };
   }, []);
   return nalozi;
 }
