@@ -321,7 +321,7 @@ const tezina = (v) => (v === '' || v == null || !Number.isFinite(Number(String(v
 function poljaDijela(b) {
   return [
     int(b.marka_id), int(b.generacija_id), int(b.kategorija_id), String(b.naziv || '').trim(),
-    b.oem || null, normOem(b.oem) || null, ['A', 'B', 'C', 'N'].includes(b.stanje) ? b.stanje : 'B',
+    b.oem || null, normOem(b.oem) || null, null,
     int(b.km), int(b.godiste), b.motor || null, b.gorivo || null, b.vin_donora || null,
     Number(b.cijena_km) || 0, Math.max(0, int(b.kolicina, 1)),
     Array.isArray(b.slike) ? b.slike.filter((s) => typeof s === 'string').slice(0, 10) : [],
@@ -351,7 +351,7 @@ r.put('/dijelovi/:id', asyncH(async (req, res) => {
   const status = b.status ?? 'aktivan';
   if (!['aktivan', 'prodan'].includes(status)) return res.status(400).json({ greska: 'Nepoznat status dijela.' });
   const { rows: [d] } = await q(
-    `UPDATE dijelovi SET marka_id=$3, generacija_id=$4, kategorija_id=$5, naziv=$6, oem=$7, oem_norm=$8, stanje=$9,
+    `UPDATE dijelovi SET marka_id=$3, generacija_id=$4, kategorija_id=$5, naziv=$6, oem=$7, oem_norm=$8, stanje=COALESCE($9, stanje),
        km=$10, godiste=$11, motor=$12, gorivo=$13, vin_donora=$14, cijena_km=$15, kolicina=$16, slike=$17, opis=$18,
        vanjska_sifra=$19, status=CASE WHEN prodan_na_sajtu THEN 'prodan' ELSE $20 END, tip_id=$21, tezina_kg=$22, spec=$23, azuriran=NOW()
      WHERE id = $1 AND otpad_id = $2 RETURNING *`,
@@ -430,17 +430,17 @@ r.get('/zahtjevi', asyncH(async (req, res) => {
 }));
 
 r.post('/zahtjevi/:id/ponuda', asyncH(async (req, res) => {
-  const { cijena_km, poruka, dio_id, stanje } = req.body || {};
+  const { cijena_km, poruka, dio_id } = req.body || {};
   if (!cijena_km && !poruka) return res.status(400).json({ greska: 'Unesite cijenu ili poruku.' });
   const { rows: [z] } = await q(`SELECT * FROM zahtjevi WHERE id = $1 AND status = 'otvoren'`, [int(req.params.id)]);
   if (!z) return res.status(404).json({ greska: 'Zahtjev više nije otvoren.' });
   const { rows: [p] } = await q(
-    `INSERT INTO ponude (zahtjev_id, otpad_id, dio_id, cijena_km, stanje, poruka) VALUES ($1,$2,$3,$4,$5,$6)
+    `INSERT INTO ponude (zahtjev_id, otpad_id, dio_id, cijena_km, poruka) VALUES ($1,$2,$3,$4,$5)
      ON CONFLICT (zahtjev_id, otpad_id) DO UPDATE SET dio_id = EXCLUDED.dio_id, cijena_km = EXCLUDED.cijena_km,
-       stanje = EXCLUDED.stanje, poruka = EXCLUDED.poruka, kreiran = NOW()
+       poruka = EXCLUDED.poruka, kreiran = NOW()
      RETURNING *`,
     [z.id, otpadId(req), int(dio_id), cijena_km ? Number(cijena_km) : null,
-     ['A', 'B', 'C', 'N'].includes(stanje) ? stanje : null, poruka ? String(poruka).slice(0, 1000) : null]);
+     poruka ? String(poruka).slice(0, 1000) : null]);
   if (z.korisnik_id) {
     const { rows: [k] } = await q(`SELECT telegram_chat_id FROM korisnici WHERE id = $1`, [z.korisnik_id]);
     const { rows: [o] } = await q(`SELECT naziv FROM otpadi WHERE id = $1`, [otpadId(req)]);

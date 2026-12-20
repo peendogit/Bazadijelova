@@ -1,20 +1,17 @@
 import { specifikacije } from '../specifikacije.js';
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { api, qs, STANJA } from '../api.js';
-import { useApp } from '../store.jsx';
+import { api, qs } from '../api.js';
 import { Lupa, Filter } from './Ikone.jsx';
 import Izbor, { normalno, lista } from './Izbor.jsx';
 import { gradovi } from '../gradovi.js';
 
-export const polja = ['q','model','oznaka',...specifikacije.slice(1).map(([k]) => k),'marka','generacija','kategorija','gorivo','motor','godiste_od','godiste_do','grad','stanje','min','max','km_od','km_do'];
-const cijena = n => Math.round(n * 100) / 100;
-const godine = Array.from({length:new Date().getFullYear()-1884}, (_,i) => new Date().getFullYear()+1-i);
+export const polja = ['q','model','oznaka',...specifikacije.slice(1).map(([k]) => k),'marka','generacija','kategorija','gorivo','grad'];
+const kubikaze = Array.from({ length: 59 }, (_, i) => String(700 + i * 100));
 
 export default function Pretraga({ pocetna = false, onPretraga }) {
   const [sp, postavi] = useSearchParams();
   const nav = useNavigate();
-  const { valuta, faktor } = useApp();
   const [vozila, setVozila] = useState([]);
   const [tipovi, setTipovi] = useState([]);
   const [opcije, setOpcije] = useState({});
@@ -22,9 +19,9 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
   const timer = useRef();
   function izUrl() {
     return Object.fromEntries(polja.map(k => {
-      const v = pocetna ? '' : sp.get(k) || (k.startsWith('godiste_') && sp.get('godiste')) ||
+      const v = pocetna ? '' : sp.get(k) ||
         (k === 'oznaka' && (sp.get('oem') || sp.get('sifra') || sp.get('internet_id'))) || '';
-      return [k, v && ['min','max'].includes(k) ? String(cijena(Number(v) * faktor)) : v];
+      return [k, v];
     }));
   }
   const [f, setF] = useState(izUrl);
@@ -52,10 +49,6 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
     const params = {};
     for (const k of polja) if (red[k].trim()) params[k] = red[k].trim();
     if (!pocetna && sp.get('sort')) params.sort = sp.get('sort');
-    for (const k of ['min','max']) if (params[k]) {
-      params[k] = Number(params[k]) === cijena(Number(sp.get(k)) * faktor) && sp.get(k)
-        ? sp.get(k) : String(cijena(Number(params[k]) / faktor));
-    }
     return params;
   }
   function promijeni(k, v) {
@@ -89,10 +82,9 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
   const meni = (k,naziv,values,sve='Sve') => <label key={k}>{naziv}
     <select className="unos" value={f[k]} onChange={e => promijeni(k,e.target.value)}>
       <option value="">{sve}</option>
-      {values.map(x => <option key={x} value={x}>{x}</option>)}
+      {values.map(x => <option key={x} value={x}>{k === 'ccm' ? (Number(x) / 1000).toFixed(1) : x}</option>)}
     </select>
   </label>;
-  const stanja = f.stanje.split(',').filter(Boolean);
   return (
     <form className="kartica bd-pretraga" onSubmit={e => { e.preventDefault(); trazi(); }}>
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
@@ -111,24 +103,14 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
             <option value="">Sve generacije</option>
             {generacije.map(v => <option key={v.id} value={v.id}>{v.marka} {v.naziv} {v.od && '(' + v.od + '–' + (v.do || '') + ')'}</option>)}
           </select></label>
-          {meni('godiste_od','Godište od',godine.filter(g => !f.godiste_do || g <= +f.godiste_do),'Od')}
-          {meni('godiste_do','Godište do',godine.filter(g => !f.godiste_od || g >= +f.godiste_od),'Do')}
           {strane.length > 0 && meni('strana_dijela','Strana',strane)}
           {izbor('gorivo','Gorivo','Sva goriva',lista(opcije.gorivo || []))}
           {specifikacije.slice(1).filter(([k]) => !['drugi_oem','strana_dijela'].includes(k)).map(([k,naziv,primjer]) =>
             k === 'kw' ? unos(k,naziv,'npr. 77',{inputMode:'numeric'}) :
+            k === 'ccm' ? meni(k,'Kubikaža (L)',kubikaze) :
             izbor(k,naziv,'npr. '+primjer,lista(opcije[k] || [])))}
-          {unos('motor','Motor','npr. 2.0 TDI')}
           {izbor('grad','Grad','Upišite ili izaberite',lista([...gradovi,...(opcije.grad || [])]))}
-          {unos('km_od','Kilometraža od','0',{type:'number',min:0})}
-          {unos('km_do','Kilometraža do','Bez limita',{type:'number',min:0})}
-          {unos('min','Cijena od ('+valuta+')','0',{type:'number',min:0,step:'0.01'})}
-          {unos('max','Cijena do ('+valuta+')','Bez limita',{type:'number',min:0,step:'0.01'})}
         </div>
-        <fieldset className="bd-stanja"><legend>Stanje dijela</legend>
-          {Object.entries(STANJA).map(([s,{naziv}]) => <label key={s}><input type="checkbox" checked={stanja.includes(s)}
-            onChange={e => promijeni('stanje',(e.target.checked ? [...stanja,s] : stanja.filter(x => x !== s)).join(','))} /> {naziv}</label>)}
-        </fieldset>
       </div>}
       {greska && <div className="greska">{greska}</div>}
       <div className="bd-akcije">

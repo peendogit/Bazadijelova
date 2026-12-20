@@ -7,8 +7,8 @@ Tržište polovnih auto dijelova iz više otpada (BiH i region). Raspored po uzo
 ## Funkcije
 
 - **Marka → model → generacija → grupa dijelova**, plavo „ima na stanju”, crveno „nema”.
-- **Pretraga po OEM broju** (s razmacima i bez njih) i nazivu, filteri po stanju, cijeni i grupi. Na dijelu piše „isti OEM kod drugih otpada”.
-- **Ocjena stanja** (Novo / Odlično / Dobro / Oštećeno), kilometraža vozila, dio bez cijene = „cijena na upit”.
+- **Pretraga po OEM broju** (s razmacima i bez njih) i nazivu, filteri po vozilu i specifikacijama. Na dijelu piše „isti OEM kod drugih otpada”.
+- Kilometraža vozila, dio bez cijene = „cijena na upit”.
 - **Otpad uz svaki dio:** grad, adresa, telefon, mapa, cijena dostave, lično preuzimanje, **ocjene kupaca**.
 - **Upit otpadu** i **narudžba iz korpe** (dijeli se po otpadu).
 - Nova narudžba ne mijenja dostupnost. Potvrda prodaje skida dio iz ponude. Otkazivanje nepotvrđene narudžbe ne mijenja zalihe.
@@ -87,7 +87,7 @@ Content-Type: application/json
 { "potpuno": true,
   "dijelovi": [ { "sifra": "1001", "naziv": "Far lijevi", "oem": "1K6941005",
                   "marka": "Volkswagen", "model": "Golf", "godiste": 2007,
-                  "kategorija": "svjetla", "stanje": "A", "km": 185000,
+                  "kategorija": "svjetla", "km": 185000,
                   "cijena": 150, "kolicina": 1, "slike": ["https://..."] } ] }
 ```
 

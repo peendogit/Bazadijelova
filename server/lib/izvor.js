@@ -38,7 +38,6 @@ export function mapirajDio(p, baza) {
     godiste: Number(p.year) > 1950 ? Number(p.year) : godiste,
     km: Number(p.mileage) > 0 ? Number(p.mileage) : null,
     kategorija: p.group || null,
-    stanje: p.damaged || /Dio ima oštećenje/i.test(p.note || '') ? 'C' : 'B',
     cijena: p.price ?? 0,
     kolicina: p.available ? p.qty || 1 : 0,
     motor: motor || null,

@@ -24,7 +24,6 @@ const ALIASI = {
   generacija: ['generacija', 'serija', 'tip', 'kod'],
   godiste: ['godiste', 'godište', 'godina', 'year'],
   kategorija: ['kategorija', 'grupa', 'category'],
-  stanje: ['stanje', 'ocjena', 'condition'],
   km: ['km', 'kilometraza', 'kilometraža', 'mileage'],
   cijena: ['cijena', 'cijena_km', 'cena', 'price'],
   kolicina: ['kolicina', 'količina', 'kom', 'qty'],
@@ -217,8 +216,6 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const genId = nadjiGeneraciju(kat, marka?.id, r);
     const tip = (r.tip && nadjiTip(tipovi, r.tip)) || nadjiTip(tipovi, r.naziv);
     const katId = r.kategorija || !tip?.kategorija_id ? nadjiKategoriju(kat, r.kategorija, r.naziv) : tip.kategorija_id;
-    const stanjeSirovo = String(r.stanje || 'B').toUpperCase();
-    const stanje = ['A', 'B', 'C', 'N'].includes(stanjeSirovo[0]) ? stanjeSirovo[0] : 'B';
     const kolicina = Math.max(0, Math.round(broj(r.kolicina) ?? 1));
     if (kolicina > 0 && !otisci.get(sifra)?.prodan_na_sajtu && !aktivneSifre.has(sifra)) {
       if (slobodno <= 0) { rez.preko_limita++; continue; }
@@ -231,11 +228,13 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
       : String(r.slike || '').split(/[|\s,]+/).filter((u) => /^https?:\/\//.test(u));
 
     const parametri = [otpadId, sifra, marka?.id || null, genId, katId, r.naziv, r.oem || null, normOem(r.oem) || null,
-       stanje, broj(r.km), broj(r.godiste), r.motor || null, r.gorivo || null, r.vin || null,
+       null, broj(r.km), broj(r.godiste), r.motor || null, r.gorivo || null, r.vin || null,
        cijena, kolicina, slike, r.opis || null, kolicina > 0 ? 'aktivan' : 'prodan', tip?.id || null, broj(r.tezina)];
-    // Ne mijenjaj otiske već povezanih dijelova pri prvoj sinhronizaciji.
+    // Zadrži format starog otiska bez dodjeljivanja ocjene dijelu.
     const modelIzvora = genId ? null : r.model || null;
-    const podaciZaOtisak = modelIzvora ? [...parametri, modelIzvora] : parametri;
+    const podaciZaOtisak = [...parametri];
+    podaciZaOtisak[8] = 'B';
+    if (modelIzvora) podaciZaOtisak.push(modelIzvora);
     const otisak = crypto.createHash('sha1').update(JSON.stringify(podaciZaOtisak)).digest('base64').slice(0, 22);
     const bilo = otisci.get(sifra);
     const spec = specifikacije(r, izvor);
@@ -250,7 +249,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
        ON CONFLICT (otpad_id, vanjska_sifra) DO UPDATE SET
          marka_id = EXCLUDED.marka_id, generacija_id = EXCLUDED.generacija_id, kategorija_id = EXCLUDED.kategorija_id,
-         naziv = EXCLUDED.naziv, oem = EXCLUDED.oem, oem_norm = EXCLUDED.oem_norm, stanje = EXCLUDED.stanje,
+         naziv = EXCLUDED.naziv, oem = EXCLUDED.oem, oem_norm = EXCLUDED.oem_norm,
          km = EXCLUDED.km, godiste = EXCLUDED.godiste, motor = EXCLUDED.motor, gorivo = EXCLUDED.gorivo,
          vin_donora = EXCLUDED.vin_donora, cijena_km = EXCLUDED.cijena_km, kolicina = EXCLUDED.kolicina,
          slike = CASE WHEN array_length(EXCLUDED.slike, 1) > 0 THEN EXCLUDED.slike ELSE dijelovi.slike END,

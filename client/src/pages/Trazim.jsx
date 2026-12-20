@@ -1,7 +1,7 @@
 // "Tražim dio": kupac objavi šta mu treba, otpadi šalju ponude
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { api, STANJA } from '../api.js';
+import { api } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Mrvice, Ucitavanje, Zvjezdice } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
@@ -159,7 +159,6 @@ export function Zahtjev() {
                 <span><Link to={`/otpad/${p.otpad_slug}`}><b>{p.otpad}</b></Link> <span className="tiho malo">{p.grad}</span> {p.ocjena && <span className="zvjezdice malo"><span className="zv">★</span> {Number(p.ocjena).toFixed(1)}</span>}</span>
                 <b className="cijena">{p.cijena_km ? cijena(p.cijena_km) : 'Cijena po dogovoru'}</b>
               </div>
-              {p.stanje && <div className="malo">Stanje: {STANJA[p.stanje]?.naziv}</div>}
               {p.poruka && <p style={{ margin: '4px 0' }}>{p.poruka}</p>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                 {p.telefon && <a className="dugme malo" href={`tel:${p.telefon}`}><I.Telefon />Nazovi</a>}

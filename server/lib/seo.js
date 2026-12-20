@@ -25,7 +25,7 @@ async function podaci(putanja) {
   let m;
   if ((m = putanja.match(/^\/dio\/(\d+)/))) {
     const { rows: [d] } = await q(`
-      SELECT d.id, d.naziv, d.oem, d.cijena_km, d.stanje, d.km, d.godiste, d.status, d.slike, d.opis,
+      SELECT d.id, d.naziv, d.oem, d.cijena_km, d.km, d.godiste, d.status, d.slike, d.opis,
              m.naziv marka, g.naziv generacija, o.naziv otpad, o.grad
       FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
       LEFT JOIN marke m ON m.id = d.marka_id LEFT JOIN generacije g ON g.id = d.generacija_id WHERE d.id = $1`, [int(m[1])]);
@@ -40,7 +40,7 @@ async function podaci(putanja) {
       jsonld: {
         '@context': 'https://schema.org', '@type': 'Product', name: `${d.naziv} ${vozilo}`.trim(),
         sku: String(d.id), mpn: d.oem || undefined, brand: d.marka ? { '@type': 'Brand', name: d.marka } : undefined,
-        image: d.slike?.length ? d.slike : undefined, itemCondition: 'https://schema.org/UsedCondition',
+        image: d.slike?.length ? d.slike : undefined,
         offers: d.cijena_km > 0 ? {
           '@type': 'Offer', price: Number(d.cijena_km).toFixed(2), priceCurrency: 'BAM',
           availability: d.status === 'aktivan' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',

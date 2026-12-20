@@ -3,9 +3,9 @@ import { internetId } from '../../../internet-id.mjs';
 import { specifikacije } from '../specifikacije.js';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, km, STANJA } from '../api.js';
+import { api, km } from '../api.js';
 import { useApp } from '../store.jsx';
-import { DioKartica, Mrvice, Modal, Stanje, UpitForma, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
+import { DioKartica, Mrvice, Modal, UpitForma, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
 
 function mapaUrl(lat, lng) {
@@ -53,7 +53,6 @@ export default function Dio() {
 
         <div>
           <div className="kartica kartica-tijelo">
-            <Stanje s={d.stanje} />
             <h1 style={{ marginTop: 8, marginBottom: 2 }}>{d.naziv}</h1>
             <div className="tiho">{[vozilo, d.godiste].filter(Boolean).join(' · ')}</div>
             <div className={`velika-cijena ${d.cijena_km > 0 ? '' : 'na-upit'}`} style={{ marginTop: 12 }}>{cijenaDijela(d.cijena_km)}</div>
@@ -75,7 +74,6 @@ export default function Dio() {
               <tbody>
                 <tr><td>Internet ID</td><td><b>{internetId(d.id)}</b></td></tr>
                 {d.oem && <tr><td>OEM broj</td><td><b style={{ fontFamily: 'ui-monospace, monospace' }}>{d.oem}</b></td></tr>}
-                <tr><td>Stanje</td><td>{STANJA[d.stanje]?.naziv}, {STANJA[d.stanje]?.opis.toLowerCase()}</td></tr>
                 {d.km ? <tr><td>Kilometraža vozila</td><td>{km(d.km)}</td></tr> : null}
                 {vozilo && <tr><td>Vozilo</td><td>{vozilo}{d.od_god ? ` (${d.od_god}–${d.do_god})` : ''}</td></tr>}
                 {d.godiste && <tr><td>Godište vozila</td><td>{d.godiste}</td></tr>}

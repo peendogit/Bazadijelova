@@ -1,8 +1,7 @@
-import { internetId } from '../../../internet-id.mjs';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../store.jsx';
-import { api, STANJA, km, dioUrl, prije } from '../api.js';
+import { api, km, dioUrl, prije } from '../api.js';
 import * as I from './Ikone.jsx';
 
 export function Mrvice({ stavke }) {
@@ -28,10 +27,6 @@ export function Provjereno({ ts, kratko }) {
   );
 }
 
-export function Stanje({ s }) {
-  if (!s) return null;
-  return <span className={`oznaka-stanja stanje-${s}`} title={STANJA[s]?.opis}>{STANJA[s]?.naziv || s}</span>;
-}
 
 export function DioKartica({ d }) {
   const { cijenaDijela, jeSacuvan, prebaciSacuvano } = useApp();
@@ -41,10 +36,10 @@ export function DioKartica({ d }) {
       <Link to={dioUrl(d)} style={{ color: 'inherit', display: 'contents' }}>
         <div className="dio-slika">{d.slika ? <img src={d.slika} alt={d.naziv} loading="lazy" /> : <I.Dio />}</div>
         <div className="dio-tijelo">
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><Stanje s={d.stanje} />{d.izdvojen && <span className="oznaka-stanja izdvojeno">★ Izdvojeno</span>}</span>
+          {d.izdvojen && <span className="oznaka-stanja izdvojeno">★ Izdvojeno</span>}
           <div className="dio-naziv">{d.naziv}</div>
           <div className="dio-vozilo">{[[d.marka, d.generacija || d.model].filter(Boolean).join(' '), d.godiste].filter(Boolean).join(' · ')}</div>
-          <div className="dio-id"><b>ID {internetId(d.id)}</b>{d.interna_sifra && <span>Šifra {d.interna_sifra}</span>}</div>
+          {d.interna_sifra && <div className="dio-id">Šifra {d.interna_sifra}</div>}
           {d.oem && <div className="dio-oem">{d.oem}</div>}
           {d.km ? <div className="dio-vozilo">{km(d.km)}</div> : null}
           <div className="dio-dno">

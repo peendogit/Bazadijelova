@@ -3,7 +3,7 @@ import { specifikacije } from '../specifikacije.js';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
 import { useEffect, useState, useCallback } from 'react';
 import { NavLink, Routes, Route, Link } from 'react-router-dom';
-import { api, qs, STANJA, prije } from '../api.js';
+import { api, qs, prije } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Modal, Ucitavanje } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
@@ -85,7 +85,7 @@ function Pregled({ s, profil }) {
 
 // ---------- Dijelovi ----------
 
-const PRAZAN = { tip_id: '', tezina_kg: '', naziv: '', oem: '', marka_id: '', generacija_id: '', kategorija_id: '', stanje: 'B', km: '', godiste: '', motor: '', gorivo: '', cijena_km: '', kolicina: 1, opis: '', slike: [], status: 'aktivan', vanjska_sifra: '' };
+const PRAZAN = { tip_id: '', tezina_kg: '', naziv: '', oem: '', marka_id: '', generacija_id: '', kategorija_id: '', km: '', godiste: '', motor: '', gorivo: '', cijena_km: '', kolicina: 1, opis: '', slike: [], status: 'aktivan', vanjska_sifra: '' };
 
 function FormaDijela({ dio, onZatvori, onSnimljeno }) {
   const { obavijest } = useApp();
@@ -185,11 +185,6 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
           </div>
         </div>
         <div className="red-polja">
-          <div><label className="oznaka">Stanje</label>
-            <select className="unos" value={f.stanje} onChange={p('stanje')}>
-              {Object.entries(STANJA).map(([k, v]) => <option key={k} value={k}>{v.naziv}</option>)}
-            </select>
-          </div>
           <div><label className="oznaka">Kilometraža vozila</label><input className="unos" inputMode="numeric" value={f.km} onChange={p('km')} /></div>
           <div><label className="oznaka">Godište</label><input className="unos" inputMode="numeric" value={f.godiste} onChange={p('godiste')} /></div>
         </div>
@@ -285,13 +280,12 @@ function PanelDijelovi({ onPromjena, pro }) {
           <div className="tiho malo" style={{ marginBottom: 6 }}>{podaci.ukupno} dijelova</div>
           <div className="tabela-omot">
             <table className="tabela">
-              <thead><tr><th>Dio</th><th>Vozilo</th><th>Stanje</th><th>Cijena</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Dio</th><th>Vozilo</th><th>Cijena</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {podaci.dijelovi.map((d) => (
                   <tr key={d.id}>
                     <td><b>{d.naziv}</b>{d.izdvojen_do && new Date(d.izdvojen_do) > new Date() && <span className="oznaka-stanja izdvojeno" style={{ marginLeft: 6 }}>★</span>}<div className="tiho malo">{d.oem} · ID {internetId(d.id)}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
                     <td className="malo">{[d.marka, d.generacija].filter(Boolean).join(' ') || <span className="tiho">nije povezano</span>}</td>
-                    <td>{STANJA[d.stanje]?.naziv}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{d.cijena_km > 0 ? cijena(d.cijena_km) : <span className="tiho">na upit</span>}</td>
                     <td><span className={`status status-${d.status}`}>{d.status}</span></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
@@ -407,9 +401,9 @@ function PanelUpiti({ onPromjena }) {
 
 // ---------- Uvoz zaliha ----------
 
-const PRIMJER_CSV = `sifra;naziv;oem;marka;model;godiste;kategorija;stanje;km;cijena;kolicina;slike;interna_sifra;kod_boje;mjenjac;broj_brzina;kod_mjenjaca;karoserija;pogon
-1001;Far lijevi xenon;1K6941005;Volkswagen;Golf;2007;svjetla;A;185000;150;1;https://primjer.ba/slika1.jpg;C4JG;C5F;Manuelni;6;KRM;Limuzina;Prednji
-1002;Alternator;06F903023F;Audi;A3;2006;motor;B;210000;120;1;;A02;;;;;;`;
+const PRIMJER_CSV = `sifra;naziv;oem;marka;model;godiste;kategorija;km;cijena;kolicina;slike;interna_sifra;kod_boje;mjenjac;broj_brzina;kod_mjenjaca;karoserija;pogon
+1001;Far lijevi xenon;1K6941005;Volkswagen;Golf;2007;svjetla;185000;150;1;https://primjer.ba/slika1.jpg;C4JG;C5F;Manuelni;6;KRM;Limuzina;Prednji
+1002;Alternator;06F903023F;Audi;A3;2006;motor;210000;120;1;;A02;;;;;;`;
 
 function PanelUvoz({ profil, onPromjena }) {
   const [fajl, setFajl] = useState(null);
@@ -455,7 +449,7 @@ function PanelUvoz({ profil, onPromjena }) {
         <h2>Uvoz iz CSV / Excel fajla</h2>
         <p className="tiho malo" style={{ marginTop: 0 }}>
           Iz Excela snimite kao „CSV UTF-8”. Dijelovi se uparuju po koloni <code>sifra</code>: postojeći se ažuriraju, novi dodaju.
-          Kolone: <code>sifra, naziv, oem, marka, model, godiste, kategorija, stanje (A/B/C/N), km, cijena, kolicina, slike, opis, motor, gorivo, interna_sifra, kod_boje, mjenjac, broj_brzina, kod_mjenjaca, karoserija, pogon</code>.
+          Kolone: <code>sifra, naziv, oem, marka, model, godiste, kategorija, km, cijena, kolicina, slike, opis, motor, gorivo, interna_sifra, kod_boje, mjenjac, broj_brzina, kod_mjenjaca, karoserija, pogon</code>.
           Obavezan je samo <code>naziv</code>; bez cijene dio ide kao „cijena na upit”.
         </p>
         <button className="dugme obrub malo" onClick={primjer}>Preuzmi primjer fajla</button>
@@ -499,7 +493,7 @@ Content-Type: application/json
       "mjenjac": "Manuelni", "broj_brzina": 6, "kod_mjenjaca": "KRM",
       "karoserija": "Limuzina", "pogon": "Prednji", "naziv": "Far lijevi", "oem": "1K6941005",
       "marka": "Volkswagen", "model": "Golf", "godiste": 2007,
-      "kategorija": "svjetla", "stanje": "A", "km": 185000,
+      "kategorija": "svjetla", "km": 185000,
       "cijena": 150, "kolicina": 1,
       "slike": ["https://.../slika.jpg"] }
   ]
@@ -649,10 +643,6 @@ function PanelZahtjevi() {
                 )}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <input className="unos" style={{ width: 120 }} inputMode="decimal" placeholder="Cijena KM" value={f(z.id).cijena_km || ''} onChange={(e) => set(z.id, 'cijena_km', e.target.value)} />
-                  <select className="unos" style={{ width: 'auto' }} value={f(z.id).stanje || ''} onChange={(e) => set(z.id, 'stanje', e.target.value)}>
-                    <option value="">Stanje</option>
-                    {Object.entries(STANJA).map(([k, v]) => <option key={k} value={k}>{v.naziv}</option>)}
-                  </select>
                   <input className="unos" style={{ flex: 1, minWidth: 160 }} placeholder="Poruka kupcu" value={f(z.id).poruka || ''} onChange={(e) => set(z.id, 'poruka', e.target.value)} />
                   <button className="dugme malo" style={{ height: 'auto' }} onClick={() => posalji(z)}>Pošalji ponudu</button>
                 </div>

@@ -32,12 +32,6 @@ export function qs(obj) {
   return s ? `?${s}` : '';
 }
 
-export const STANJA = {
-  N: { naziv: 'Novo', opis: 'Nov, nekorišten dio' },
-  A: { naziv: 'Odlično', opis: 'Bez oštećenja, potpuno ispravno' },
-  B: { naziv: 'Dobro', opis: 'Ispravno, sitni tragovi korištenja' },
-  C: { naziv: 'Oštećeno', opis: 'Ima oštećenja, opisano u oglasu' },
-};
 
 export const slug = (s) => String(s || '').toLowerCase()
   .replace(/[čć]/g, 'c').replace(/đ/g, 'dj').replace(/š/g, 's').replace(/ž/g, 'z')

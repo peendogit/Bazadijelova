@@ -4,7 +4,7 @@
 // Header:  X-Api-Key: <ključ iz panela otpada>
 // Body:    { "potpuno": true, "dijelovi": [ { "sifra": "123", "naziv": "Far lijevi", "oem": "1K6941005",
 //            "marka": "Volkswagen", "model": "Golf", "godiste": 2007, "kategorija": "svjetla",
-//            "stanje": "A", "km": 180000, "cijena": 150, "kolicina": 1, "slike": ["https://..."] } ] }
+//            "km": 180000, "cijena": 150, "kolicina": 1, "slike": ["https://..."] } ] }
 //
 // "potpuno": true → dijelovi kojih nema u listi označe se kao prodani (šalje se cijelo stanje).
 import { Router } from 'express';

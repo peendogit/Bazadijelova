@@ -190,7 +190,7 @@ r.get('/zahtjevi/:token', asyncH(async (req, res) => {
     WHERE z.token = $1`, [req.params.token]);
   if (!z) return res.status(404).json({ greska: 'Zahtjev nije pronađen.' });
   const { rows: ponude } = await q(`
-    SELECT p.id, p.cijena_km, p.stanje, p.poruka, p.kreiran, p.dio_id,
+    SELECT p.id, p.cijena_km, p.poruka, p.kreiran, p.dio_id,
       o.naziv otpad, o.slug otpad_slug, o.grad, o.telefon, o.dostava_cijena_km,
       (SELECT ROUND(AVG(ocjena)::numeric, 1) FROM ocjene WHERE otpad_id = o.id) ocjena
     FROM ponude p JOIN otpadi o ON o.id = p.otpad_id WHERE p.zahtjev_id = $1 ORDER BY p.cijena_km NULLS LAST`, [z.id]);

@@ -90,7 +90,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 // ---------- Dijelovi ----------
 
 const POLJA_LISTE = `
-  d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.stanje, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
+  d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
   d.slike[1] AS slika, (d.izdvojen_do > NOW()) AS izdvojen, m.naziv marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id,
   k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
@@ -190,7 +190,6 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   if (req.query.kategorija) dodaj('k.slug = ?', String(req.query.kategorija));
   if (req.query.otpad) dodaj('o.slug = ?', String(req.query.otpad));
   if (req.query.grad) sadrzi('o.grad', req.query.grad);
-  if (req.query.stanje) dodaj('d.stanje = ANY(?)', String(req.query.stanje).split(','));
   if (req.query.min) dodaj('d.cijena_km >= ?', Number(req.query.min));
   if (req.query.max) dodaj('d.cijena_km <= ?', Number(req.query.max));
 
@@ -243,6 +242,7 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
     dio.motor = dio.motor.replace(snaga[0], '').replace(/\s+/g, ' ').trim();
   }
   delete dio.vanjska_sifra;
+  delete dio.stanje;
   zabiljezi(req, { vrsta: 'pregled', dio_id: dio.id, otpad_id: dio.otpad_id, marka_id: dio.marka_id, generacija_id: dio.generacija_id,
     kategorija_id: dio.kategorija_id, tip_id: dio.tip_id, oem_norm: dio.oem_norm });
 
