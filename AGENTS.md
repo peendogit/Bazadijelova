@@ -37,6 +37,22 @@ Za izmjene prikaza provjeri telefon i desktop. Za uvoz i prodaju koristi izolova
 
 Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde korisnika. Prije slanja uporedi grane, sačuvaj paralelne izmjene i provjeri udaljeni commit nakon slanja. Prema korisniku, cron preuzima main svake minute. Posebno navedi šta je testirano, šta je na GitHubu i šta je potvrđeno na sajtu.
 
-## Polazna tačka za naredni razgovor
+## Pretraga za profesionalne kupce
 
-Commit `6ac5180` na main uključuje galeriju, objedinjenu pretragu i nove internet ID-eve. Prošli su izgradnja klijenta, pet serverskih testova i lokalne provjere u Chromiumu na širinama 320, 390 i 1366 px. U trenutku upisa nije potvrđena objava te verzije na sajtu. Za novije stanje provjeri istoriju repozitorija i stvarni prikaz sajta. Ažuriraj ove upute kada se dogovori ili postupak rada promijene.
+- Kupci najčešće kreću od šifre ili od tipa dijela i vozila. Početna već ima Tip dijela, Model i Šifra ili OEM broj. Rezultati se mijenjaju tokom unosa. Tip, model i marka imaju zaseban × za poništavanje.
+- OEM prijedlozi počinju nakon četiri normalizovana znaka. Zadrži indeksiranu pretragu po početku oba kataloška broja, najviše osam prijedloga, odgodu i kratkotrajno pamćenje. Pogledaj `useOem.js` i `/api/oem-prijedlozi`.
+- Marka i Model podržavaju kucanje i skrolovanje. Model predlaže modele svih dostupnih marki. Provjeri `VW Golf 6` i `Mercedes W212`. Klijent i server dijele i `model.mjs` u korijenu. Za marke izvan kataloga uvoz čuva `marka_izvora` ako izvor šalje naziv.
+- Snaga u kW upisuje se ručno. Kubikaža se bira od 0.7 do 6.5 L u koracima 0.1, a API prima cm³. Gorivo, mjenjač, broj brzina, karoserija i pogon su samo padajuće liste. Strana zavisi od tipa dijela. Euro norma 2–7 je neobavezna u panelu, CSV-u i API-ju (`euro_norma`). Oglasi bez nje ostaju vidljivi bez tog filtera.
+- Iz pretrage su uklonjeni Generacija, Motor i rasponi godišta, kilometraže i cijene. Kod motora ostaje. Sačuvaj stare linkove iz kataloga. Uklonjena je ocjena očuvanosti dijela. Potvrda stanja zaliha i dalje je važna.
+
+## Rezultati i fotografije
+
+- Na kartici je samo interna šifra gore lijevo na poluprozirnoj podlozi. Internet ID je na oglasu gore desno, a Šifra u otpadu prva u karakteristikama kad postoji.
+- Kartice imaju prevlačenje i brojač za više slika, bez strelica i na desktopu. Koriste postojeće adrese fotografija i učitavaju samo prikazanu sliku. Na oglasu zadrži listanje, strelice na računaru i otvaranje galerije dodirom. U otvorenoj galeriji slika prati prst i klizi pri prelazu. Provjeri zum, rotaciju i tastaturu.
+- `client/src/povratak.js` pamti do deset posjeta u memoriji kartice preglednika. Nazad iz oglasa vraća filtere, sortiranje, stranicu i položaj rezultata na početnoj i detaljnoj pretrazi. Nakon dvije minute ponovo se traže svježi podaci.
+
+## Primopredaja
+
+Posljednja provjerena funkcionalna izmjena je `30391dd` na main. Uklanjanje strelica s rezultata potvrđeno je na sajtu u Chromiumu na 320, 390 i 1366 px. Prije nastavka provjeri novije commitove i sajt. Za serverske testove, ako nedostaje PGlite, u server/ je lokalno korišten `npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3`.
+
+Traka aktivnih filtera, nedavne i sačuvane pretrage prikazane su samo kao vizuelni prijedlozi. Nisu odobrene za implementaciju. Opterećenje na dva miliona dijelova nije testirano. Ažuriraj ove upute kada se dogovor ili postupak rada promijene.
