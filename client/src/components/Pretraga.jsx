@@ -1,6 +1,7 @@
+import { upitModela } from '../../../model.mjs';
 import { normOem } from './useOem.js';
 import { specifikacije, euroNorme } from '../specifikacije.js';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api.js';
 import { Lupa, Filter } from './Ikone.jsx';
@@ -41,10 +42,32 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
     return () => clearTimeout(timer.current);
   }, []);
 
-  const vozilaMarke = vozila.filter(v => !f.marka || v.slug === f.marka);
-  const modeli = lista([...vozilaMarke.map(v => v.model),
-    ...(opcije.modeli || []).filter(([slug]) => !f.marka || slug === f.marka).map(([,m]) => m)]);
-  const generacije = vozilaMarke.filter(v => v.id && normalno(v.model || '').includes(normalno(f.model)));
+  const upit = upitModela(f.model);
+  const { marke, modeli, generacije, odgovaraMarka } = useMemo(() => {
+    const marke = new Map(vozila.map(v => [v.slug, v.marka]));
+    const ponuda = (opcije.modeli || []).map(([slug, model, izvor]) => {
+      if (!slug && izvor) {
+        slug = 'izvor:' + izvor;
+        marke.set(slug, izvor);
+      }
+      return { slug, model, marka: marke.get(slug) || izvor || '' };
+    });
+    const nazivModela = ({ marka, model }) => {
+      if (!model || !marka || upitModela(model).startsWith(upitModela(marka) + ' ')) return model;
+      return marka + ' ' + model;
+    };
+    const svi = [...ponuda, ...vozila];
+    const odgovara = v => {
+      const [prva, ...ostatak] = upit.split(' ');
+      return upitModela(nazivModela(v) || '').includes(upit) ||
+        (upitModela(v.marka || '').includes(prva) && upitModela(v.model || '').includes(ostatak.join(' ')));
+    };
+    const modeli = lista(svi.filter(v => (!f.marka || v.slug === f.marka) && odgovara(v)).map(nazivModela));
+    const generacije = vozila.filter(v => v.id && (!f.marka || v.slug === f.marka) &&
+      (odgovara(v) || odgovara({...v, model:v.naziv})));
+    const odgovaraMarka = slug => svi.some(x => x.slug === slug && odgovara(x));
+    return { marke, modeli, generacije, odgovaraMarka };
+  }, [vozila, opcije.modeli, f.marka, upit]);
   const strane = lista((opcije.strane || []).filter(x => normalno(x.tip || '') === normalno(f.q)).map(x => x.strana));
   function parametri(red) {
     const params = {};
@@ -56,8 +79,7 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
     const red = {...f, [k]:v};
     if (k === 'q') { red.strana_dijela = ''; red.kategorija = ''; }
     if (k === 'marka' || k === 'model') red.generacija = '';
-    if (k === 'marka' && v && f.marka !== v && !vozila.some(x => x.slug === v && normalno(x.model || '').includes(normalno(f.model)))
-        && !(opcije.modeli || []).some(([slug,m]) => slug === v && normalno(m).includes(normalno(f.model)))) red.model = '';
+    if (k === 'marka' && v && !odgovaraMarka(v)) red.model = '';
     setF(red);
     clearTimeout(timer.current);
     const unosiBroj = k === 'oznaka' && v.trim() && !izabrano;
@@ -96,7 +118,7 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
       <div className="bd-polja bd-osnova">
         {izbor('q','Tip dijela','npr. Far',lista([...tipovi.map(t => t.naziv),...(opcije.tipovi || [])]))}
-        {izbor('model','Model','Upišite ili izaberite',modeli)}
+        <Izbor filtrirano naziv="Model" primjer="npr. VW Golf 6" value={f.model} izbor={modeli} promjena={v => promijeni('model',v)} />
         <Izbor oem naziv="Šifra ili OEM broj" primjer="Šifra, internet ID ili OEM" value={f.oznaka}
           promjena={(v, izabrano) => promijeni('oznaka', v, izabrano)} />
       </div>
@@ -104,7 +126,7 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
         <div className="bd-polja bd-detalji">
           <label>Marka<select className="unos" value={f.marka} onChange={e => promijeni('marka',e.target.value)}>
             <option value="">Sve marke</option>
-            {[...new Map(vozila.map(v => [v.slug, v.marka]))].map(([slug, naziv]) => <option key={slug} value={slug}>{naziv}</option>)}
+            {[...marke].map(([slug, naziv]) => <option key={slug} value={slug}>{naziv}</option>)}
           </select></label>
           <label>Generacija<select className="unos" value={f.generacija} onChange={e => promijeni('generacija',e.target.value)}>
             <option value="">Sve generacije</option>

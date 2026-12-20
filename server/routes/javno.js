@@ -1,3 +1,4 @@
+import { upitModela } from '../../model.mjs';
 import { brojOglasa } from '../../internet-id.mjs';
 import { izOpisa, atributi } from '../lib/specifikacije.js';
 // Javni API: katalog, pretraga dijelova, otpadi
@@ -91,7 +92,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 
 const POLJA_LISTE = `
   d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
-  d.slike[1] AS slika, d.slike, (d.izdvojen_do > NOW()) AS izdvojen, m.naziv marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id,
+  d.slike[1] AS slika, d.slike, (d.izdvojen_do > NOW()) AS izdvojen, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id,
   k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
 const SPOJEVI = `
@@ -136,7 +137,7 @@ r.get('/filteri', asyncH(async (_req, res) => {
   const izbor = polja.map(k => 'array_agg(DISTINCT ' + izraz(k) + ') AS ' + k);
   const { rows: [opcije] } = await q(`SELECT ${izbor.join(', ')},
     array_agg(DISTINCT o.grad) grad,
-    array_agg(DISTINCT ARRAY[m.slug, COALESCE(d.spec->>'model_izvora',d.model_izvora)])
+    array_agg(DISTINCT ARRAY[m.slug, COALESCE(d.spec->>'model_izvora',d.model_izvora), d.spec->>'marka_izvora'])
       FILTER (WHERE COALESCE(d.spec->>'model_izvora',d.model_izvora) IS NOT NULL) modeli
     ${SPOJEVI} WHERE ${AKTIVAN}`, []);
   const { rows: strane } = await q(`SELECT DISTINCT d.spec->>'strana_dijela' strana,
@@ -183,7 +184,21 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   }
   if (req.query.oem) dodaj('d.oem_norm LIKE ?', `%${normOem(req.query.oem)}%`);
   const sadrzi = (kolona, vrijednost) => dodaj(`strpos(${bezKvacica(kolona)}, ?) > 0`, normalizuj(String(vrijednost).trim()));
-  if (req.query.model) sadrzi("concat_ws(' ', m.naziv, mo.naziv, g.naziv, g.kod, d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo')", req.query.model);
+  if (req.query.model) {
+    const upit = upitModela(req.query.model);
+    const [prva, ...ostalo] = upit.split(' ');
+    const marka = "coalesce(m.naziv, d.spec->>'marka_izvora')";
+    const model = "concat_ws(' ', mo.naziv, g.naziv, g.kod, d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo')";
+    if (!ostalo.length) sadrzi(`concat_ws(' ', ${marka}, ${model})`, upit);
+    else {
+      // Marka i model mogu biti razdvojeni klasom, npr. Mercedes-Benz E W212.
+      const cijeli = p.push(upit);
+      const pocetak = p.push(prva);
+      const nastavak = p.push(ostalo.join(' '));
+      uslovi.push(`(strpos(${bezKvacica(`concat_ws(' ', ${marka}, ${model})`)}, $${cijeli}) > 0 OR
+        (strpos(${bezKvacica(marka)}, $${pocetak}) > 0 AND strpos(${bezKvacica(model)}, $${nastavak}) > 0))`);
+    }
+  }
   if (req.query.motor) sadrzi('d.motor', req.query.motor);
   if (req.query.gorivo) sadrzi('d.gorivo', req.query.gorivo);
   if (req.query.godiste) dodaj('d.godiste = ?', int(req.query.godiste));
@@ -203,7 +218,8 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
       dodaj(`lower(${kolona}) = lower(?)`, String(vrijednost).trim());
     } else sadrzi(kolona, vrijednost);
   }
-  if (req.query.marka) dodaj('m.slug = ?', String(req.query.marka));
+  if (String(req.query.marka).startsWith('izvor:')) dodaj("d.spec->>'marka_izvora' = ?", String(req.query.marka).slice(6));
+  else if (req.query.marka) dodaj('m.slug = ?', String(req.query.marka));
   if (req.query.generacija) dodaj('d.generacija_id = ?', int(req.query.generacija));
   if (req.query.kategorija) dodaj('k.slug = ?', String(req.query.kategorija));
   if (req.query.otpad) dodaj('o.slug = ?', String(req.query.otpad));
@@ -242,7 +258,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
 
 r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
   const { rows: [dio] } = await q(`
-    SELECT d.*, ${TEZINA} tezina, (SELECT naziv FROM tipovi_dijelova WHERE id = d.tip_id) tip, m.naziv marka, m.slug marka_slug, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.od_god, g.do_god,
+    SELECT d.*, ${TEZINA} tezina, (SELECT naziv FROM tipovi_dijelova WHERE id = d.tip_id) tip, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, m.slug marka_slug, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.od_god, g.do_god,
            k.naziv kategorija, k.slug kategorija_slug,
            json_build_object('id', o.id, 'naziv', o.naziv, 'slug', o.slug, 'grad', o.grad, 'adresa', o.adresa,
              'telefon', o.telefon, 'email', o.email, 'lat', o.lat, 'lng', o.lng, 'opis', o.opis,

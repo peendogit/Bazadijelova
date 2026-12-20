@@ -1,3 +1,4 @@
+import useListanje from './useListanje.js';
 import { useRef, useState, useEffect } from 'react';
 
 function Pregled({ src, naziv, ugao, pomjeri, zatvori }) {
@@ -90,14 +91,25 @@ export default function Galerija({ slike, naziv }) {
   const [otvoren, prikazi] = useState(false);
   const dialog = useRef();
   const pomjeri = korak => izaberi(j => (j+korak+slike.length)%slike.length);
+  const otvori = () => {
+    prikazi(true);
+    dialog.current.showModal();
+  };
+  const listanje = useListanje(slike.length, pomjeri, otvori);
   const ugao = uglovi[i] || 0;
   const okreni = n => postavi({...uglovi,[i]:(ugao+n+4)%4});
   const zatvori = () => dialog.current.close();
   return <>
-    <button className="galerija-glavna foto-otvori" aria-label="Otvori galeriju"
-      onClick={()=>{ prikazi(true); dialog.current.showModal(); }}>
-      <img src={slike[i]} alt={naziv}/><span>⛶ &nbsp; {i+1} / {slike.length}</span>
-    </button>
+    <div className="foto-listanje">
+      <button {...listanje} className="galerija-glavna foto-otvori" aria-label="Otvori galeriju"
+        onClick={otvori}>
+        <img src={slike[i]} alt={naziv} draggable={false}/><span>⛶ &nbsp; {i+1} / {slike.length}</span>
+      </button>
+      {slike.length > 1 && <>
+        <button type="button" className="listaj prethodna" aria-label="Prethodna slika" onClick={() => pomjeri(-1)}>‹</button>
+        <button type="button" className="listaj sljedeca" aria-label="Sljedeća slika" onClick={() => pomjeri(1)}>›</button>
+      </>}
+    </div>
     {slike.length>1 && <div className="galerija-slicice">
       {slike.map((s,j)=><button key={j} className={i===j?'aktivna':''} onClick={()=>izaberi(j)}>
         <img src={s} alt={`Fotografija ${j+1}`}/></button>)}

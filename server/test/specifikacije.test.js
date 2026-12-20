@@ -88,6 +88,18 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   const [paket] = await api('/postarina',{}, {},{stavke:[1]});
   assert.equal(paket.opcije[0].cijena_km,12);
   assert.ok(!('tezina_kg' in paket));
+
+  await db.exec("INSERT INTO marke(naziv,slug) VALUES ('Mercedes-Benz','mercedes-benz'),('Volkswagen','volkswagen')");
+  await uveziDijelove(db,1,[
+    {sifra:'51',naziv:'Far',marka:'Mercedes',model:'E W212'},
+    {sifra:'52',naziv:'Far',marka:'VW',model:'Golf 6'},
+    {sifra:'53',naziv:'Far',marka:'VW',model:'Golf 5'},
+    {sifra:'54',naziv:'Far',marka:'Mazda',model:'CX-5'},
+  ],{izvor:'api'});
+  for (const model of ['Mercedes W212','Mercedes-Benz E W212','vw golf 6','Volkswagen Golf 6','Mazda CX-5'])
+    assert.equal((await lista({model})).ukupno,1,model);
+  assert.equal((await lista({model:'VW'})).ukupno,2);
+  assert.equal((await lista({marka:'izvor:Mazda'})).ukupno,1);
 });
 
 test('internet ID kombinuje slova i cifre kroz sve dužine', () => {

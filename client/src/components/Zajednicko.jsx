@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import useListanje from './useListanje.js';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../store.jsx';
 import { api, km, dioUrl, prije } from '../api.js';
@@ -31,35 +32,17 @@ export function Provjereno({ ts, kratko }) {
 function SlikeKartice({ d }) {
   const slike = d.slike?.length ? d.slike : d.slika ? [d.slika] : [];
   const [indeks, postavi] = useState(0);
-  const pocetak = useRef(null);
-  const povuceno = useRef(false);
   const n = slike.length;
   const i = indeks < n ? indeks : 0;
   const pomjeri = korak => postavi((i + korak + n) % n);
 
-  function pritisni(e) {
-    povuceno.current = false;
-    if (n < 2 || !e.isPrimary || e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    pocetak.current = { x: e.clientX, y: e.clientY };
-  }
-  function pusti(e) {
-    if (!e.isPrimary || !pocetak.current) return;
-    const dx = e.clientX - pocetak.current.x;
-    const dy = e.clientY - pocetak.current.y;
-    pocetak.current = null;
-    if (Math.abs(dx) < 30 || Math.abs(dx) <= Math.abs(dy)) return;
-    povuceno.current = true;
-    pomjeri(dx < 0 ? 1 : -1);
-  }
-
+  const listanje = useListanje(n, pomjeri);
   return <div className="dio-slika">
     <Link to={dioUrl(d)} className="pregled-slike" draggable={false}
-      onPointerDown={pritisni} onPointerUp={pusti}
-      onPointerCancel={() => { pocetak.current = null; }}
-      onClick={e => { if (povuceno.current && e.detail) e.preventDefault(); }}>
+      {...listanje}>
       {n ? <img src={slike[i]} alt={d.naziv} draggable={false} loading="lazy" /> : <I.Dio />}
     </Link>
+    {d.interna_sifra && <span className="sifra-slike">{d.interna_sifra}</span>}
     {n > 1 && <>
       <span className="broj-slika" aria-live="polite">{i+1} / {n}</span>
       <button type="button" className="listaj prethodna" aria-label="Prethodna slika" onClick={() => pomjeri(-1)}>‹</button>
@@ -79,7 +62,6 @@ export function DioKartica({ d }) {
           {d.izdvojen && <span className="oznaka-stanja izdvojeno">★ Izdvojeno</span>}
           <div className="dio-naziv">{d.naziv}</div>
           <div className="dio-vozilo">{[[d.marka, d.generacija || d.model].filter(Boolean).join(' '), d.godiste].filter(Boolean).join(' · ')}</div>
-          {d.interna_sifra && <div className="dio-id">Šifra {d.interna_sifra}</div>}
           {d.oem && <div className="dio-oem">{d.oem}</div>}
           {d.km ? <div className="dio-vozilo">{km(d.km)}</div> : null}
           <div className="dio-dno">

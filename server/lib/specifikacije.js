@@ -30,7 +30,7 @@ export function izOpisa(opis = '') {
   return { podaci, opis: (ostatak + tekst.slice(kraj)).trim() };
 }
 
-export const atributi = ['model_izvora','tip_izvora','kw','ccm','euro_norma','kod_motora','strana_dijela','vozilo',...new Set(Object.values(oznake))];
+export const atributi = ['marka_izvora','model_izvora','tip_izvora','kw','ccm','euro_norma','kod_motora','strana_dijela','vozilo',...new Set(Object.values(oznake))];
 export function specifikacije(red, izvor = '') {
   const { podaci } = izOpisa(red.opis);
   for (const k of atributi) {

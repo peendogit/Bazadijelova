@@ -239,6 +239,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const otisak = crypto.createHash('sha1').update(JSON.stringify(podaciZaOtisak)).digest('base64').slice(0, 22);
     const bilo = otisci.get(sifra);
     const spec = specifikacije(r, izvor);
+    if (!marka && r.marka) spec.marka_izvora = r.marka;
     if (bilo && bilo.uvoz_otisak === otisak && atributi.every(k => bilo.spec?.[k] === spec[k]) &&
         (kolicina > 0 && !bilo.prodan_na_sajtu ? bilo.status === 'aktivan' : bilo.status === 'prodan')) {
       rez.nepromijenjenih++;
