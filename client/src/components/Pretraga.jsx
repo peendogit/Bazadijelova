@@ -104,7 +104,7 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
   const unos = (k, naziv, primjer, props = {}) => (
     <label key={k}>{naziv}<input className="unos" type="search" placeholder={primjer} value={f[k]} onChange={e => promijeni(k,e.target.value)} {...props} /></label>
   );
-  const izbor = (k,naziv,primjer,values) => <Izbor key={k} naziv={naziv} primjer={primjer} value={f[k]} izbor={values} promjena={v => promijeni(k,v)} />;
+  const izbor = (k,naziv,primjer,values) => <Izbor key={k} ponistiv={k === 'q'} naziv={naziv} primjer={primjer} value={f[k]} izbor={values} promjena={v => promijeni(k,v)} />;
   const meni = (k,naziv,values,sve='Sve') => <label key={k}>{naziv}
     <select className="unos" value={f[k]} onChange={e => promijeni(k,e.target.value)}>
       <option value="">{sve}</option>
@@ -116,13 +116,13 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
       <div className="bd-polja bd-osnova">
         {izbor('q','Tip dijela','npr. Far',lista([...tipovi.map(t => t.naziv),...(opcije.tipovi || [])]))}
-        <Izbor filtrirano naziv="Model" primjer="npr. VW Golf 6" value={f.model} izbor={modeli} promjena={v => promijeni('model',v)} />
+        <Izbor ponistiv filtrirano naziv="Model" primjer="npr. VW Golf 6" value={f.model} izbor={modeli} promjena={v => promijeni('model',v)} />
         <Izbor oem naziv="Šifra ili OEM broj" primjer="Šifra, internet ID ili OEM" value={f.oznaka}
           promjena={(v, izabrano) => promijeni('oznaka', v, izabrano)} />
       </div>
       {!pocetna && <div id="detalji-pretrage">
         <div className="bd-polja bd-detalji">
-          <Izbor naziv="Marka" primjer="Sve marke" samoIzbor normalizuj={upitModela}
+          <Izbor ponistiv naziv="Marka" primjer="Sve marke" samoIzbor normalizuj={upitModela}
             value={marke.get(f.marka) || ''} izbor={['Sve marke', ...lista([...marke.values()])]}
             promjena={naziv => promijeni('marka', [...marke].find(([, ime]) => ime === naziv)?.[0] || '')} />
           {strane.length > 0 && meni('strana_dijela','Strana',strane)}

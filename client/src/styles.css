@@ -507,3 +507,13 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .listaj.prethodna { left: 5px; }
 .listaj.sljedeca { right: 5px; }
 @media (hover: none) { .listaj:not(:focus) { opacity: 0; pointer-events: none; } }
+
+.bd-ponistiv { position: relative; }
+.bd-ponistiv .unos { padding-right: 44px; }
+.bd-ponistiv .unos::-webkit-search-cancel-button { display: none; }
+.bd-ponisti {
+  position: absolute; right: 2px; bottom: 2px; width: 44px; height: 44px;
+  padding: 0; border: 0; border-radius: 7px; background: transparent;
+  color: #52667c; font: 24px/1 sans-serif; cursor: pointer;
+}
+.bd-ponisti:hover, .bd-ponisti:focus-visible { color: #064f99; background: #e6f1ff; }
