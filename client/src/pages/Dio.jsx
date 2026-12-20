@@ -53,6 +53,7 @@ export default function Dio() {
 
         <div>
           <div className="kartica kartica-tijelo">
+            <div className="tiho" style={{ textAlign: "right" }}>Internet ID <b style={{ color: "var(--plava-tamna)" }}>{internetId(d.id)}</b></div>
             <h1 style={{ marginTop: 8, marginBottom: 2 }}>{d.naziv}</h1>
             <div className="tiho">{[vozilo, d.godiste].filter(Boolean).join(' · ')}</div>
             <div className={`velika-cijena ${d.cijena_km > 0 ? '' : 'na-upit'}`} style={{ marginTop: 12 }}>{cijenaDijela(d.cijena_km)}</div>
@@ -72,14 +73,14 @@ export default function Dio() {
             </div>
             <table className="tabela-podataka">
               <tbody>
-                <tr><td>Internet ID</td><td><b>{internetId(d.id)}</b></td></tr>
+                {d.spec?.interna_sifra && <tr><td>Šifra u otpadu</td><td><b>{d.spec.interna_sifra}</b></td></tr>}
                 {d.oem && <tr><td>OEM broj</td><td><b style={{ fontFamily: 'ui-monospace, monospace' }}>{d.oem}</b></td></tr>}
                 {d.km ? <tr><td>Kilometraža vozila</td><td>{km(d.km)}</td></tr> : null}
                 {vozilo && <tr><td>Vozilo</td><td>{vozilo}{d.od_god ? ` (${d.od_god}–${d.do_god})` : ''}</td></tr>}
                 {d.godiste && <tr><td>Godište vozila</td><td>{d.godiste}</td></tr>}
                 {d.motor && !d.spec?.ccm && !d.spec?.kod_motora && <tr><td>Motor</td><td>{d.motor}</td></tr>}
                 {d.gorivo && <tr><td>Gorivo</td><td>{d.gorivo}</td></tr>}
-                {specifikacije.map(([k, naziv]) => d.spec?.[k] && (
+                {specifikacije.filter(([k]) => k !== "interna_sifra").map(([k, naziv]) => d.spec?.[k] && (
                   <tr key={k}><td>{naziv}</td><td>{d.spec[k]}</td></tr>
                 ))}
               </tbody>
