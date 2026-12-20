@@ -1,5 +1,6 @@
+import { izmijeniKatalog } from '../lib/javni-tipovi.js';
 import { Router } from 'express';
-import { q } from '../db/index.js';
+import { q, transakcija } from '../db/index.js';
 import { asyncH, int } from '../lib/util.js';
 import { uloga } from '../lib/auth.js';
 import { prepoznajTipove } from '../lib/tipovi.js';
@@ -90,4 +91,13 @@ r.post('/tipovi/prepoznaj', asyncH(async (_req, res) => {
   res.json({ prepoznato: await prepoznajTipove({ sve: true }) });
 }));
 
+
+r.get('/javni-tipovi', asyncH(async (_req, res) => {
+  res.json((await q('SELECT id, naziv, nazivi FROM javni_tipovi ORDER BY naziv')).rows);
+}));
+
+r.post('/javni-tipovi', asyncH(async (req, res) => {
+  await transakcija(db => izmijeniKatalog(db, req.body || {}));
+  res.json({ ok: true });
+}));
 export default r;

@@ -1,9 +1,11 @@
+import JavniTipovi from './JavniTipovi.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, prije } from '../api.js';
 import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 
 export default function Admin() {
+  const [kartica, setKartica] = useState(0);
   const [otpadi, setOtpadi] = useState(null);
   const [stat, setStat] = useState(null);
   const ucitaj = () => {
@@ -29,10 +31,14 @@ export default function Admin() {
   }
 
   if (!otpadi) return <Ucitavanje />;
-  const tipoviKartica = <TipoviDijelova />;
+
   return (
     <>
       <h1>Administracija</h1>
+      <div className="tabovi">{['Pregled', 'Tipovi dijelova', 'Težine'].map((naziv, i) => (
+        <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
+      ))}</div>
+      {kartica === 1 ? <JavniTipovi /> : kartica === 2 ? <TipoviDijelova /> : <>
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
           <div className="brojke">
@@ -78,7 +84,7 @@ export default function Admin() {
           </table>
         </div>
       </div>
-      {tipoviKartica}
+      </>}
     </>
   );
 }
@@ -118,7 +124,7 @@ function TipoviDijelova() {
   return (
     <div className="kartica kartica-tijelo odjeljak">
       <div className="traka">
-        <h2 style={{ margin: 0 }}>Tipovi dijelova i težine</h2>
+        <h2 style={{ margin: 0 }}>Težine za dostavu</h2>
         <button className="dugme malo" onClick={() => setUredi({ naziv: '', tezina_kg: '', kategorija_id: '', kljucne: '' })}>+ Novi tip</button>
       </div>
       <p className="tiho malo" style={{ marginTop: 0 }}>

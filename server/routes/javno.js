@@ -4,7 +4,7 @@ import { izOpisa, atributi } from '../lib/specifikacije.js';
 // Javni API: katalog, pretraga dijelova, otpadi
 import { Router } from 'express';
 import { q } from '../db/index.js';
-import { asyncH, int, normOem, KURS_EUR } from '../lib/util.js';
+import { asyncH, int, slugify, normOem, KURS_EUR } from '../lib/util.js';
 import { POSTAVKE } from '../lib/paket.js';
 import { opcionalno } from '../lib/auth.js';
 import { izracunaj, cjenovnik, opcije, TEZINA } from '../lib/postarina.js';
@@ -55,9 +55,7 @@ r.get('/marke/:slug', asyncH(async (req, res) => {
 }));
 
 r.get('/tipovi', asyncH(async (_req, res) => {
-  const { rows } = await q(`
-    SELECT t.id, t.naziv, t.tezina_kg, t.kategorija_id, k.naziv kategorija
-    FROM tipovi_dijelova t LEFT JOIN kategorije k ON k.id = t.kategorija_id ORDER BY k.redoslijed NULLS LAST, t.naziv`);
+  const { rows } = await q('SELECT id, naziv, nazivi FROM javni_tipovi ORDER BY naziv', []);
   res.json(rows);
 }));
 
@@ -142,8 +140,11 @@ r.get('/filteri', asyncH(async (_req, res) => {
     ${SPOJEVI} WHERE ${AKTIVAN}`, []);
   const { rows: strane } = await q(`SELECT DISTINCT d.spec->>'strana_dijela' strana,
     COALESCE(d.spec->>'tip_izvora', d.naziv) tip
-    ${SPOJEVI} WHERE ${AKTIVAN} AND (d.spec->>'strana_dijela' IS NOT NULL OR d.spec->>'tip_izvora' IS NOT NULL)`, []);
-  res.json({ ...opcije, tipovi: [...new Set(strane.map(x => x.tip))], strane: strane.filter(x => x.strana) });
+    ${SPOJEVI} WHERE ${AKTIVAN} AND d.spec->>'strana_dijela' IS NOT NULL`, []);
+  const { rows } = await q('SELECT naziv, nazivi FROM javni_tipovi', []);
+  const mapa = new Map(rows.flatMap(t => t.nazivi.map(n => [slugify(n), t.naziv])));
+  res.json({ ...opcije, tipovi: rows.map(t => t.naziv),
+    strane: strane.map(x => ({ ...x, tip: mapa.get(slugify(x.tip)) || x.tip })).filter(x => x.tip && x.strana) });
 }));
 
 r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
@@ -163,6 +164,10 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     });
     let sql = `(${dijelovi.join(' AND ')})`;
     if (oem.length >= 5 && /\d/.test(oem)) { p.push(`%${oem}%`); sql = `(${sql} OR d.oem_norm LIKE $${p.length})`; }
+    // Sačuvaj pogotke pod izvornim nazivom nakon spajanja ili preimenovanja.
+    const k = p.push(slugify(tekst));
+    sql = `(${sql} OR COALESCE(d.spec->>'tip_izvora', d.naziv) IN
+      (SELECT unnest(nazivi) FROM javni_tipovi WHERE kljuc = $${k}))`;
     uslovi.push(sql);
   }
   let prioritet = '';

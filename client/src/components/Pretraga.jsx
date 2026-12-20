@@ -104,7 +104,11 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
   const unos = (k, naziv, primjer, props = {}) => (
     <label key={k}>{naziv}<input className="unos" type="search" placeholder={primjer} value={f[k]} onChange={e => promijeni(k,e.target.value)} {...props} /></label>
   );
-  const izbor = (k,naziv,primjer,values) => <Izbor key={k} ponistiv={k === 'q'} naziv={naziv} primjer={primjer} value={f[k]} izbor={values} promjena={v => promijeni(k,v)} />;
+  const prijedloziTipova = useMemo(() => {
+    const unos = normalno(f.q);
+    return lista(tipovi.filter(t => (t.nazivi || [t.naziv]).some(n => normalno(n).includes(unos))).map(t => t.naziv));
+  }, [tipovi, f.q]);
+  const izbor = (k,naziv,primjer,values) => <Izbor filtrirano={k === 'q'} key={k} ponistiv={k === 'q'} naziv={naziv} primjer={primjer} value={f[k]} izbor={values} promjena={v => promijeni(k,v)} />;
   const meni = (k,naziv,values,sve='Sve') => <label key={k}>{naziv}
     <select className="unos" value={f[k]} onChange={e => promijeni(k,e.target.value)}>
       <option value="">{sve}</option>
@@ -115,7 +119,7 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
     <form className="kartica bd-pretraga" onSubmit={e => { e.preventDefault(); trazi(); }}>
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
       <div className="bd-polja bd-osnova">
-        {izbor('q','Tip dijela','npr. Far',lista([...tipovi.map(t => t.naziv),...(opcije.tipovi || [])]))}
+        {izbor('q','Tip dijela','npr. Far',prijedloziTipova)}
         <Izbor ponistiv filtrirano naziv="Model" primjer="npr. VW Golf 6" value={f.model} izbor={modeli} promjena={v => promijeni('model',v)} />
         <Izbor oem naziv="Šifra ili OEM broj" primjer="Šifra, internet ID ili OEM" value={f.oznaka}
           promjena={(v, izabrano) => promijeni('oznaka', v, izabrano)} />

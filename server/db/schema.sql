@@ -318,3 +318,12 @@ CREATE INDEX IF NOT EXISTS idx_oem_pocetak ON dijelovi (oem_norm COLLATE "C")
 CREATE INDEX IF NOT EXISTS idx_drugi_oem_pocetak ON dijelovi
   (regexp_replace(upper(spec->>'drugi_oem'), '[^A-Z0-9]', '', 'g') COLLATE "C")
   WHERE status = 'aktivan' AND kolicina > 0;
+
+-- Javni katalog je nezavisan od težina i izvornih naziva otpada.
+CREATE TABLE IF NOT EXISTS javni_tipovi (
+  id SERIAL PRIMARY KEY,
+  naziv TEXT NOT NULL,
+  kljuc TEXT NOT NULL UNIQUE,
+  nazivi TEXT[] NOT NULL
+);
+CREATE TABLE IF NOT EXISTS inicijalizacije (naziv TEXT PRIMARY KEY);

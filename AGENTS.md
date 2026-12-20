@@ -58,3 +58,5 @@ Posljednja provjerena funkcionalna izmjena je `30391dd` na main. Uklanjanje stre
 Traka aktivnih filtera, nedavne i sačuvane pretrage prikazane su samo kao vizuelni prijedlozi. Nisu odobrene za implementaciju. Opterećenje na dva miliona dijelova nije testirano. Ažuriraj ove upute kada se dogovor ili postupak rada promijene.
 
 Demo prijava ostaje privatna za administratora iz ADMIN_EMAIL. Ne vraćaj javne prečice ni direktnu prijavu demo lozinkom.
+
+Javne prijedloge za Tip dijela uređuje admin u kartici Tipovi dijelova (javni_tipovi). Uvoz ne dodaje prijedloge. Sačuvaj izvorne nazive za pretragu i strane. Kartica Težine i tipovi_dijelova služe za dostavu.

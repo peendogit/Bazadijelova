@@ -1,11 +1,12 @@
 import 'dotenv/config';
+import { pokreniKatalog } from './lib/javni-tipovi.js';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { dopuniSpecifikacije } from './lib/specifikacije.js';
-import { primijeniSemu, q } from './db/index.js';
+import { primijeniSemu, q, transakcija } from './db/index.js';
 import javno from './routes/javno.js';
 import auth from './routes/auth.js';
 import kupac from './routes/kupac.js';
@@ -72,6 +73,7 @@ app.use((err, _req, res, _next) => {
 });
 
 await primijeniSemu();
+await transakcija(pokreniKatalog);
 app.listen(PORT, () => console.log(`bazadijelova radi na portu ${PORT}`));
 dopuniSpecifikacije(q).catch(e => console.error('Specifikacije:', e.message));
 pokreniPolling();
