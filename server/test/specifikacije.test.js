@@ -1,4 +1,4 @@
-import { internetId, brojOglasa } from '../../internet-id.mjs';
+import { internetId, procitajInternetId, prefiksOtpada } from '../../internet-id.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
@@ -42,16 +42,21 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
     handler({query,params,body,headers:{'user-agent':'curl'},get:()=> 'curl'}, {json:resolve},reject);
   });
   const lista = query => api('/dijelovi',query);
+  const puni = internetId(1, 1);
+  assert.deepEqual((await lista({oznaka:puni.toLowerCase()})).dijelovi.map(d => d.id), [1]);
+  assert.equal((await lista({internet_id:internetId(2, 2)})).ukupno, 1);
+  assert.equal((await lista({oznaka:internetId(1, 2)})).ukupno, 0);
+  assert.equal((await lista({internet_id:internetId(2, 1)})).ukupno, 0);
   const oba = await lista({sifra:'c4jg'});
   assert.equal(oba.ukupno,2);
-  assert.equal((await lista({internet_id:internetId(1).toLowerCase()})).dijelovi[0].naziv,'Vrata');
-  assert.equal((await lista({internet_id:internetId(2)})).dijelovi[0].naziv,'Far');
+  assert.equal((await lista({internet_id:puni.toLowerCase()})).dijelovi[0].naziv,'Vrata');
+  assert.equal((await lista({internet_id:internetId(2, 2)})).dijelovi[0].naziv,'Far');
   assert.equal((await lista(spec)).ukupno,1);
   assert.equal((await lista({broj_brzina:'5'})).ukupno,0);
   assert.equal((await lista({sifra:'44'})).ukupno,0);
   assert.equal((await lista({oznaka:'c4jg'})).ukupno,2);
-  await q('UPDATE dijelovi SET oem_norm=$1 WHERE id=2',[internetId(1)]);
-  assert.deepEqual((await lista({oznaka:internetId(1).toLowerCase()})).dijelovi.map(d=>d.id),[1,2]);
+  await q('UPDATE dijelovi SET oem_norm=$1 WHERE id=2',[puni.replace('-', '')]);
+  assert.deepEqual((await lista({oznaka:puni.toLowerCase()})).dijelovi.map(d=>d.id),[1,2]);
   const far = mapirajDio({id:45, euroNorm:"EURO-6", available:true, type:'Far', side:'Lijeva', power:77, displacement:1896,
     year:2011, mileage:120000, engineCode:'BKC', model:'Golf V', note:'Dio ima oštećenje (pogledajte slike).\nDrugi kat. broj: AB 987'}, '');
   await uveziDijelove(db,1,[far],{izvor:'program'});
@@ -102,14 +107,18 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   assert.equal((await lista({marka:'izvor:Mazda'})).ukupno,1);
 });
 
-test('internet ID kombinuje slova i cifre kroz sve dužine', () => {
-  for (const i of [1,22160040,22160041,761365688,761365689,2147483647]) {
-    const kod = internetId(i);
-    assert.equal(kod.length, i <= 22160040 ? 5 : i <= 761365688 ? 6 : 7);
-    assert.match(kod, /^(?=.*[A-Z])(?=.*[2-9])[A-HJKMNP-Z2-9]+$/);
-    assert.equal(brojOglasa(kod), i);
+test('Prefiks je jedinstven po otpadu i ne zavisi od dijela', () => {
+  assert.equal(internetId(12345, 12), 'AL-12345');
+  assert.equal(internetId(45678, 12), 'AL-45678');
+  assert.equal(internetId(1, 1), 'AA-00001');
+  assert.equal(prefiksOtpada(676), 'ZZ');
+  assert.equal(prefiksOtpada(677), 'AAA');
+  for (const otpadId of [1, 2, 676, 677, 18252, 18253, 2147483647]) {
+    for (const id of [1, 99999, 100000, 2000000, 2147483647]) {
+      const kod = internetId(id, otpadId);
+      assert.deepEqual(procitajInternetId(kod.toLowerCase()), { id, otpadId });
+    }
   }
-  for (let i = 1; i <= 110000; i++) assert.equal(brojOglasa(internetId(i).toLowerCase()), i);
-  assert.equal(brojOglasa(internetId(2147483647)), 2147483647);
-  for (const kod of ['', 'K-7', 'C4JG', 'AAAA', '999999', 'Č']) assert.equal(brojOglasa(kod), null);
+  for (const kod of ['C4JG', 'ABC23', '12345', 'AA-00000', 'AA-000001', 'ZZZZZZZ-12345', 'AA-2147483648'])
+    assert.equal(procitajInternetId(kod), null);
 });

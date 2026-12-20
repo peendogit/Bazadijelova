@@ -1,5 +1,5 @@
 import Galerija from '../components/Galerija.jsx';
-import { internetId } from '../../../internet-id.mjs';
+import { internetId, prefiksOtpada } from '../../../internet-id.mjs';
 import { specifikacije } from '../specifikacije.js';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -30,7 +30,7 @@ export default function Dio() {
   const o = d.otpad_info;
   const tel = String(o.telefon || '').replace(/[\s().-]/g, '').replace(/^00/, '+');
   const broj = /^\+[1-9]\d{7,14}$/.test(tel) ? tel.slice(1) : null;
-  const poruka = encodeURIComponent(`Pozdrav, zanima me ${d.naziv} (ID ${internetId(d.id)}). ${window.location.origin}/dio/${d.id}`);
+  const poruka = encodeURIComponent(`Pozdrav, zanima me ${d.naziv} (ID ${internetId(d.id, d.otpad_id)}). ${window.location.origin}/dio/${d.id}`);
   const dostupan = d.status === 'aktivan' && d.kolicina > 0;
   const vozilo = [d.marka, d.generacija || d.model].filter(Boolean).join(' ');
 
@@ -53,7 +53,7 @@ export default function Dio() {
 
         <div>
           <div className="kartica kartica-tijelo">
-            <div className="tiho" style={{ textAlign: "right" }}>Internet ID <b style={{ color: "var(--plava-tamna)" }}>{internetId(d.id)}</b></div>
+            <div className="tiho" style={{ textAlign: "right" }}>Internet ID <b style={{ color: "var(--plava-tamna)" }}>{internetId(d.id, d.otpad_id)}</b></div>
             <h1 style={{ marginTop: 8, marginBottom: 2 }}>{d.naziv}</h1>
             <div className="tiho">{[vozilo, d.godiste].filter(Boolean).join(' · ')}</div>
             <div className={`velika-cijena ${d.cijena_km > 0 ? '' : 'na-upit'}`} style={{ marginTop: 12 }}>{cijenaDijela(d.cijena_km)}</div>
@@ -100,6 +100,7 @@ export default function Dio() {
                   <a className="dugme malo" href={`https://wa.me/${broj}?text=${poruka}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
                   <a className="dugme malo" href={`viber://chat?number=%2B${broj}`}>Viber</a>
                 </div>}
+                <p className="tiho malo">Dijelovi s prefiksom <b>{prefiksOtpada(d.otpad_id)}-</b> dolaze iz istog otpada. Naručite ih zajedno i možete uštedjeti na dostavi.</p>
                 {d.postarina?.length > 0 ? (
                   <div className="red-info" style={{ alignItems: 'flex-start' }}><I.Kamion />
                     <div style={{ flex: 1 }}>

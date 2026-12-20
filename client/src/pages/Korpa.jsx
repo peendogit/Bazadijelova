@@ -77,8 +77,9 @@ export default function Korpa() {
       ) : (
         <div className="detalj">
           <div>
+            <p className="tiho malo">Isti prefiks internet ID-a označava isti otpad. Zajednička dostava može smanjiti troškove i broj pošiljki.</p>
             {poOtpadu.map((g) => (
-              <div key={g.otpad} className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
+              <div key={g.otpad_id} className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
                 <div className="traka" style={{ marginBottom: 4 }}>
                   <h3 style={{ margin: 0 }}>{g.otpad}</h3>
                   <span className="tiho malo">{g.grad}</span>
@@ -88,7 +89,7 @@ export default function Korpa() {
                     <div className="stavka-slika">{d.slika ? <img src={d.slika} alt="" /> : <I.Dio />}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Link to={`/dio/${d.id}`} style={{ color: 'inherit', fontWeight: 500 }}>{d.naziv}</Link>
-                      <div className="tiho malo">ID {internetId(d.id)}{d.vozilo && ` · ${d.vozilo}`}{d.oem ? ` · ${d.oem}` : ''}</div>
+                      <div className="tiho malo">ID {internetId(d.id, d.otpad_id)}{d.vozilo && ` · ${d.vozilo}`}{d.oem ? ` · ${d.oem}` : ''}</div>
                     </div>
                     <b style={{ whiteSpace: 'nowrap' }}>{cijena(d.cijena_km)}</b>
                     <button className="ikona-dugme" onClick={() => izbaciIzKorpe(d.id)} aria-label="Ukloni"><I.Zatvori /></button>

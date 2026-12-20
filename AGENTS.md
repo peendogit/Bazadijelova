@@ -18,7 +18,7 @@ Ove upute važe za peendogit/Bazadijelova. Sajt bazadijelova.com objedinjuje pon
 
 - Početna ima brzu pretragu i vodi na `/dijelovi`. Tamo je detaljna pretraga stalno otvorena. Na početnu ne vraćaj listu marki sa brojem dijelova. Zadrži Barlow Condensed i svijetlosivu pozadinu #eef1f5.
 - Polje `oznaka` traži internu šifru, internet ID i OEM broj. Ista interna šifra može vratiti više otpada. Kod preklapanja prikaži tačan internet ID prvi i sačuvaj ostale pogotke. Zadrži podršku za stare parametre pretrage.
-- Uvoz uparuje otpad i stabilnu izvornu šifru `sifra`. Odvojena `interna_sifra` pripada otpadu. Četvoroznakovne šifre ostaju interne. Javni ID ima najmanje pet znakova, kombinuje slova i cifre bez povlake i izostavlja 0, O, 1, I i L. Ne mijenjaj dodijeljene oznake, ne resetuj sekvencu i ne koristi ID kao dokaz ovlaštenja.
+- Uvoz uparuje otpad i stabilnu izvornu šifru `sifra`. Odvojena `interna_sifra` pripada otpadu. Četvoroznakovne šifre ostaju interne. Javni ID ima stalni slovni prefiks otpada, povlaku i broj oglasa od najmanje pet cifara (npr. AL-12345). Provjeri i otpad i dio. Stari format bez prefiksa više nije internet ID. Ne mijenjaj dodijeljene oznake, ne resetuj sekvencu i ne koristi ID kao dokaz ovlaštenja.
 - Čuvaj i podrži pretragu po kodu boje, mjenjaču, broju brzina, kodu mjenjača, karoseriji, pogonu i internoj šifri. Težina paketa služi za obračun dostave i ostaje izvan javnog prikaza.
 - Narudžba ne rezerviše dio. Više kupaca može poslati narudžbu. Potvrda prodaje uklanja dio iz ponude. Spriječi dvostruku prodaju i provjeri da otkazivanje druge nepotvrđene narudžbe ne vrati prodani dio.
 - Galerija podržava zum do 4×, rotaciju pojedinačnih slika, prevlačenje, dodirne geste i tastaturu. Provjeri i oglase bez slika i sa jednom slikom.

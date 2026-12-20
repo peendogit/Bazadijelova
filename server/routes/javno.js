@@ -1,5 +1,5 @@
 import { upitModela } from '../../model.mjs';
-import { brojOglasa } from '../../internet-id.mjs';
+import { procitajInternetId } from '../../internet-id.mjs';
 import { izOpisa, atributi } from '../lib/specifikacije.js';
 // Javni API: katalog, pretraga dijelova, otpadi
 import { Router } from 'express';
@@ -170,6 +170,12 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
       (SELECT unnest(nazivi) FROM javni_tipovi WHERE kljuc = $${k}))`;
     uslovi.push(sql);
   }
+  function poInternetId(unos) {
+    const oznaka = procitajInternetId(unos);
+    if (!oznaka) return null;
+    const dio = `d.id = $${p.push(oznaka.id)}`;
+    return `(${dio} AND d.otpad_id = $${p.push(oznaka.otpadId)})`;
+  }
   let prioritet = '';
   const oznaka = String(req.query.oznaka || '').trim();
   if (oznaka) {
@@ -179,9 +185,8 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
       const n = p.push(oem);
       opcije.push(`d.oem_norm = $${n}`, `${drugiOem} = $${n}`);
     }
-    const id = brojOglasa(oznaka);
-    if (id) {
-      const pogodak = `d.id = $${p.push(id)}`;
+    const pogodak = poInternetId(oznaka);
+    if (pogodak) {
       opcije.push(pogodak);
       prioritet = `(${pogodak}) DESC, `;
     }
@@ -211,9 +216,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     godiste_od: 'd.godiste >= ?', godiste_do: 'd.godiste <= ?', km_od: 'd.km >= ?', km_do: 'd.km <= ?',
   })) if (req.query[k]) dodaj(uslov, int(req.query[k]));
   if (req.query.internet_id) {
-    const id = brojOglasa(req.query.internet_id);
-    if (id === null) uslovi.push('FALSE');
-    else dodaj('d.id = ?', id);
+    uslovi.push(poInternetId(req.query.internet_id) || 'FALSE');
   }
   for (const k of atributi) {
     const vrijednost = k === 'interna_sifra' ? req.query.sifra || req.query.interna_sifra : req.query[k];

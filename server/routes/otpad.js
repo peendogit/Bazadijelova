@@ -1,4 +1,4 @@
-import { brojOglasa } from '../../internet-id.mjs';
+import { procitajInternetId } from '../../internet-id.mjs';
 import { specifikacije } from '../lib/specifikacije.js';
 import { promijeniStatus } from '../lib/prodaja.js';
 // Panel otpada: dijelovi, upiti, narudžbe, profil, uvoz zaliha
@@ -294,7 +294,8 @@ r.get('/dijelovi', asyncH(async (req, res) => {
   if (req.query.q) {
     p.push(`%${req.query.q}%`); const i = p.length;
     p.push(`%${normOem(req.query.q)}%`);
-    p.push(brojOglasa(req.query.q));
+    const oznaka = procitajInternetId(req.query.q);
+    p.push(oznaka && oznaka.otpadId === p[0] ? oznaka.id : null);
     gdje += ` AND (d.naziv ILIKE $${i} OR d.oem_norm LIKE $${i + 1} OR d.vanjska_sifra ILIKE $${i} OR d.spec->>'interna_sifra' ILIKE $${i} OR d.id = $${i + 2})`;
   }
   const strana = Math.max(1, int(req.query.strana, 1));
