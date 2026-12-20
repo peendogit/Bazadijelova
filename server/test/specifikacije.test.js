@@ -38,8 +38,8 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   const lista = query => api('/dijelovi',query);
   const oba = await lista({sifra:'c4jg'});
   assert.equal(oba.ukupno,2);
-  assert.equal((await lista({internet_id:'a'})).dijelovi[0].naziv,'Vrata');
-  assert.equal((await lista({internet_id:'B'})).dijelovi[0].naziv,'Far');
+  assert.equal((await lista({internet_id:'aaaaa'})).dijelovi[0].naziv,'Vrata');
+  assert.equal((await lista({internet_id:'AAAAB'})).dijelovi[0].naziv,'Far');
   assert.equal((await lista(spec)).ukupno,1);
   assert.equal((await lista({broj_brzina:'5'})).ukupno,0);
   assert.equal((await lista({sifra:'44'})).ukupno,0);
@@ -54,9 +54,9 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   assert.ok(!('tezina_kg' in paket));
 });
 
-test('internet ID koristi sve kratke oznake bez ponavljanja', () => {
-  assert.deepEqual([1,26,27,36,37,1332,1333].map(internetId), ['A','Z','0','9','AA','99','AAA']);
+test('internet ID koristi pet pa šest znakova bez ponavljanja', () => {
+  assert.deepEqual([1,36,37,36**5,36**5+1].map(internetId), ['AAAAA','AAAA9','AAABA','99999','AAAAAA']);
   for (let i = 1; i <= 110000; i++) assert.equal(brojOglasa(internetId(i).toLowerCase()), i);
   assert.equal(brojOglasa(internetId(2147483647)), 2147483647);
-  for (const kod of ['', 'K-7', '999999', 'Č']) assert.equal(brojOglasa(kod), null);
+  for (const kod of ['', 'K-7', 'C4JG', 'AAAA', '999999', 'Č']) assert.equal(brojOglasa(kod), null);
 });

@@ -91,7 +91,7 @@ Content-Type: application/json
                   "cijena": 150, "kolicina": 1, "slike": ["https://..."] } ] }
 ```
 
-Dijelovi se uparuju po otpadu i stabilnoj vrijednosti `sifra`. Svaki oglas dobija svoj internet ID bez prefiksa ili povlake. Redoslijed je A do Z, 0 do 9, zatim AA, AB i dalje. Pretraga zanemaruje razliku između velikih i malih slova. Za ažuriranje koristite istu šifru izvora. Ako je interna šifra promjenljiva, šaljite je odvojeno kao `interna_sifra`. CSV i API prihvataju i `kod_boje`, `mjenjac`, `broj_brzina`, `kod_mjenjaca`, `karoserija` i `pogon`. U javnoj pretrazi `internet_id` označava oglas, a `sifra` internu šifru otpada. Uz `"potpuno": true`, sve čega nema u listi označava se kao prodano.
+Dijelovi se uparuju po otpadu i stabilnoj vrijednosti `sifra`. Svaki oglas dobija svoj internet ID bez prefiksa ili povlake. Internet ID počinje sa AAAAA, poslije 99999 slijedi AAAAAA. Četvoroznakovne šifre ostaju interne. Pretraga zanemaruje razliku između velikih i malih slova. Za ažuriranje koristite istu šifru izvora. Ako je interna šifra promjenljiva, šaljite je odvojeno kao `interna_sifra`. CSV i API prihvataju i `kod_boje`, `mjenjac`, `broj_brzina`, `kod_mjenjaca`, `karoserija` i `pogon`. U javnoj pretrazi `internet_id` označava oglas, a `sifra` internu šifru otpada. Uz `"potpuno": true`, sve čega nema u listi označava se kao prodano.
 
 ## Struktura
 
