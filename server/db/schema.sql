@@ -327,3 +327,7 @@ CREATE TABLE IF NOT EXISTS javni_tipovi (
   nazivi TEXT[] NOT NULL
 );
 CREATE TABLE IF NOT EXISTS inicijalizacije (naziv TEXT PRIMARY KEY);
+
+CREATE INDEX IF NOT EXISTS idx_dijelovi_javni_tip ON dijelovi
+  (lower(btrim(COALESCE(NULLIF(spec->>'tip_izvora', ''), naziv))))
+  WHERE status = 'aktivan' AND kolicina > 0;

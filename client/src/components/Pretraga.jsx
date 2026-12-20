@@ -8,7 +8,7 @@ import { Lupa, Filter } from './Ikone.jsx';
 import Izbor, { normalno, lista } from './Izbor.jsx';
 import { gradovi } from '../gradovi.js';
 
-export const polja = ['q','model','oznaka',...specifikacije.slice(1).map(([k]) => k),'marka','generacija','kategorija','gorivo','grad'];
+export const polja = ['q','tip','model','oznaka',...specifikacije.slice(1).map(([k]) => k),'marka','generacija','kategorija','gorivo','grad'];
 const kubikaze = Array.from({ length: 59 }, (_, i) => String(700 + i * 100));
 
 export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) {
@@ -73,7 +73,12 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
   }
   function promijeni(k, v, izabrano = false) {
     const red = {...f, [k]:v};
-    if (k === 'q') { red.strana_dijela = ''; red.kategorija = ''; }
+    if (k === 'q') {
+      const tip = izabrano && v && tipovi.find(t => t.naziv === v);
+      red.tip = tip ? String(tip.id) : '';
+      red.strana_dijela = '';
+      red.kategorija = '';
+    }
     if (k === 'marka' || k === 'model') red.generacija = '';
     if (k === 'marka' && v && !odgovaraMarka(v)) red.model = '';
     setF(red);
@@ -106,7 +111,7 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
     const unos = normalno(f.q);
     return lista(tipovi.filter(t => (t.nazivi || [t.naziv]).some(n => normalno(n).includes(unos))).map(t => t.naziv));
   }, [tipovi, f.q]);
-  const izbor = (k,naziv,primjer,values) => <Izbor filtrirano={k === 'q'} key={k} ponistiv={k === 'q'} naziv={naziv} primjer={primjer} value={f[k]} izbor={values} promjena={v => promijeni(k,v)} />;
+  const izbor = (k,naziv,primjer,values) => <Izbor filtrirano={k === 'q'} key={k} ponistiv={k === 'q'} naziv={naziv} primjer={primjer} value={f[k]} izbor={values} promjena={(v, izabrano) => promijeni(k, v, izabrano)} />;
   const meni = (k,naziv,values,sve='Sve') => <label key={k}>{naziv}
     <select className="unos" value={f[k]} onChange={e => promijeni(k,e.target.value)}>
       <option value="">{sve}</option>

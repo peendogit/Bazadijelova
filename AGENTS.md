@@ -64,3 +64,5 @@ Javne prijedloge za Tip dijela uređuje admin u kartici Tipovi dijelova (javni_t
 Nazad prvo zatvara otvorenu galeriju, meni ili dijalog, zatim vraća prethodnu stranicu. Provjeri i zatvaranje na × te navigaciju iz menija bez dodatnog koraka.
 
 Na oglasu kubikažu prikaži u litrima (4200 → 4.2 L), API i dalje koristi cm³. Uz model zadrži raspon iz vozilo, a ako ga nema koristi raspon kataloške generacije. Ne izmišljaj godišta. Ne prikazuj objašnjenje prefiksa. Uz Pozovi koristi zajednički Kontakt za Viber i WhatsApp. Ako težina nije poznata ni preko tipa, prikaži „Kontaktirajte nas za cijenu dostave.“ i evidentiraj poštarinu po dogovoru.
+
+Izbor tipa s liste šalje ID javnog tipa (tip) uz naziv (q). Tada traži samo taj tip i njegove odobrene sinonime. Slobodan unos i dalje pretražuje tekst. Izmjena ili brisanje unosa poništava ID.

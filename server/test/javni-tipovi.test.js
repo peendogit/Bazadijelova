@@ -38,4 +38,18 @@ test('Katalog čuva artikle, strane i stare nazive, bez ponovnog dodavanja', asy
   assert.deepEqual(filteri.tipovi, ['Rashladna pumpa']);
   assert.deepEqual(filteri.strane, [{ tip: 'Rashladna pumpa', strana: 'Lijeva' }]);
   assert.equal((await get('/dijelovi?q=Rashladna%20pumpa')).ukupno, 1);
+
+  assert.equal((await get('/dijelovi?q=Rashladna%20pumpa&tip=3')).ukupno, 1);
+  await izmijeni({ naziv: 'Far' });
+  await db.exec(`INSERT INTO dijelovi(otpad_id,naziv,spec) VALUES
+    (1,'Far lijevi','{"tip_izvora":"FAR","strana_dijela":"Lijeva"}'),
+    (1,'Poklopac fara','{"tip_izvora":"Poklopac fara"}'),
+    (1,'Far xenon','{"tip_izvora":"Far xenon"}'),
+    (1,'Far','{}'),(1,'Nosač fara','{}');`);
+  const far = (await lista()).find(t => t.naziv === 'Far');
+  const upit = '/dijelovi?q=Far&tip=' + far.id;
+  assert.deepEqual((await get(upit)).dijelovi.map(d => d.naziv).sort(), ['Far','Far lijevi']);
+  assert.equal((await get(upit + '&strana_dijela=Lijeva')).ukupno, 1);
+  assert.equal((await get('/dijelovi?q=Far')).ukupno, 5);
+  assert.equal((await get('/dijelovi?q=Far&tip=999')).ukupno, 0);
 });

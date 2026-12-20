@@ -153,7 +153,15 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const dodaj = (sql, v) => { p.push(v); uslovi.push(sql.replace('?', `$${p.length}`)); };
 
   const tekst = String(req.query.q || '').trim();
-  if (tekst) {
+  if (req.query.tip) {
+    // Izbor s liste traži samo izvorni tip ili njegov odobreni sinonim.
+    // Bez izvornog tipa prihvati samo cijeli naziv, nikad procjenu za poštarinu.
+    const tip = Number(req.query.tip);
+    if (!Number.isInteger(tip) || tip < 1 || tip > 2147483647) uslovi.push('FALSE');
+    else dodaj(`lower(btrim(COALESCE(NULLIF(d.spec->>'tip_izvora', ''), d.naziv))) IN
+      (SELECT lower(btrim(n)) FROM javni_tipovi t CROSS JOIN LATERAL unnest(t.nazivi) AS imena(n)
+       WHERE t.id = ?)`, tip);
+  } else if (tekst) {
     const oem = normOem(tekst);
     // Pojmovi pretrage moraju se svi pojaviti (naziv, OEM, marka, model, generacija)
     const rijeci = normalizuj(tekst).replace(/prednje svjetlo/g, 'far').split(/\s+/).slice(0, 6);
