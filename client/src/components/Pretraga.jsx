@@ -43,7 +43,7 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
   }, []);
 
   const upit = upitModela(f.model);
-  const { marke, modeli, generacije, odgovaraMarka } = useMemo(() => {
+  const { marke, modeli, odgovaraMarka } = useMemo(() => {
     const marke = new Map(vozila.map(v => [v.slug, v.marka]));
     const ponuda = (opcije.modeli || []).map(([slug, model, izvor]) => {
       if (!slug && izvor) {
@@ -63,10 +63,8 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
         (upitModela(v.marka || '').includes(prva) && upitModela(v.model || '').includes(ostatak.join(' ')));
     };
     const modeli = lista(svi.filter(v => (!f.marka || v.slug === f.marka) && odgovara(v)).map(nazivModela));
-    const generacije = vozila.filter(v => v.id && (!f.marka || v.slug === f.marka) &&
-      (odgovara(v) || odgovara({...v, model:v.naziv})));
     const odgovaraMarka = slug => svi.some(x => x.slug === slug && odgovara(x));
-    return { marke, modeli, generacije, odgovaraMarka };
+    return { marke, modeli, odgovaraMarka };
   }, [vozila, opcije.modeli, f.marka, upit]);
   const strane = lista((opcije.strane || []).filter(x => normalno(x.tip || '') === normalno(f.q)).map(x => x.strana));
   function parametri(red) {
@@ -127,16 +125,13 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
           <Izbor naziv="Marka" primjer="Sve marke" samoIzbor normalizuj={upitModela}
             value={marke.get(f.marka) || ''} izbor={['Sve marke', ...lista([...marke.values()])]}
             promjena={naziv => promijeni('marka', [...marke].find(([, ime]) => ime === naziv)?.[0] || '')} />
-          <label>Generacija<select className="unos" value={f.generacija} onChange={e => promijeni('generacija',e.target.value)}>
-            <option value="">Sve generacije</option>
-            {generacije.map(v => <option key={v.id} value={v.id}>{v.marka} {v.naziv} {v.od && '(' + v.od + '–' + (v.do || '') + ')'}</option>)}
-          </select></label>
           {strane.length > 0 && meni('strana_dijela','Strana',strane)}
-          {izbor('gorivo','Gorivo','Sva goriva',lista(opcije.gorivo || []))}
+          {meni('gorivo','Gorivo',lista(opcije.gorivo || []),'Sva goriva')}
           {specifikacije.slice(1).filter(([k]) => !['drugi_oem','strana_dijela'].includes(k)).map(([k,naziv,primjer]) =>
             k === 'kw' ? unos(k,naziv,'npr. 77',{inputMode:'numeric'}) :
             k === 'ccm' ? meni(k,'Kubikaža (L)',kubikaze) :
             k === 'euro_norma' ? meni(k,naziv,euroNorme) :
+            ['mjenjac','broj_brzina','karoserija','pogon'].includes(k) ? meni(k,naziv,lista(opcije[k] || [])) :
             izbor(k,naziv,'npr. '+primjer,lista(opcije[k] || [])))}
           {izbor('grad','Grad','Upišite ili izaberite',lista([...gradovi,...(opcije.grad || [])]))}
         </div>
