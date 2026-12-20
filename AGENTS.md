@@ -60,3 +60,5 @@ Traka aktivnih filtera, nedavne i sačuvane pretrage prikazane su samo kao vizue
 Demo prijava ostaje privatna za administratora iz ADMIN_EMAIL. Ne vraćaj javne prečice ni direktnu prijavu demo lozinkom.
 
 Javne prijedloge za Tip dijela uređuje admin u kartici Tipovi dijelova (javni_tipovi). Uvoz ne dodaje prijedloge. Sačuvaj izvorne nazive za pretragu i strane. Kartica Težine i tipovi_dijelova služe za dostavu.
+
+Nazad prvo zatvara otvorenu galeriju, meni ili dijalog, zatim vraća prethodnu stranicu. Provjeri i zatvaranje na × te navigaciju iz menija bez dodatnog koraka.

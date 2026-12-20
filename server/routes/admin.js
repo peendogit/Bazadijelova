@@ -45,11 +45,19 @@ r.get('/statistika', asyncH(async (_req, res) => {
 // ---------- Tipovi dijelova (težine za poštarinu) ----------
 
 r.get('/tipovi', asyncH(async (_req, res) => {
+  // Jedan prolaz kroz aktivne dijelove za sve težine i dijelove bez tipa.
   const { rows } = await q(`
-    SELECT t.*, k.naziv kategorija, (SELECT COUNT(*)::int FROM dijelovi d WHERE d.tip_id = t.id AND d.status = 'aktivan') dijelova
-    FROM tipovi_dijelova t LEFT JOIN kategorije k ON k.id = t.kategorija_id ORDER BY k.redoslijed NULLS LAST, t.naziv`);
-  const { rows: [{ bez }] } = await q(`SELECT COUNT(*)::int bez FROM dijelovi WHERE tip_id IS NULL AND status = 'aktivan'`);
-  res.json({ tipovi: rows, bez_tipa: bez });
+    WITH broj AS (
+      SELECT tip_id, count(*)::int AS ukupno FROM dijelovi
+      WHERE status = 'aktivan' GROUP BY tip_id
+    )
+    SELECT t.*, k.naziv AS kategorija, COALESCE(b.ukupno, 0) AS dijelova,
+      COALESCE((SELECT ukupno FROM broj WHERE tip_id IS NULL), 0) AS bez_tipa
+    FROM tipovi_dijelova t
+    LEFT JOIN broj b ON b.tip_id = t.id
+    LEFT JOIN kategorije k ON k.id = t.kategorija_id
+    ORDER BY k.redoslijed NULLS LAST, t.naziv`, []);
+  res.json({ tipovi: rows, bez_tipa: rows[0]?.bez_tipa ?? 0 });
 }));
 
 function poljaTipa(b) {

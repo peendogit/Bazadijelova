@@ -1,3 +1,4 @@
+import useNazad from './useNazad.js';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../store.jsx';
@@ -11,6 +12,7 @@ export default function Zaglavlje() {
   const [meni, setMeni] = useState(false);
   const nav = useNavigate();
   const zatvori = () => setMeni(false);
+  useNazad(meni, zatvori);
 
   return (
     <>
@@ -47,26 +49,26 @@ export default function Zaglavlje() {
               <span className="logo"><I.LogoZnak className="logo-znak" /><span>baza<b>{SRBIJA ? 'delova' : 'dijelova'}</b></span></span>
               <button className="ikona-dugme" onClick={zatvori} aria-label="Zatvori"><I.Zatvori /></button>
             </div>
-            <Link to="/"><I.Kuca width="20" />Početna</Link>
-            <Link to="/dijelovi"><I.Lupa width="20" />Dijelovi</Link>
-            <Link to="/trazim"><I.Poruka width="20" />Tražim dio</Link>
-            <Link to="/otpadi"><I.Lokacija width="20" />Otpadi</Link>
-            <Link to="/sacuvano"><I.Zastavica width="20" />Sačuvano ({sacuvano.length})</Link>
-            <Link to="/korpa"><I.Korpa width="20" />Korpa ({korpa.length})</Link>
+            <Link replace to="/"><I.Kuca width="20" />Početna</Link>
+            <Link replace to="/dijelovi"><I.Lupa width="20" />Dijelovi</Link>
+            <Link replace to="/trazim"><I.Poruka width="20" />Tražim dio</Link>
+            <Link replace to="/otpadi"><I.Lokacija width="20" />Otpadi</Link>
+            <Link replace to="/sacuvano"><I.Zastavica width="20" />Sačuvano ({sacuvano.length})</Link>
+            <Link replace to="/korpa"><I.Korpa width="20" />Korpa ({korpa.length})</Link>
             <InstalirajStavka onKlik={() => setTimeout(zatvori, 0)} />
             <hr />
             {korisnik ? (
               <>
                 <div className="meni-naslov">{korisnik.ime || korisnik.email}</div>
-                {korisnik.uloga === 'kupac' && <Link to="/moj-nalog"><I.Lista width="20" />Moje narudžbe i upiti</Link>}
-                {korisnik.uloga === 'otpad' && <Link to="/panel"><I.Postavke width="20" />Panel otpada</Link>}
-                {korisnik.uloga === 'admin' && <Link to="/admin"><I.Postavke width="20" />Administracija</Link>}
-                <button className="stavka" onClick={() => { odjava(); nav('/'); }}><I.Izlaz width="20" />Odjava</button>
+                {korisnik.uloga === 'kupac' && <Link replace to="/moj-nalog"><I.Lista width="20" />Moje narudžbe i upiti</Link>}
+                {korisnik.uloga === 'otpad' && <Link replace to="/panel"><I.Postavke width="20" />Panel otpada</Link>}
+                {korisnik.uloga === 'admin' && <Link replace to="/admin"><I.Postavke width="20" />Administracija</Link>}
+                <button className="stavka" onClick={() => { odjava(); nav('/', { replace: true }); }}><I.Izlaz width="20" />Odjava</button>
               </>
             ) : (
               <>
-                <Link to="/prijava"><I.Korisnik width="20" />Prijava</Link>
-                <Link to="/za-otpade"><I.Upload width="20" />Za otpade</Link>
+                <Link replace to="/prijava"><I.Korisnik width="20" />Prijava</Link>
+                <Link replace to="/za-otpade"><I.Upload width="20" />Za otpade</Link>
               </>
             )}
             {korisnik?.mozeDemo && <DemoPrijava key={korisnik.id} kompaktno onGotovo={zatvori} />}

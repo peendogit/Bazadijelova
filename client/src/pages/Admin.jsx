@@ -96,9 +96,20 @@ function TipoviDijelova() {
   const [filter, setFilter] = useState('');
   const [uredi, setUredi] = useState(null);   // {id?, naziv, tezina_kg, kategorija_id, kljucne}
   const [poruka, setPoruka] = useState(null);
-  const ucitaj = () => api('/admin/tipovi').then(setPodaci).catch(() => {});
+  const [greska, setGreska] = useState('');
+  async function ucitaj() {
+    setGreska('');
+    try {
+      const odgovor = await api('/admin/tipovi');
+      if (!Array.isArray(odgovor?.tipovi)) throw new Error('Neispravan odgovor servera.');
+      setPodaci(odgovor);
+    } catch (e) { setGreska(e.message); }
+  }
   useEffect(() => { ucitaj(); api('/kategorije').then(setKategorije).catch(() => {}); }, []);
-  if (!podaci) return null;
+  if (greska) return <div role="alert" className="greska">
+    Težine nisu učitane. {greska} <button className="dugme malo" onClick={ucitaj}>Pokušaj ponovo</button>
+  </div>;
+  if (!podaci) return <Ucitavanje />;
 
   async function snimi(e) {
     e.preventDefault(); setPoruka(null);
@@ -140,6 +151,7 @@ function TipoviDijelova() {
         <table className="tabela">
           <thead><tr><th>Tip</th><th className="sakrij-mob">Grupa</th><th>Težina</th><th>Dijelova</th><th></th></tr></thead>
           <tbody>
+            {!lista.length && <tr><td colSpan={5}>{filter ? 'Nema rezultata.' : 'Nema unesenih težina.'}</td></tr>}
             {lista.map((t) => (
               <tr key={t.id}>
                 <td><b>{t.naziv}</b><div className="tiho malo">{(t.kljucne || []).join(', ')}</div></td>

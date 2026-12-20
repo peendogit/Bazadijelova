@@ -1,3 +1,4 @@
+import useNazad from './useNazad.js';
 import useListanje from './useListanje.js';
 import { useRef, useState, useLayoutEffect, useImperativeHandle } from 'react';
 
@@ -182,6 +183,7 @@ export default function Galerija({ slike, naziv }) {
   const ugao = uglovi[i] || 0;
   const okreni = n => postavi({...uglovi,[i]:(ugao+n+4)%4});
   const zatvori = () => dialog.current.close();
+  useNazad(otvoren, zatvori);
   return <>
     <div className="foto-listanje">
       <button {...listanje} className="galerija-glavna foto-otvori" aria-label="Otvori galeriju"

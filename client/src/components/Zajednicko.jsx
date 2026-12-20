@@ -1,3 +1,4 @@
+import useNazad from './useNazad.js';
 import useListanje from './useListanje.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -74,6 +75,7 @@ export function DioKartica({ d }) {
 }
 
 export function Modal({ naslov, onZatvori, children }) {
+  useNazad(true, onZatvori);
   return (
     <div className="modal-pozadina" onMouseDown={(e) => e.target === e.currentTarget && onZatvori()}>
       <div className="modal" role="dialog" aria-modal="true">

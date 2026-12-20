@@ -28,7 +28,7 @@ export default function DemoPrijava({ kompaktno, onGotovo }) {
       prijava(r.token, r.korisnik);
       obavijest(`Prijavljen: ${r.korisnik.ime || r.korisnik.email}`);
       onGotovo?.();
-      nav(pocetnaZa(r.korisnik));
+      nav(pocetnaZa(r.korisnik), { replace: true });
     } catch (e) { obavijest(e.message); }
   }
 
