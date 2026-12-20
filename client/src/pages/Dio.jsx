@@ -1,3 +1,4 @@
+import Galerija from '../components/Galerija.jsx';
 import { internetId } from '../../../internet-id.mjs';
 import { specifikacije } from '../specifikacije.js';
 import { useEffect, useState } from 'react';
@@ -17,11 +18,10 @@ export default function Dio() {
   const { cijena, cijenaDijela, uKorpi, dodajUKorpu, jeSacuvan, prebaciSacuvano } = useApp();
   const [d, setD] = useState(null);
   const [greska, setGreska] = useState('');
-  const [slika, setSlika] = useState(0);
   const [upit, setUpit] = useState(false);
 
   useEffect(() => {
-    setD(null); setSlika(0);
+    setD(null);
     api(`/dijelovi/${id}`).then(setD).catch((e) => setGreska(e.message));
   }, [id]);
 
@@ -47,16 +47,7 @@ export default function Dio() {
 
       <div className="detalj">
         <div className="kartica kartica-tijelo">
-          <div className="galerija-glavna">
-            {d.slike?.length ? <img src={d.slike[slika]} alt={d.naziv} /> : <I.Dio />}
-          </div>
-          {d.slike?.length > 1 && (
-            <div className="galerija-slicice">
-              {d.slike.map((s, i) => (
-                <button key={s} className={i === slika ? 'aktivna' : ''} onClick={() => setSlika(i)}><img src={s} alt="" /></button>
-              ))}
-            </div>
-          )}
+          {d.slike?.length ? <Galerija slike={d.slike} naziv={d.naziv}/> : <div className="galerija-glavna"><I.Dio /></div>}
           {d.opis && <><h3 style={{ marginTop: 18 }}>Opis</h3><p style={{ whiteSpace: 'pre-line', margin: 0 }}>{d.opis}</p></>}
         </div>
 

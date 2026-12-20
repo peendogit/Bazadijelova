@@ -38,11 +38,14 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   const lista = query => api('/dijelovi',query);
   const oba = await lista({sifra:'c4jg'});
   assert.equal(oba.ukupno,2);
-  assert.equal((await lista({internet_id:'aaaaa'})).dijelovi[0].naziv,'Vrata');
-  assert.equal((await lista({internet_id:'AAAAB'})).dijelovi[0].naziv,'Far');
+  assert.equal((await lista({internet_id:internetId(1).toLowerCase()})).dijelovi[0].naziv,'Vrata');
+  assert.equal((await lista({internet_id:internetId(2)})).dijelovi[0].naziv,'Far');
   assert.equal((await lista(spec)).ukupno,1);
   assert.equal((await lista({broj_brzina:'5'})).ukupno,0);
   assert.equal((await lista({sifra:'44'})).ukupno,0);
+  assert.equal((await lista({oznaka:'c4jg'})).ukupno,2);
+  await q('UPDATE dijelovi SET oem_norm=$1 WHERE id=2',[internetId(1)]);
+  assert.deepEqual((await lista({oznaka:internetId(1).toLowerCase()})).dijelovi.map(d=>d.id),[1,2]);
   await db.exec('UPDATE dijelovi SET spec=NULL WHERE id=1');
   await dopuniSpecifikacije(q);
   const d = await api('/dijelovi/:id',{}, {id:'1'});
@@ -54,8 +57,13 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   assert.ok(!('tezina_kg' in paket));
 });
 
-test('internet ID koristi pet pa šest znakova bez ponavljanja', () => {
-  assert.deepEqual([1,36,37,36**5,36**5+1].map(internetId), ['AAAAA','AAAA9','AAABA','99999','AAAAAA']);
+test('internet ID kombinuje slova i cifre kroz sve dužine', () => {
+  for (const i of [1,22160040,22160041,761365688,761365689,2147483647]) {
+    const kod = internetId(i);
+    assert.equal(kod.length, i <= 22160040 ? 5 : i <= 761365688 ? 6 : 7);
+    assert.match(kod, /^(?=.*[A-Z])(?=.*[2-9])[A-HJKMNP-Z2-9]+$/);
+    assert.equal(brojOglasa(kod), i);
+  }
   for (let i = 1; i <= 110000; i++) assert.equal(brojOglasa(internetId(i).toLowerCase()), i);
   assert.equal(brojOglasa(internetId(2147483647)), 2147483647);
   for (const kod of ['', 'K-7', 'C4JG', 'AAAA', '999999', 'Č']) assert.equal(brojOglasa(kod), null);

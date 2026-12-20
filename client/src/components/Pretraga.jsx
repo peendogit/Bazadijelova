@@ -5,8 +5,8 @@ import { api, qs, STANJA } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Lupa, Filter } from './Ikone.jsx';
 
-export const polja = ['q','oem','model','sifra','internet_id',...specifikacije.slice(1).map(([k]) => k),'marka','generacija','kategorija','gorivo','motor','godiste','grad','stanje','min','max'];
-const osnovna = polja.slice(0, 5);
+export const polja = ['q','model','oznaka',...specifikacije.slice(1).map(([k]) => k),'marka','generacija','kategorija','gorivo','motor','godiste','grad','stanje','min','max'];
+const osnovna = polja.slice(0, 3);
 const cijena = n => Math.round(n * 100) / 100;
 
 export default function Pretraga({ pocetna = false }) {
@@ -18,7 +18,7 @@ export default function Pretraga({ pocetna = false }) {
   const [grupe, setGrupe] = useState([]);
   const [greska, setGreska] = useState('');
   const [f, setF] = useState(() => Object.fromEntries(polja.map(k => {
-    const v = pocetna ? '' : sp.get(k) || '';
+    const v = pocetna ? '' : sp.get(k) || (k === 'oznaka' && (sp.get('oem') || sp.get('sifra') || sp.get('internet_id'))) || '';
     return [k, v && ['min','max'].includes(k) ? String(cijena(Number(v) * faktor)) : v];
   })));
   useEffect(() => {
@@ -56,13 +56,11 @@ export default function Pretraga({ pocetna = false }) {
     <form className="kartica bd-pretraga" onSubmit={e => { e.preventDefault(); trazi(); }}>
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
       <div className="bd-polja bd-osnova">
-        {unos('oem', 'Kataloški broj', 'npr. 5K1941005')}
         {unos('q', 'Naziv dijela', 'npr. lijevi far', { list: 'bd-tipovi', autoComplete: 'off' })}
         <datalist id="bd-tipovi">{tipovi.map(t => <option key={t.id} value={t.naziv} />)}</datalist>
         {unos('model', 'Model', 'npr. Golf', { list: 'bd-modeli' })}
         <datalist id="bd-modeli">{[...new Set(modeli.map(v => v.model).filter(Boolean))].map(m => <option key={m} value={m} />)}</datalist>
-        {unos('sifra', 'Šifra u otpadu', 'npr. C4JG')}
-        {unos('internet_id', 'Internet ID', 'npr. K7M2A', { pattern: '[A-Za-z0-9]{5,6}', title: 'Internet ID ima 5 ili 6 slova i cifara. Za kraće šifre koristite polje Šifra u otpadu.' })}
+        {unos('oznaka', 'Šifra ili OEM broj', 'Šifra u otpadu, internet ID ili OEM')}
       </div>
       {!pocetna && <div id="detalji-pretrage">
         <div className="bd-polja bd-detalji">

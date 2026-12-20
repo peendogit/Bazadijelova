@@ -130,6 +130,20 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     if (oem.length >= 5 && /\d/.test(oem)) { p.push(`%${oem}%`); sql = `(${sql} OR d.oem_norm LIKE $${p.length})`; }
     uslovi.push(sql);
   }
+  let prioritet = '';
+  const oznaka = String(req.query.oznaka || '').trim();
+  if (oznaka) {
+    const opcije = [`lower(d.spec->>'interna_sifra') = lower($${p.push(oznaka)})`];
+    const oem = normOem(oznaka);
+    if (oem) opcije.push(`d.oem_norm = $${p.push(oem)}`);
+    const id = brojOglasa(oznaka);
+    if (id) {
+      const pogodak = `d.id = $${p.push(id)}`;
+      opcije.push(pogodak);
+      prioritet = `(${pogodak}) DESC, `;
+    }
+    uslovi.push('(' + opcije.join(' OR ') + ')');
+  }
   if (req.query.oem) dodaj('d.oem_norm LIKE ?', `%${normOem(req.query.oem)}%`);
   const sadrzi = (kolona, vrijednost) => dodaj(`strpos(${bezKvacica(kolona)}, ?) > 0`, normalizuj(String(vrijednost).trim()));
   if (req.query.model) sadrzi("concat_ws(' ', m.naziv, mo.naziv, g.naziv, g.kod, d.model_izvora)", req.query.model);
@@ -170,7 +184,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const gdje = uslovi.join(' AND ');
 
   const [{ rows }, { rows: [{ ukupno }] }] = await Promise.all([
-    q(`SELECT ${POLJA_LISTE} ${SPOJEVI} WHERE ${gdje} ORDER BY (d.izdvojen_do > NOW()) IS TRUE DESC, ${sort}, d.id DESC
+    q(`SELECT ${POLJA_LISTE} ${SPOJEVI} WHERE ${gdje} ORDER BY ${prioritet}(d.izdvojen_do > NOW()) IS TRUE DESC, ${sort}, d.id DESC
        LIMIT ${poStrani} OFFSET ${(strana - 1) * poStrani}`, p),
     q(`SELECT COUNT(*)::int ukupno ${SPOJEVI} WHERE ${gdje}`, p),
   ]);

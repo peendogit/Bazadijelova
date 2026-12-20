@@ -11,7 +11,7 @@ export function ListaDijelova({ fiksno = {} }) {
   const [podaci, setPodaci] = useState(null);
   const [greska, setGreska] = useState(false);
   const filteri = {
-    ...Object.fromEntries(polja.map(k => [k, sp.get(k) || ''])),
+    ...Object.fromEntries([...polja,'sifra','internet_id','oem'].map(k => [k, sp.get(k) || ''])),
     sort: sp.get('sort') || 'novo', strana: sp.get('strana') || '1', ...fiksno,
   };
   const kljuc = qs(filteri);
