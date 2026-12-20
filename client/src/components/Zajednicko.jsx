@@ -43,11 +43,7 @@ function SlikeKartice({ d }) {
       {n ? <img src={slike[i]} alt={d.naziv} draggable={false} loading="lazy" /> : <I.Dio />}
     </Link>
     {d.interna_sifra && <span className="sifra-slike">{d.interna_sifra}</span>}
-    {n > 1 && <>
-      <span className="broj-slika" aria-live="polite">{i+1} / {n}</span>
-      <button type="button" className="listaj prethodna" aria-label="Prethodna slika" onClick={() => pomjeri(-1)}>‹</button>
-      <button type="button" className="listaj sljedeca" aria-label="Sljedeća slika" onClick={() => pomjeri(1)}>›</button>
-    </>}
+    {n > 1 && <span className="broj-slika" aria-live="polite">{i+1} / {n}</span>}
   </div>;
 }
 
