@@ -1,5 +1,5 @@
 import { internetId } from '../../../internet-id.mjs';
-import { specifikacije } from '../specifikacije.js';
+import { specifikacije, euroNorme } from '../specifikacije.js';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
 import { useEffect, useState, useCallback } from 'react';
 import { NavLink, Routes, Route, Link } from 'react-router-dom';
@@ -211,7 +211,12 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
         <div className="red-polja">
           {specifikacije.map(([k, naziv, primjer]) => (
             <label className="oznaka" key={k}>{naziv}
-              <input className="unos" value={f[k] ?? ''} placeholder={primjer} onChange={p(k)} />
+              {k === 'euro_norma' ? (
+                <select className="unos" value={f[k] ?? ''} onChange={p(k)}>
+                  <option value="">Nije navedena</option>
+                  {euroNorme.map(n => <option key={n}>{n}</option>)}
+                </select>
+              ) : <input className="unos" value={f[k] ?? ''} placeholder={primjer} onChange={p(k)} />}
             </label>
           ))}
         </div>
@@ -401,9 +406,9 @@ function PanelUpiti({ onPromjena }) {
 
 // ---------- Uvoz zaliha ----------
 
-const PRIMJER_CSV = `sifra;naziv;oem;marka;model;godiste;kategorija;km;cijena;kolicina;slike;interna_sifra;kod_boje;mjenjac;broj_brzina;kod_mjenjaca;karoserija;pogon
-1001;Far lijevi xenon;1K6941005;Volkswagen;Golf;2007;svjetla;185000;150;1;https://primjer.ba/slika1.jpg;C4JG;C5F;Manuelni;6;KRM;Limuzina;Prednji
-1002;Alternator;06F903023F;Audi;A3;2006;motor;210000;120;1;;A02;;;;;;`;
+const PRIMJER_CSV = `sifra;naziv;oem;marka;model;godiste;kategorija;km;cijena;kolicina;slike;interna_sifra;kod_boje;mjenjac;broj_brzina;kod_mjenjaca;karoserija;pogon;euro_norma
+1001;Far lijevi xenon;1K6941005;Volkswagen;Golf;2007;svjetla;185000;150;1;https://primjer.ba/slika1.jpg;C4JG;C5F;Manuelni;6;KRM;Limuzina;Prednji;Euro 4
+1002;Alternator;06F903023F;Audi;A3;2006;motor;210000;120;1;;A02;;;;;;;`;
 
 function PanelUvoz({ profil, onPromjena }) {
   const [fajl, setFajl] = useState(null);
@@ -449,7 +454,7 @@ function PanelUvoz({ profil, onPromjena }) {
         <h2>Uvoz iz CSV / Excel fajla</h2>
         <p className="tiho malo" style={{ marginTop: 0 }}>
           Iz Excela snimite kao „CSV UTF-8”. Dijelovi se uparuju po koloni <code>sifra</code>: postojeći se ažuriraju, novi dodaju.
-          Kolone: <code>sifra, naziv, oem, marka, model, godiste, kategorija, km, cijena, kolicina, slike, opis, motor, gorivo, interna_sifra, kod_boje, mjenjac, broj_brzina, kod_mjenjaca, karoserija, pogon</code>.
+          Kolone: <code>sifra, naziv, oem, marka, model, godiste, kategorija, km, cijena, kolicina, slike, opis, motor, gorivo, interna_sifra, kod_boje, mjenjac, broj_brzina, kod_mjenjaca, karoserija, pogon, euro_norma</code>.
           Obavezan je samo <code>naziv</code>; bez cijene dio ide kao „cijena na upit”.
         </p>
         <button className="dugme obrub malo" onClick={primjer}>Preuzmi primjer fajla</button>
@@ -491,7 +496,7 @@ Content-Type: application/json
   "dijelovi": [
     { "sifra": "1001", "interna_sifra": "C4JG", "kod_boje": "C5F",
       "mjenjac": "Manuelni", "broj_brzina": 6, "kod_mjenjaca": "KRM",
-      "karoserija": "Limuzina", "pogon": "Prednji", "naziv": "Far lijevi", "oem": "1K6941005",
+      "karoserija": "Limuzina", "pogon": "Prednji", "euro_norma": "Euro 4", "naziv": "Far lijevi", "oem": "1K6941005",
       "marka": "Volkswagen", "model": "Golf", "godiste": 2007,
       "kategorija": "svjetla", "km": 185000,
       "cijena": 150, "kolicina": 1,

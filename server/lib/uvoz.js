@@ -16,6 +16,7 @@ const ALIASI = {
   mjenjac: ['mjenjac','menjac','gearbox'], broj_brzina: ['broj_brzina','brzine','gears'],
   kod_mjenjaca: ['kod_mjenjaca','kod_menjaca','gearbox_code','gearboxCode'],
   karoserija: ['karoserija','body'], pogon: ['pogon','drive'],
+  euro_norma: ['euro_norma','euroNorm','euroStandard','euro'],
   sifra: ['sifra', 'šifra', 'id', 'sku', 'artikal', 'external_id'],
   naziv: ['naziv', 'dio', 'naziv_dijela', 'name', 'title'],
   oem: ['oem', 'oem_broj', 'kataloski_broj', 'kataloški_broj', 'part_number'],

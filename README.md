@@ -93,6 +93,8 @@ Content-Type: application/json
 
 Dijelovi se uparuju po otpadu i stabilnoj vrijednosti `sifra`. Svaki oglas dobija svoj internet ID bez prefiksa ili povlake. Internet ID kombinuje slova i cifre bez 0, O, 1, I i L. Nakon 22.160.040 petoznakovnih oznaka prelazi na šest pa na sedam znakova. Ne resetovati sekvencu ID-eva. Parametar `oznaka` traži internet ID, internu šifru i OEM zajedno. Četvoroznakovne šifre ostaju interne. Pretraga zanemaruje razliku između velikih i malih slova. Za ažuriranje koristite istu šifru izvora. Ako je interna šifra promjenljiva, šaljite je odvojeno kao `interna_sifra`. CSV i API prihvataju i `kod_boje`, `mjenjac`, `broj_brzina`, `kod_mjenjaca`, `karoserija` i `pogon`. U javnoj pretrazi `internet_id` označava oglas, a `sifra` internu šifru otpada. Uz `"potpuno": true`, sve čega nema u listi označava se kao prodano.
 
+Neobavezna kolona `euro_norma` u CSV-u i API-ju prihvata brojeve 2–7 ili oznake Euro 2 do Euro 7. Bez vrijednosti oglas ostaje vidljiv u pretrazi bez filtera Euro norme.
+
 ## Struktura
 
 ```

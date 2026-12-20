@@ -27,6 +27,7 @@ export function mapirajDio(p, baza) {
     interna_sifra: p.internal, kod_boje: p.colorCode || p.paintCode || p.kod_boje,
     mjenjac: p.gearbox, broj_brzina: p.gears, kod_mjenjaca: p.gearboxCode,
     karoserija: p.body, pogon: p.drive,
+    euro_norma: p.euro_norma ?? p.euroNorm ?? p.euroStandard ?? p.euro,
     kw: p.power, ccm: p.displacement, kod_motora: p.engineCode,
     model_izvora: p.model, tip_izvora: p.type, strana_dijela: p.side, vozilo: p.vehicle, drugi_oem: p.catalog2,
     tip: p.type || null,

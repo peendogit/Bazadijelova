@@ -199,7 +199,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     const vrijednost = k === 'interna_sifra' ? req.query.sifra || req.query.interna_sifra : req.query[k];
     if (!vrijednost) continue;
     const kolona = `d.spec->>'${k}'`;
-    if (['kw','ccm','strana_dijela','interna_sifra','kod_boje','kod_mjenjaca','broj_brzina'].includes(k)) {
+    if (['kw','ccm','euro_norma','strana_dijela','interna_sifra','kod_boje','kod_mjenjaca','broj_brzina'].includes(k)) {
       dodaj(`lower(${kolona}) = lower(?)`, String(vrijednost).trim());
     } else sadrzi(kolona, vrijednost);
   }

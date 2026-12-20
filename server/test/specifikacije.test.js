@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pool, primijeniSemu, q } from '../db/index.js';
 import { mapirajDio } from '../lib/izvor.js';
 import { uveziDijelove } from '../lib/uvoz.js';
-import { dopuniSpecifikacije, izOpisa } from '../lib/specifikacije.js';
+import { specifikacije, dopuniSpecifikacije, izOpisa } from '../lib/specifikacije.js';
 import javno from '../routes/javno.js';
 
 const primjer = 'Kod boje: C5F Mjenjač: Manuelni 6 brz. (KRM) Karoserija: Limuzina Pogon: Prednji Šifra u otpadu: C4JG';
@@ -14,6 +14,12 @@ const spec = { kod_boje: 'C5F', mjenjac: 'Manuelni', broj_brzina: '6', kod_mjenj
 
 test('izdvajanje iz opisa čuva napomenu', () => {
   assert.deepEqual(izOpisa('Originalni dio\n' + primjer), { podaci: spec, opis: 'Originalni dio' });
+});
+
+test('Euro norma je neobavezna i prihvata samo Euro 2 do Euro 7', () => {
+  for (const euro_norma of [null, '', 'Euro 1', 8]) assert.deepEqual(specifikacije({euro_norma}), {});
+  for (const euro_norma of [2,3,4,5,6,7])
+    assert.equal(specifikacije({euro_norma}).euro_norma, 'Euro ' + euro_norma);
 });
 
 test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
@@ -46,9 +52,12 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   assert.equal((await lista({oznaka:'c4jg'})).ukupno,2);
   await q('UPDATE dijelovi SET oem_norm=$1 WHERE id=2',[internetId(1)]);
   assert.deepEqual((await lista({oznaka:internetId(1).toLowerCase()})).dijelovi.map(d=>d.id),[1,2]);
-  const far = mapirajDio({id:45, available:true, type:'Far', side:'Lijeva', power:77, displacement:1896,
+  const far = mapirajDio({id:45, euroNorm:"EURO-6", available:true, type:'Far', side:'Lijeva', power:77, displacement:1896,
     year:2011, mileage:120000, engineCode:'BKC', model:'Golf V', note:'Dio ima oštećenje (pogledajte slike).\nDrugi kat. broj: AB 987'}, '');
   await uveziDijelove(db,1,[far],{izvor:'program'});
+  assert.equal((await lista({euro_norma:'Euro 6'})).ukupno, 1);
+  assert.equal((await lista({euro_norma:'Euro 5'})).ukupno, 0);
+  assert.equal((await lista({})).ukupno, 3);
   const predlozi = q => api('/oem-prijedlozi', {q});
   assert.deepEqual(await predlozi('ab-9'), []);
   assert.deepEqual(await predlozi('ab-98'), ['AB987']);

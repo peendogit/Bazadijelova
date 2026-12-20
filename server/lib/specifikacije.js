@@ -30,11 +30,16 @@ export function izOpisa(opis = '') {
   return { podaci, opis: (ostatak + tekst.slice(kraj)).trim() };
 }
 
-export const atributi = ['model_izvora','tip_izvora','kw','ccm','kod_motora','strana_dijela','vozilo',...new Set(Object.values(oznake))];
+export const atributi = ['model_izvora','tip_izvora','kw','ccm','euro_norma','kod_motora','strana_dijela','vozilo',...new Set(Object.values(oznake))];
 export function specifikacije(red, izvor = '') {
   const { podaci } = izOpisa(red.opis);
   for (const k of atributi) {
     if (red[k] != null && String(red[k]).trim()) podaci[k] = String(red[k]).trim();
+  }
+  if (podaci.euro_norma) {
+    const norma = podaci.euro_norma.match(/^(?:euro[\s-]*)?([2-7])$/i);
+    if (norma) podaci.euro_norma = 'Euro ' + norma[1];
+    else delete podaci.euro_norma;
   }
   if (!podaci.interna_sifra && red.sifra && izvor !== 'program') podaci.interna_sifra = red.sifra;
   return podaci;

@@ -1,5 +1,5 @@
 import { normOem } from './useOem.js';
-import { specifikacije } from '../specifikacije.js';
+import { specifikacije, euroNorme } from '../specifikacije.js';
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api.js';
@@ -115,6 +115,7 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
           {specifikacije.slice(1).filter(([k]) => !['drugi_oem','strana_dijela'].includes(k)).map(([k,naziv,primjer]) =>
             k === 'kw' ? unos(k,naziv,'npr. 77',{inputMode:'numeric'}) :
             k === 'ccm' ? meni(k,'Kubikaža (L)',kubikaze) :
+            k === 'euro_norma' ? meni(k,naziv,euroNorme) :
             izbor(k,naziv,'npr. '+primjer,lista(opcije[k] || [])))}
           {izbor('grad','Grad','Upišite ili izaberite',lista([...gradovi,...(opcije.grad || [])]))}
         </div>
