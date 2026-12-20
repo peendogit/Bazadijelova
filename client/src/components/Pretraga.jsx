@@ -124,10 +124,9 @@ export default function Pretraga({ pocetna = false, onPretraga }) {
       </div>
       {!pocetna && <div id="detalji-pretrage">
         <div className="bd-polja bd-detalji">
-          <label>Marka<select className="unos" value={f.marka} onChange={e => promijeni('marka',e.target.value)}>
-            <option value="">Sve marke</option>
-            {[...marke].map(([slug, naziv]) => <option key={slug} value={slug}>{naziv}</option>)}
-          </select></label>
+          <Izbor naziv="Marka" primjer="Sve marke" samoIzbor normalizuj={upitModela}
+            value={marke.get(f.marka) || ''} izbor={['Sve marke', ...lista([...marke.values()])]}
+            promjena={naziv => promijeni('marka', [...marke].find(([, ime]) => ime === naziv)?.[0] || '')} />
           <label>Generacija<select className="unos" value={f.generacija} onChange={e => promijeni('generacija',e.target.value)}>
             <option value="">Sve generacije</option>
             {generacije.map(v => <option key={v.id} value={v.id}>{v.marka} {v.naziv} {v.od && '(' + v.od + '–' + (v.do || '') + ')'}</option>)}
