@@ -35,7 +35,7 @@ git diff --check
 
 Za izmjene prikaza provjeri telefon i desktop. Za uvoz i prodaju koristi izolovanu testnu bazu. Ne uključuj tajne, stvarne podatke kupaca ili lokalne testne fajlove u commit.
 
-Radi na radnoj grani dok korisnik ne zatraži objavu na main. Prije slanja uporedi grane, sačuvaj paralelne izmjene i provjeri udaljeni commit nakon slanja. Prema korisniku, cron preuzima main svake minute. Posebno navedi šta je testirano, šta je na GitHubu i šta je potvrđeno na sajtu.
+Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde korisnika. Prije slanja uporedi grane, sačuvaj paralelne izmjene i provjeri udaljeni commit nakon slanja. Prema korisniku, cron preuzima main svake minute. Posebno navedi šta je testirano, šta je na GitHubu i šta je potvrđeno na sajtu.
 
 ## Polazna tačka za naredni razgovor
 
