@@ -22,9 +22,14 @@ export default function Pocetna() {
       setNovi(snimak.novi);
       if (Date.now() - snimak.vrijeme < 120000) return;
     }
-    api('/dijelovi' + upit).then(r => { if (aktivno) setNovi(r.dijelovi.slice(0,8)); })
+    const kontroler = new AbortController();
+    const ucitaj = () => api('/dijelovi' + (upit || '?pregled=1'), { signal: kontroler.signal });
+    const rani = !upit && window.prvaPonuda;
+    if (rani) delete window.prvaPonuda;
+    const zahtjev = rani ? rani.then(r => r || ucitaj()) : ucitaj();
+    zahtjev.then(r => { if (aktivno) setNovi(r.dijelovi.slice(0,8)); })
       .catch(() => { if (aktivno) setGreska(true); });
-    return () => { aktivno = false; };
+    return () => { aktivno = false; kontroler.abort(); };
   }, [upit]);
   useEffect(() => {
     api('/statistika').then(setStat).catch(() => {});

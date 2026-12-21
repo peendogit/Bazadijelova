@@ -6,14 +6,14 @@ function token() {
   try { return localStorage.getItem('bd_token'); } catch { return null; }
 }
 
-export async function api(putanja, { metoda = 'GET', tijelo, forma } = {}) {
+export async function api(putanja, { metoda = 'GET', tijelo, forma, signal } = {}) {
   const headers = {};
   const t = token();
   if (t) headers.Authorization = `Bearer ${t}`;
   let body;
   if (forma) body = forma;
   else if (tijelo !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(tijelo); }
-  const res = await fetch(`/api${putanja}`, { method: metoda, headers, body });
+  const res = await fetch(`/api${putanja}`, { method: metoda, headers, body, signal });
   let data = null;
   try { data = await res.json(); } catch { /* prazan odgovor */ }
   if (!res.ok) {

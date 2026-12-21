@@ -24,9 +24,10 @@ export function ListaDijelova({ fiksno = {} }) {
       if (Date.now() - snimak.vrijeme < 120000) return;
     } else setPodaci(null);
     setGreska(false);
-    api('/dijelovi' + kljuc).then(r => { if (aktivno) setPodaci(r); })
+    const kontroler = new AbortController();
+    api('/dijelovi' + kljuc, { signal: kontroler.signal }).then(r => { if (aktivno) setPodaci(r); })
       .catch(() => { if (aktivno) setGreska(true); });
-    return () => { aktivno = false; };
+    return () => { aktivno = false; kontroler.abort(); };
   }, [kljuc]);
 
   const postavi = (izmjene) => {

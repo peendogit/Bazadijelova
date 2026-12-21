@@ -95,7 +95,7 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
       if (normOem(f.oznaka).length >= 4) prikazi(parametri({...red, oznaka: ''}));
       return;
     }
-    timer.current = setTimeout(() => prikazi(parametri(red)), unosiBroj ? 550 : 220);
+    timer.current = setTimeout(() => prikazi(parametri(red)), izabrano || !v ? 0 : unosiBroj ? 270 : 160);
   }
   function trazi(detaljno = false) {
     clearTimeout(timer.current);
@@ -113,7 +113,7 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
   }, [tipovi, f.q]);
   const izbor = (k,naziv,primjer,values) => <Izbor filtrirano={k === 'q'} key={k} ponistiv={k === 'q'} naziv={naziv} primjer={primjer} value={f[k]} izbor={values} promjena={(v, izabrano) => promijeni(k, v, izabrano)} />;
   const meni = (k,naziv,values,sve='Sve') => <label key={k}>{naziv}
-    <select className="unos" value={f[k]} onChange={e => promijeni(k,e.target.value)}>
+    <select className="unos" value={f[k]} onChange={e => promijeni(k,e.target.value,true)}>
       <option value="">{sve}</option>
       {values.map(x => <option key={x} value={x}>{k === 'ccm' ? (Number(x) / 1000).toFixed(1) : x}</option>)}
     </select>
@@ -123,7 +123,7 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
       <h1>{pocetna ? 'Pronađite dio za svoje vozilo' : 'Dijelovi'}</h1>
       <div className="bd-polja bd-osnova">
         {izbor('q','Tip dijela','npr. Far',prijedloziTipova)}
-        <Izbor ponistiv filtrirano naziv="Model" primjer="npr. VW Golf 6" value={f.model} izbor={modeli} promjena={v => promijeni('model',v)} />
+        <Izbor ponistiv filtrirano naziv="Model" primjer="npr. VW Golf 6" value={f.model} izbor={modeli} promjena={(v, izabrano) => promijeni('model',v,izabrano)} />
         <Izbor oem naziv="Šifra ili OEM broj" primjer="Šifra, internet ID ili OEM" value={f.oznaka}
           promjena={(v, izabrano) => promijeni('oznaka', v, izabrano)} />
       </div>

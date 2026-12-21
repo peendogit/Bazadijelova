@@ -129,7 +129,7 @@ r.get('/oem-prijedlozi', asyncH(async (req, res) => {
   res.json(rows.map(r => r.broj));
 }));
 
-r.get('/filteri', asyncH(async (_req, res) => {
+async function ucitajFiltere() {
   const polja = ['gorivo','karoserija','pogon','mjenjac','broj_brzina','ccm','kod_boje','kod_motora','kod_mjenjaca'];
   const izraz = k => k === 'gorivo' ? 'd.gorivo' : "d.spec->>'" + k + "'";
   const izbor = polja.map(k => 'array_agg(DISTINCT ' + izraz(k) + ') AS ' + k);
@@ -143,8 +143,24 @@ r.get('/filteri', asyncH(async (_req, res) => {
     ${SPOJEVI} WHERE ${AKTIVAN} AND d.spec->>'strana_dijela' IS NOT NULL`, []);
   const { rows } = await q('SELECT naziv, nazivi FROM javni_tipovi', []);
   const mapa = new Map(rows.flatMap(t => t.nazivi.map(n => [slugify(n), t.naziv])));
-  res.json({ ...opcije, tipovi: rows.map(t => t.naziv),
-    strane: strane.map(x => ({ ...x, tip: mapa.get(slugify(x.tip)) || x.tip })).filter(x => x.tip && x.strana) });
+  return { ...opcije, tipovi: rows.map(t => t.naziv),
+    strane: strane.map(x => ({ ...x, tip: mapa.get(slugify(x.tip)) || x.tip })).filter(x => x.tip && x.strana) };
+}
+
+// Samo prijedlozi. Istovremene posjete dijele jedan upit za istu aplikaciju.
+const filteri = new WeakMap();
+r.get('/filteri', asyncH(async (req, res) => {
+  const app = req.app || req;
+  let zapis = filteri.get(app);
+  if (!zapis || zapis.do <= Date.now()) {
+    zapis = { do: Date.now() + 60000, podaci: ucitajFiltere() };
+    filteri.set(app, zapis);
+  }
+  try { res.json(await zapis.podaci); }
+  catch (e) {
+    if (filteri.get(app) === zapis) filteri.delete(app);
+    throw e;
+  }
 }));
 
 r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
@@ -249,16 +265,39 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     skupo: 'd.cijena_km DESC',
     km: 'd.km ASC NULLS LAST',
   };
-  const sort = sortovi[req.query.sort] || sortovi.novo;
-  const poStrani = 24;
-  const strana = Math.max(1, int(req.query.strana, 1));
+  const sort = Object.hasOwn(sortovi, req.query.sort) ? sortovi[req.query.sort] : sortovi.novo;
+  const pocetna = req.query.pregled === '1' && uslovi.length === 1;
+  const poStrani = pocetna ? 8 : 24;
+  const strana = pocetna ? 1 : Math.max(1, int(req.query.strana, 1));
   const gdje = uslovi.join(' AND ');
+  const red = `${prioritet}(d.izdvojen_do > NOW()) IS TRUE DESC, ${sort}, d.id DESC`;
+  const granice = `LIMIT ${poStrani} OFFSET ${(strana - 1) * poStrani}`;
+  const broj = async () => (await q(`SELECT COUNT(*)::int ukupno ${SPOJEVI} WHERE ${gdje}`, p)).rows[0].ukupno;
 
-  const [{ rows }, { rows: [{ ukupno }] }] = await Promise.all([
-    q(`SELECT ${POLJA_LISTE} ${SPOJEVI} WHERE ${gdje} ORDER BY ${prioritet}(d.izdvojen_do > NOW()) IS TRUE DESC, ${sort}, d.id DESC
-       LIMIT ${poStrani} OFFSET ${(strana - 1) * poStrani}`, p),
-    q(`SELECT COUNT(*)::int ukupno ${SPOJEVI} WHERE ${gdje}`, p),
-  ]);
+  let rows, ukupno;
+  if (uslovi.length === 1 && sort === sortovi.novo && strana === 1) {
+    // Indeks po datumu ne može direktno sortirati po promjenljivom NOW().
+    // Dovoljno je uzeti prvu stranicu svake grupe, pa ih poredati zajedno.
+    const vrh = uslov => `(SELECT d.id FROM dijelovi d
+      JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
+      WHERE ${AKTIVAN} AND ${uslov} ORDER BY d.kreiran DESC, d.id DESC LIMIT ${poStrani})`;
+    const rezultat = q(`WITH izbor AS MATERIALIZED (
+      ${vrh('d.izdvojen_do > NOW()')} UNION ALL ${vrh('(d.izdvojen_do > NOW()) IS NOT TRUE')}
+    ) SELECT ${POLJA_LISTE} ${SPOJEVI} JOIN izbor i ON i.id = d.id
+      ORDER BY ${red} LIMIT ${poStrani}`, []);
+    if (pocetna) return res.json({ dijelovi: (await rezultat).rows });
+    const [lista, n] = await Promise.all([rezultat, broj()]);
+    rows = lista.rows;
+    ukupno = n;
+  } else {
+    // Filtere primijeni jednom. Slike i ostale podatke čitaj tek za odabrana 24 ID-a.
+    const rezultat = await q(`WITH izbor AS MATERIALIZED (
+      SELECT d.id, COUNT(*) OVER ()::int AS broj ${SPOJEVI}
+      WHERE ${gdje} ORDER BY ${red} ${granice}
+    ) SELECT ${POLJA_LISTE}, i.broj ${SPOJEVI} JOIN izbor i ON i.id = d.id ORDER BY ${red}`, p);
+    ukupno = rezultat.rows[0]?.broj ?? (strana > 1 ? await broj() : 0);
+    rows = rezultat.rows.map(({ broj, ...dio }) => dio);
+  }
   // Potražnja: samo prva strana stvarne pretrage (tekst, OEM, vozilo ili grupa), ne listanje jednog otpada
   if (strana === 1 && !req.query.otpad && (tekst || req.query.oem || req.query.generacija || req.query.kategorija)) {
     const oem = req.query.oem ? normOem(req.query.oem) : oemIzTeksta(tekst);

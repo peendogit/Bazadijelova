@@ -66,3 +66,5 @@ Nazad prvo zatvara otvorenu galeriju, meni ili dijalog, zatim vraća prethodnu s
 Na oglasu kubikažu prikaži u litrima (4200 → 4.2 L), API i dalje koristi cm³. Uz model zadrži raspon iz vozilo, a ako ga nema koristi raspon kataloške generacije. Ne izmišljaj godišta. Ne prikazuj objašnjenje prefiksa. Uz Pozovi koristi zajednički Kontakt za Viber i WhatsApp. Ako težina nije poznata ni preko tipa, prikaži „Kontaktirajte nas za cijenu dostave.“ i evidentiraj poštarinu po dogovoru.
 
 Izbor tipa s liste šalje ID javnog tipa (tip) uz naziv (q). Tada traži samo taj tip i njegove odobrene sinonime. Slobodan unos i dalje pretražuje tekst. Izmjena ili brisanje unosa poništava ID.
+
+Početna učitava osam najnovijih oglasa preko /api/dijelovi?pregled=1 iz client/index.html. Sačuvaj redoslijed izdvojenih, zatim po datumu i ID-u. Server pamti prijedloge iz /filteri najviše 60 sekundi, a pretraga čita trenutno stanje.

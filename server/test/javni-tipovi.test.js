@@ -52,4 +52,22 @@ test('Katalog čuva artikle, strane i stare nazive, bez ponovnog dodavanja', asy
   assert.equal((await get(upit + '&strana_dijela=Lijeva')).ukupno, 1);
   assert.equal((await get('/dijelovi?q=Far')).ukupno, 5);
   assert.equal((await get('/dijelovi?q=Far&tip=999')).ukupno, 0);
+
+  await db.exec(`INSERT INTO dijelovi(otpad_id,naziv,kreiran)
+    SELECT 1, 'Dio ' || n, NOW() FROM generate_series(1,30) n;
+    UPDATE dijelovi SET izdvojen_do = NOW() + interval '1 hour' WHERE id=1;
+    UPDATE dijelovi SET izdvojen_do = NOW() - interval '1 hour' WHERE id=2;`);
+  const pregled = await get('/dijelovi?pregled=1');
+  const prva = await get('/dijelovi');
+  const druga = await get('/dijelovi?strana=2');
+  const prazna = await get('/dijelovi?strana=3');
+  assert.equal(pregled.dijelovi.length, 8);
+  assert.deepEqual(pregled.dijelovi, prva.dijelovi.slice(0,8));
+  assert.equal(prva.dijelovi[0].id, 1);
+  assert.equal(prva.ukupno, 37);
+  assert.equal(druga.ukupno, 37);
+  assert.equal(druga.dijelovi.length, 13);
+  assert.equal(new Set([...prva.dijelovi, ...druga.dijelovi].map(d => d.id)).size, 37);
+  assert.equal(prazna.ukupno, 37);
+  assert.equal(prazna.dijelovi.length, 0);
 });

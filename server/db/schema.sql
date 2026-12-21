@@ -331,3 +331,9 @@ CREATE TABLE IF NOT EXISTS inicijalizacije (naziv TEXT PRIMARY KEY);
 CREATE INDEX IF NOT EXISTS idx_dijelovi_javni_tip ON dijelovi
   (lower(btrim(COALESCE(NULLIF(spec->>'tip_izvora', ''), naziv))))
   WHERE status = 'aktivan' AND kolicina > 0;
+
+-- Najnoviji oglasi i aktivna izdvajanja čitaju se odvojeno prije spajanja stranice.
+CREATE INDEX IF NOT EXISTS idx_ponuda_novo ON dijelovi (kreiran DESC, id DESC)
+  INCLUDE (otpad_id, izdvojen_do) WHERE status = 'aktivan' AND kolicina > 0;
+CREATE INDEX IF NOT EXISTS idx_ponuda_izdvojeni ON dijelovi (izdvojen_do)
+  WHERE status = 'aktivan' AND kolicina > 0 AND izdvojen_do IS NOT NULL;
