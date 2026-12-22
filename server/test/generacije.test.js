@@ -103,7 +103,7 @@ test('Izbor po godinama', () => {
 
 // Mala baza u memoriji koja razumije samo upite iz katalog-generacija.js i čuva jedinstvene ključeve
 function memorijskaBaza() {
-  const t = { marke: [], modeli: [], generacije: [] };
+  const t = { marke: [], modeli: [], generacije: [], iskljuceno: [] };
   const id = { marke: 0, modeli: 0, generacije: 0 };
   const jedinstveno = (tabela, red, polja) => {
     const k = polja.map((p) => red[p]).join('|');
@@ -120,8 +120,12 @@ function memorijskaBaza() {
   const query = async (sql, p = []) => {
     const s = sql.replace(/\s+/g, ' ').trim();
     if (s.startsWith('SELECT id, naziv, slug FROM marke')) return { rows: t.marke.map((x) => ({ ...x })) };
-    if (s.startsWith('SELECT id, marka_id, naziv, slug FROM modeli')) return { rows: t.modeli.map((x) => ({ ...x })) };
-    if (s.startsWith('SELECT id, model_id, naziv, slug FROM generacije')) return { rows: t.generacije.map((x) => ({ ...x })) };
+    if (s.startsWith('SELECT id, marka_id, naziv, slug, rucno FROM modeli')) return { rows: t.modeli.map((x) => ({ rucno: false, ...x })) };
+    if (s.startsWith('SELECT id, model_id, naziv, slug, kljuc_liste, rucno FROM generacije')) {
+      return { rows: t.generacije.map((x) => ({ kljuc_liste: null, rucno: false, ...x })) };
+    }
+    if (s.startsWith('SELECT kljuc FROM katalog_iskljuceno')) return { rows: t.iskljuceno.map((kljuc) => ({ kljuc })) };
+    if (s.startsWith('UPDATE generacije SET kljuc_liste = $2')) { t.generacije.find((y) => y.id === p[0]).kljuc_liste = p[1]; return { rows: [] }; }
     if (s.startsWith('INSERT INTO marke')) return upsert('marke', { naziv: p[0], slug: p[1] }, ['slug'], ['naziv']);
     if (s.startsWith('INSERT INTO modeli')) return upsert('modeli', { marka_id: p[0], naziv: p[1], slug: p[2] }, ['marka_id', 'slug'], ['naziv']);
     if (s.startsWith('UPDATE modeli SET naziv = $2, slug = $3')) {
@@ -130,13 +134,15 @@ function memorijskaBaza() {
     }
     if (s.startsWith('UPDATE modeli SET naziv = $2')) { t.modeli.find((y) => y.id === p[0]).naziv = p[1]; return { rows: [] }; }
     if (s.startsWith('INSERT INTO generacije')) {
-      const [model_id, naziv, kod, od_god, do_god, slug, nazivi_izvora, provjeriti] = p;
-      return upsert('generacije', { model_id, naziv, kod, od_god, do_god, slug, nazivi_izvora, provjeriti }, ['model_id', 'slug'],
-        ['naziv', 'kod', 'od_god', 'do_god', 'nazivi_izvora', 'provjeriti']);
+      const [model_id, naziv, kod, od_god, do_god, slug, nazivi_izvora, provjeriti, kljuc_liste] = p;
+      const k = `${model_id}|${slug}`;
+      if (t.generacije.some((y) => y.rucno && `${y.model_id}|${y.slug}` === k)) return { rows: [] };
+      return upsert('generacije', { model_id, naziv, kod, od_god, do_god, slug, nazivi_izvora, provjeriti, kljuc_liste }, ['model_id', 'slug'],
+        ['naziv', 'kod', 'od_god', 'do_god', 'nazivi_izvora', 'provjeriti', 'kljuc_liste']);
     }
     if (s.startsWith('UPDATE generacije SET model_id')) {
       const x = t.generacije.find((y) => y.id === p[0]);
-      Object.assign(x, { model_id: p[1], naziv: p[2], kod: p[3], od_god: p[4], do_god: p[5], nazivi_izvora: p[6], provjeriti: p[7], slug: p[8] });
+      Object.assign(x, { model_id: p[1], naziv: p[2], kod: p[3], od_god: p[4], do_god: p[5], nazivi_izvora: p[6], provjeriti: p[7], slug: p[8], kljuc_liste: p[9] });
       jedinstveno('generacije', x, ['model_id', 'slug']); return { rows: [] };
     }
     throw new Error('Nepoznat upit: ' + s.slice(0, 60));
@@ -200,4 +206,37 @@ test('Usklađivanje na praznoj bazi', async () => {
   const rez = await uskladiGeneracije(db, lista);
   assert.equal(rez.novih, lista.length);
   assert.equal(db.t.generacije.length, lista.length);
+});
+
+test('Ručne izmjene iz admina: seed ih ne gazi, a obrisano ne vraća', async () => {
+  const db = memorijskaBaza();
+  await uskladiGeneracije(db, lista);
+  const golf = db.t.modeli.find((m) => m.naziv === 'Golf');
+  const g7 = db.t.generacije.find((g) => g.naziv === 'Golf VII');
+  const passat = db.t.modeli.find((m) => m.naziv === 'Passat');
+  // admin ispravi generaciju (naziv, godine) i premjesti je u drugi model, preimenuje model
+  Object.assign(g7, { naziv: 'Golf 7 ispravljen', od_god: 2013, model_id: passat.id, rucno: true });
+  Object.assign(golf, { naziv: 'Golf hatchback', rucno: true });
+  // admin obriše facelift
+  const fl = db.t.generacije.find((g) => g.naziv === 'Golf VII facelift');
+  db.t.generacije.splice(db.t.generacije.indexOf(fl), 1);
+  db.t.iskljuceno.push(`g:${fl.kljuc_liste}`);
+  const broj = db.t.generacije.length;
+
+  const rez = await uskladiGeneracije(db, lista);
+  assert.equal(rez.rucnih, 1);
+  assert.equal(rez.iskljucenih, 1);
+  assert.equal(rez.novih, 0);
+  assert.equal(db.t.generacije.length, broj, 'ništa novo, obrisani facelift se ne vraća');
+  const sad = db.t.generacije.find((g) => g.id === g7.id);
+  assert.equal(sad.naziv, 'Golf 7 ispravljen');
+  assert.equal(sad.od_god, 2013);
+  assert.equal(sad.model_id, passat.id);
+  assert.equal(db.t.modeli.find((m) => m.id === golf.id).naziv, 'Golf hatchback');
+  assert.ok(!db.t.generacije.some((g) => g.naziv === 'Golf VII facelift'));
+
+  // vraćeno na listu (rucno = false): seed opet postavi podatke iz liste
+  sad.rucno = false;
+  await uskladiGeneracije(db, lista);
+  assert.equal(db.t.generacije.find((g) => g.id === g7.id).naziv, 'Golf VII');
 });
