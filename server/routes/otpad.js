@@ -31,7 +31,8 @@ fs.mkdirSync(UPLOADS, { recursive: true });
 const slikeUpload = multer({
   storage: multer.diskStorage({
     destination: UPLOADS,
-    filename: (_req, f, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(4).toString('hex')}${path.extname(f.originalname).toLowerCase() || '.jpg'}`),
+    // Ekstenzija se uzima iz vrste slike, nikad iz imena fajla (da se ne može poslati .html ili .svg)
+    filename: (_req, f, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${{ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[f.mimetype] || 'jpg'}`),
   }),
   limits: { fileSize: 8 * 1024 * 1024, files: 10 },
   fileFilter: (_req, f, cb) => cb(null, /^image\/(jpeg|png|webp)$/.test(f.mimetype)),
@@ -368,7 +369,20 @@ r.delete('/dijelovi/:id', asyncH(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Fajl mora stvarno biti slika (prvi bajtovi JPEG/PNG/WEBP), inače se briše
+const praviTip = (fajl) => {
+  try {
+    const b = Buffer.alloc(12); const fd = fs.openSync(fajl, 'r'); fs.readSync(fd, b, 0, 12, 0); fs.closeSync(fd);
+    return (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) || b.toString('hex', 0, 8) === '89504e470d0a1a0a'
+      || (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP');
+  } catch { return false; }
+};
 r.post('/slike', slikeUpload.array('slike', 10), (req, res) => {
+  const lose = (req.files || []).filter((f) => !praviTip(f.path));
+  if (lose.length) {
+    for (const f of req.files || []) fs.rm(f.path, { force: true }, () => {});
+    return res.status(400).json({ greska: 'Dozvoljene su samo slike (JPG, PNG, WEBP).' });
+  }
   res.json({ slike: (req.files || []).map((f) => `/uploads/${f.filename}`) });
 });
 

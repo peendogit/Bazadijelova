@@ -37,7 +37,11 @@ app.use('/api', kupac);
 app.use('/api', javno);
 app.use('/api', (_req, res) => res.status(404).json({ greska: 'Nepoznata ruta.' }));
 
-app.use('/uploads', express.static(UPLOADS, { maxAge: '30d' }));
+app.use('/uploads', express.static(UPLOADS, {
+  maxAge: '30d',
+  // i kad bi neko podmetnuo stranicu umjesto slike, preglednik je ne smije pokrenuti
+  setHeaders: (res) => res.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; sandbox" }),
+}));
 
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(robots(req)));
 app.get('/sitemap.xml', asyncH(async (req, res) => res.type('application/xml').send(await sitemap(req))));
