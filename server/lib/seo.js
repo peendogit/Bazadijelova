@@ -39,15 +39,18 @@ async function podaci(putanja) {
       opis: skrati(`Polovni ${d.naziv.toLowerCase()}${vozilo ? ` za ${vozilo}` : ''}${d.godiste ? ` (${d.godiste})` : ''}${d.oem ? `, OEM ${d.oem}` : ''}. ${cijena}, ${d.otpad}, ${d.grad}. Dostava ili lično preuzimanje.`),
       slika: d.slike?.[0],
       kanonski: dioUrl(d),
-      jsonld: {
+      // 22.12.2026: Product samo za dio s cijenom i slikom. Bez offers (cijena na upit) Google javlja grešku
+      // „Either offers, review, or aggregateRating should be specified“, a bez slike Merchant listings grešku.
+      jsonld: !(d.cijena_km > 0) || !d.slike?.length ? undefined : {
         '@context': 'https://schema.org', '@type': 'Product', name: `${d.naziv} ${vozilo}`.trim(),
         sku: String(d.id), mpn: d.oem || undefined, brand: d.marka ? { '@type': 'Brand', name: d.marka } : undefined,
         image: d.slike?.length ? d.slike : undefined,
-        offers: d.cijena_km > 0 ? {
+        offers: {
           '@type': 'Offer', price: Number(d.cijena_km).toFixed(2), priceCurrency: 'BAM',
+          itemCondition: 'https://schema.org/UsedCondition', url: dioUrl(d),
           availability: d.status === 'aktivan' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
           seller: { '@type': 'Organization', name: d.otpad },
-        } : undefined,
+        },
       },
     };
   }
