@@ -33,6 +33,10 @@ Nakon instalacije zavisnosti pokreni odgovarajuće provjere iz korijena projekta
 git diff --check
 ```
 
+`@electric-sql/pglite` je u devDependencies servera (22.12.2026); bez njega 4 testa ne krenu. Deploy ga preskače (`--omit=dev`).
+
+SEO (22.12.2026): Product JSON-LD na `/dio/` samo za dio s cijenom i slikom (bez `offers` Google javlja grešku), Offer ima `itemCondition` UsedCondition i `url` (`server/lib/seo.js`).
+
 Za izmjene prikaza provjeri telefon i desktop. Za uvoz i prodaju koristi izolovanu testnu bazu. Ne uključuj tajne, stvarne podatke kupaca ili lokalne testne fajlove u commit.
 
 Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde korisnika. Prije slanja uporedi grane, sačuvaj paralelne izmjene i provjeri udaljeni commit nakon slanja. Prema korisniku, cron preuzima main svake minute. Posebno navedi šta je testirano, šta je na GitHubu i šta je potvrđeno na sajtu.
