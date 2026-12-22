@@ -53,7 +53,9 @@ Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde koris
 
 ## Primopredaja
 
-Posljednja provjerena funkcionalna izmjena je `30391dd` na main. Uklanjanje strelica s rezultata potvrđeno je na sajtu u Chromiumu na 320, 390 i 1366 px. Prije nastavka provjeri novije commitove i sajt. Za serverske testove, ako nedostaje PGlite, u server/ je lokalno korišten `npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3`.
+Stanje 22.12.2026. Na main su spojeni: lista vozila s faceliftovima (1.634 generacije, `9ac20b0`), Product šema samo za dio s cijenom i slikom, s `UsedCondition` (`a3bf706`), PGlite kao devDependency (`dcf0342`) i admin kartice Upiti i Vozila (`7f03595`). Svih 21 serverski test i build klijenta prolaze. Na sajtu nije potvrđeno da je deploy preuzeo `7f03595`. Poslije tog deploya na serveru jednom treba pokrenuti `cd /var/www/bazadijelova/server && npm run seed` (lista vozila i `kljuc_liste`); seed se smije ponavljati.
+
+Ranije: uklanjanje strelica s rezultata (`30391dd`) potvrđeno je na sajtu u Chromiumu na 320, 390 i 1366 px. Prije nastavka provjeri novije commitove i sajt. Za serverske testove u server/ pokreni `npm install` (PGlite je u devDependencies).
 
 Traka aktivnih filtera, nedavne i sačuvane pretrage prikazane su samo kao vizuelni prijedlozi. Nisu odobrene za implementaciju. Opterećenje na dva miliona dijelova nije testirano. Ažuriraj ove upute kada se dogovor ili postupak rada promijene.
 
