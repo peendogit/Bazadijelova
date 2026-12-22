@@ -4,6 +4,8 @@ import { q, transakcija } from '../db/index.js';
 import { asyncH, int } from '../lib/util.js';
 import { uloga } from '../lib/auth.js';
 import { prepoznajTipove } from '../lib/tipovi.js';
+import { upitaPoOtpadu, upitiOtpada } from '../lib/upiti-admin.js';
+import { izmijeniVozilo, listaMarki, modeliMarke } from '../lib/katalog-admin.js';
 
 const r = Router();
 r.use(uloga('admin'));
@@ -108,4 +110,29 @@ r.post('/javni-tipovi', asyncH(async (req, res) => {
   await transakcija(db => izmijeniKatalog(db, req.body || {}));
   res.json({ ok: true });
 }));
+
+// ---------- Upiti po otpadu: koliko ih stiže i koliko brzo otpad odgovara ----------
+
+r.get('/upiti', asyncH(async (_req, res) => {
+  res.json(await upitaPoOtpadu({ query: q }));
+}));
+
+r.get('/upiti/:otpadId', asyncH(async (req, res) => {
+  res.json(await upitiOtpada({ query: q }, int(req.params.otpadId)));
+}));
+
+// ---------- Vozila: marke, modeli i generacije (ručne izmjene seed ne gazi) ----------
+
+r.get('/vozila', asyncH(async (_req, res) => {
+  res.json(await listaMarki({ query: q }));
+}));
+
+r.get('/vozila/:markaId', asyncH(async (req, res) => {
+  res.json(await modeliMarke({ query: q }, int(req.params.markaId)));
+}));
+
+r.post('/vozila', asyncH(async (req, res) => {
+  res.json(await transakcija((db) => izmijeniVozilo(db, req.body || {})));
+}));
+
 export default r;

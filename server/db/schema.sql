@@ -341,3 +341,16 @@ CREATE INDEX IF NOT EXISTS idx_ponuda_izdvojeni ON dijelovi (izdvojen_do)
 -- Nazivi modela u programima otpada ("Golf 7") za uparivanje dijela s generacijom; "provjeriti" = godine sa samo jednog izvora
 ALTER TABLE generacije ADD COLUMN IF NOT EXISTS nazivi_izvora TEXT[] NOT NULL DEFAULT '{}';
 ALTER TABLE generacije ADD COLUMN IF NOT EXISTS provjeriti BOOLEAN NOT NULL DEFAULT false;
+
+-- Upiti: kad je otpad prvi put reagovao (odgovor ili zatvaranje). Admin iz toga vidi brzinu odgovora po otpadu.
+-- Stari odgovoreni upiti ostaju bez vremena i ne ulaze u prosjek.
+ALTER TABLE upiti ADD COLUMN IF NOT EXISTS odgovoreno TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_upiti_otpad ON upiti(otpad_id, kreiran);
+
+-- Katalog vozila: ručne izmjene iz admina ostaju i poslije ponovnog seeda.
+-- kljuc_liste veže generaciju za red iz db/katalog-generacije.json i kad joj admin promijeni naziv ili model.
+ALTER TABLE modeli ADD COLUMN IF NOT EXISTS rucno BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE generacije ADD COLUMN IF NOT EXISTS rucno BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE generacije ADD COLUMN IF NOT EXISTS kljuc_liste TEXT;
+-- Marke, modeli i generacije koje je admin obrisao: seed ih ne vraća.
+CREATE TABLE IF NOT EXISTS katalog_iskljuceno (kljuc TEXT PRIMARY KEY, kreiran TIMESTAMPTZ DEFAULT NOW());

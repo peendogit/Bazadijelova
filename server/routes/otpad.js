@@ -385,7 +385,10 @@ r.put('/upiti/:id', asyncH(async (req, res) => {
   const { odgovor, status } = req.body || {};
   const s = ['novi', 'odgovoren', 'zatvoren'].includes(status) ? status : odgovor ? 'odgovoren' : 'zatvoren';
   const { rows: [u] } = await q(
-    `UPDATE upiti SET odgovor = COALESCE($3, odgovor), status = $4 WHERE id = $1 AND otpad_id = $2 RETURNING *`,
+    // odgovoreno: prva reakcija otpada (odgovor ili zatvaranje), za brzinu odgovora u adminu
+    `UPDATE upiti SET odgovor = COALESCE($3, odgovor), status = $4,
+       odgovoreno = CASE WHEN $4 <> 'novi' THEN COALESCE(odgovoreno, NOW()) ELSE odgovoreno END
+     WHERE id = $1 AND otpad_id = $2 RETURNING *`,
     [int(req.params.id), otpadId(req), odgovor || null, s]
   );
   res.json(u || {});

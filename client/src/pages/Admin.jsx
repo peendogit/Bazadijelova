@@ -1,5 +1,7 @@
 import Kontakt from '../components/Kontakt.jsx';
 import JavniTipovi from './JavniTipovi.jsx';
+import AdminUpiti from './AdminUpiti.jsx';
+import AdminVozila from './AdminVozila.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, prije } from '../api.js';
@@ -36,10 +38,10 @@ export default function Admin() {
   return (
     <>
       <h1>Administracija</h1>
-      <div className="tabovi">{['Pregled', 'Tipovi dijelova', 'Težine'].map((naziv, i) => (
+      <div className="tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
-      {kartica === 1 ? <JavniTipovi /> : kartica === 2 ? <TipoviDijelova /> : <>
+      {kartica === 1 ? <AdminUpiti /> : kartica === 2 ? <AdminVozila /> : kartica === 3 ? <JavniTipovi /> : kartica === 4 ? <TipoviDijelova /> : <>
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
           <div className="brojke">
