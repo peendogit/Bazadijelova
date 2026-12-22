@@ -68,7 +68,7 @@ Lista je u `server/db/katalog-generacije.json`. Nakon izmjene liste pokreni jedn
 cd /var/www/bazadijelova/server && npm run seed
 ```
 
-Seed ništa ne briše. Postojeće generacije zadržavaju id i link, a dijelovi ostaju na njima. Kolona `nazivi` su nazivi iz programa otpada (npr. „Golf 7”), a uvoz po njima i po godinama iz naziva vozila („Golf 7 (17-20)”) bira generaciju ili facelift. Redovi s `provjeriti` imaju godine samo iz jednog izvora.
+Seed ništa ne briše. Postojeće generacije zadržavaju id i link, a dijelovi ostaju na njima. Kolona `nazivi` su nazivi iz programa otpada (npr. „Golf 7”), a uvoz po njima i po godinama iz naziva vozila („Golf 7 (17-20)”) bira generaciju ili facelift. Red s `provjeriti` ima godine koje izvori ne potvrđuju jednako.
 
 ### Automatski deploy
 
