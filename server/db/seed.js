@@ -4,8 +4,9 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { pool, q, primijeniSemu } from './index.js';
-import { KATALOG, KATEGORIJE, DEMO_DIJELOVI, TIPOVI } from './katalog-podaci.js';
+import { pool, q, primijeniSemu, transakcija } from './index.js';
+import { KATEGORIJE, DEMO_DIJELOVI, TIPOVI } from './katalog-podaci.js';
+import { uskladiGeneracije } from '../lib/katalog-generacija.js';
 import { slugify, normOem } from '../lib/util.js';
 
 async function katalog() {
@@ -16,28 +17,9 @@ async function katalog() {
       [naziv, slug, ikona, i]
     );
   }
-  for (const [marka, modeli] of Object.entries(KATALOG)) {
-    const { rows: [m] } = await q(
-      `INSERT INTO marke (naziv, slug) VALUES ($1,$2)
-       ON CONFLICT (slug) DO UPDATE SET naziv = EXCLUDED.naziv RETURNING id`,
-      [marka, slugify(marka)]
-    );
-    for (const [model, gens] of Object.entries(modeli)) {
-      const { rows: [mo] } = await q(
-        `INSERT INTO modeli (marka_id, naziv, slug) VALUES ($1,$2,$3)
-         ON CONFLICT (marka_id, slug) DO UPDATE SET naziv = EXCLUDED.naziv RETURNING id`,
-        [m.id, model, slugify(model)]
-      );
-      for (const [naziv, kod, od, doG] of gens) {
-        await q(
-          `INSERT INTO generacije (model_id, naziv, kod, od_god, do_god, slug) VALUES ($1,$2,$3,$4,$5,$6)
-           ON CONFLICT (model_id, slug) DO UPDATE SET naziv = EXCLUDED.naziv, kod = EXCLUDED.kod,
-             od_god = EXCLUDED.od_god, do_god = EXCLUDED.do_god`,
-          [mo.id, naziv, kod, od, doG, slugify(`${naziv}-${od}-${doG}`)]
-        );
-      }
-    }
-  }
+  // Marke, modeli i generacije s faceliftovima iz db/katalog-generacije.json (ništa se ne briše)
+  const rez = await transakcija((db) => uskladiGeneracije(db));
+  console.log(`✓ Generacije: ${rez.novih} novih, ${rez.azuriranih} ažuriranih, ${rez.modela} novih modela, ${rez.preimenovanih_modela} preimenovanih modela`);
   // Tipovi s težinom: dodaje samo nove, ne gazi ono što je admin izmijenio
   for (const [naziv, kat, kg, kljucne] of TIPOVI) {
     await q(
@@ -114,7 +96,7 @@ async function demo() {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,1)`,
         [otpad.id, `DEMO-${i}`, g.marka_id, g.id, k.id, naziv, oem, normOem(oem),
          rnd(['A', 'A', 'B', 'B', 'B', 'C']), izmedju(60, 320) * 1000,
-         izmedju(g.od_god, Math.min(g.do_god, 2025)), rnd(['Dizel', 'Benzin']), izmedju(2, 120) * 10]
+         izmedju(g.od_god, Math.max(g.od_god, Math.min(g.do_god ?? 2025, 2025))), rnd(['Dizel', 'Benzin']), izmedju(2, 120) * 10]
       );
     }
   }

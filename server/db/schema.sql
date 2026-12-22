@@ -337,3 +337,7 @@ CREATE INDEX IF NOT EXISTS idx_ponuda_novo ON dijelovi (kreiran DESC, id DESC)
   INCLUDE (otpad_id, izdvojen_do) WHERE status = 'aktivan' AND kolicina > 0;
 CREATE INDEX IF NOT EXISTS idx_ponuda_izdvojeni ON dijelovi (izdvojen_do)
   WHERE status = 'aktivan' AND kolicina > 0 AND izdvojen_do IS NOT NULL;
+
+-- Nazivi modela u programima otpada ("Golf 7") za uparivanje dijela s generacijom; "provjeriti" = godine sa samo jednog izvora
+ALTER TABLE generacije ADD COLUMN IF NOT EXISTS nazivi_izvora TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE generacije ADD COLUMN IF NOT EXISTS provjeriti BOOLEAN NOT NULL DEFAULT false;

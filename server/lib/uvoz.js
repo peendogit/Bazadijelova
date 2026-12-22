@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { slugify, normOem } from './util.js';
 import { stanjePaketa } from './paket.js';
 import { ucitajTipove, nadjiTip } from './tipovi.js';
+import { nadjiMarku as nadjiMarkuUKatalogu, indeksNaziva, nadjiPoNazivuIzvora } from './generacije.js';
 
 // Prihvata različite nazive kolona
 const ALIASI = {
@@ -84,28 +85,21 @@ export function parsirajCsv(tekst) {
 async function ucitajKatalog(db) {
   // redom, ne paralelno: unutar transakcije je jedna konekcija
   const { rows: marke } = await db.query('SELECT id, naziv, slug FROM marke');
-  const { rows: gens } = await db.query(`SELECT g.id, g.naziv, g.kod, g.od_god, g.do_god, mo.naziv model, mo.marka_id
+  const { rows: gens } = await db.query(`SELECT g.id, g.naziv, g.kod, g.od_god, g.do_god, g.nazivi_izvora, mo.naziv model, mo.marka_id
               FROM generacije g JOIN modeli mo ON mo.id = g.model_id`);
   const { rows: kats } = await db.query('SELECT id, naziv, slug FROM kategorije');
-  return { marke, gens, kats };
+  return { marke, gens, kats, nazivi: indeksNaziva(gens) };
 }
 
-// Skraćenice i drugačiji nazivi marki: "VW" je Volkswagen itd.
-const ALIJASI_MARKI = {
-  vw: 'volkswagen', 'volks-wagen': 'volkswagen', folksvagen: 'volkswagen',
-  mercedes: 'mercedes-benz', mb: 'mercedes-benz', merc: 'mercedes-benz', 'mercedes-bens': 'mercedes-benz',
-  sk: 'skoda', citroen: 'citroen', 'bmw-mini': 'bmw', pezo: 'peugeot', reno: 'renault', sitroen: 'citroen',
-};
-
 function nadjiMarku(kat, ime) {
-  if (!ime) return null;
-  let s = slugify(ime);
-  s = ALIJASI_MARKI[s] || s;
-  return kat.marke.find((m) => m.slug === s || s.startsWith(m.slug) || m.slug.startsWith(s)) || null;
+  return nadjiMarkuUKatalogu(kat.marke, ime);
 }
 
 function nadjiGeneraciju(kat, markaId, r) {
   if (!markaId) return null;
+  // Prvo naziv iz programa otpada ("Golf 7") i godine vozila ("(17-20)" → Golf VII facelift)
+  const poNazivu = nadjiPoNazivuIzvora(kat.nazivi, markaId, r);
+  if (poNazivu !== undefined) return poNazivu;
   const godina = parseInt(r.godiste, 10);
   let kandidati = kat.gens.filter((g) => g.marka_id === markaId);
   if (!r.model && !r.generacija) return null;
@@ -126,7 +120,7 @@ function nadjiGeneraciju(kat, markaId, r) {
     else return null;
   }
   if (Number.isFinite(godina)) {
-    const poGodini = kandidati.filter((g) => godina >= g.od_god && godina <= g.do_god);
+    const poGodini = kandidati.filter((g) => godina >= (g.od_god ?? 0) && godina <= (g.do_god ?? 9999));
     if (poGodini.length) kandidati = poGodini;
   }
   if (kandidati.length === 1) return kandidati[0].id;

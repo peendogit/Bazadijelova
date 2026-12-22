@@ -63,8 +63,8 @@ async function podaci(putanja) {
       FROM generacije g JOIN modeli mo ON mo.id = g.model_id JOIN marke m ON m.id = mo.marka_id WHERE g.id = $1`, [int(m[1])]);
     if (!g) return { status: 404, naslov: 'Vozilo ne postoji' };
     return {
-      naslov: `${g.marka} ${g.naziv} (${g.od_god}-${g.do_god}) polovni dijelovi`,
-      opis: `${g.broj} polovnih dijelova za ${g.marka} ${g.naziv} ${g.od_god}-${g.do_god}: motor, mjenjač, karoserija, svjetla, elektrika. Ponuda više otpada na jednom mjestu.`,
+      naslov: `${g.marka} ${g.naziv} (${g.od_god}-${g.do_god ?? ''}) polovni dijelovi`,
+      opis: `${g.broj} polovnih dijelova za ${g.marka} ${g.naziv} ${g.od_god}-${g.do_god ?? ''}: motor, mjenjač, karoserija, svjetla, elektrika. Ponuda više otpada na jednom mjestu.`,
     };
   }
   if ((m = putanja.match(/^\/otpad\/([a-z0-9-]+)/))) {
