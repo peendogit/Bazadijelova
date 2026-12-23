@@ -4,12 +4,20 @@
 // Kvačice i velika slova nisu bitna, pretraga ih izjednačava.
 // Naziv koji već pripada drugom tipu se preskače, da se tipovi ne pomiješaju.
 // Kad mijenjaš listu, podigni SINONIMI_VERZIJA da se dopuna jednom primijeni na postojeću bazu.
-export const SINONIMI_VERZIJA = 2;
+// Verzija 2 je izašla s praznom listom UKLONI (greška), pa skidanje ide u verziji 3.
+export const SINONIMI_VERZIJA = 3;
 
 // Opšti tipovi bez strane (Branik, Amortizer...) nemaju zamjenske nazive: dio je uvijek prednji ili zadnji.
 // Nino 23.12.2026: „Branik ne postoji, imamo prednji branik i zadnji branik.“
 // Ovi nazivi su u verziji 1 bili dodani opštem tipu, pa ih verzija 2 skida s njega (sam tip ostaje).
 export const UKLONI = [
+  ['Branik', 'Branici', 'Odbojnik', 'Bamper'],
+  ['Amortizer', 'Amortizeri', 'Amortiser'],
+  ['Opruga', 'Opruge', 'Feder', 'Federa', 'Spiralna opruga'],
+  ['Glavčina', 'Rukavac', 'Rukavac točka', 'Nosač točka', 'Glavčina točka', 'Nosač glavčine'],
+  ['Kliješta kočiona', 'Kočiona kliješta', 'Kliješta', 'Klešta', 'Kočiona klešta', 'Kočno sedlo', 'Čeljust kočnice'],
+  ['Poluosovina', 'Poluosovine', 'Homokinetika', 'Homokinetički zglob', 'Pogonska osovina', 'Pogonsko vratilo'],
+  ['Pojas', 'Pojasevi', 'Sigurnosni pojas'],
 ];
 
 export const SINONIMI = [
