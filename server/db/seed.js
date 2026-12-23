@@ -31,9 +31,12 @@ async function katalog() {
 }
 
 async function admin() {
-  const email = process.env.ADMIN_EMAIL || 'admin@bazadijelova.com';
-  const lozinka = process.env.ADMIN_LOZINKA || 'promijeni-me';
-  const hash = await bcrypt.hash(lozinka, 10);
+  const email = process.env.ADMIN_EMAIL?.trim();
+  const lozinka = process.env.ADMIN_LOZINKA;
+  if (!email || !lozinka) return;
+  if ((await q('SELECT 1 FROM korisnici WHERE lower(email)=lower($1)', [email])).rowCount) return;
+  if (lozinka.length < 12 || Buffer.byteLength(lozinka) > 72) throw new Error('Provjerite dužinu administratorske lozinke.');
+  const hash = await bcrypt.hash(lozinka, 12);
   const { rowCount } = await q(
     `INSERT INTO korisnici (email, lozinka_hash, ime, uloga) VALUES ($1,$2,'Administrator','admin')
      ON CONFLICT (email) DO NOTHING`,
@@ -56,7 +59,7 @@ async function demo() {
     `SELECT g.id, g.od_god, g.do_god, mo.marka_id FROM generacije g JOIN modeli mo ON mo.id = g.model_id`
   );
   const { rows: kats } = await q(`SELECT id, slug FROM kategorije`);
-  const lozinka = await bcrypt.hash('demo1234', 10);
+  const lozinka = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
 
   for (const o of DEMO_OTPADI) {
     const slug = slugify(o.naziv);
@@ -108,7 +111,7 @@ async function demo() {
   // demo dijelovima dodijeli tip po nazivu
   const { prepoznajTipove } = await import('../lib/tipovi.js');
   await prepoznajTipove();
-  console.log('✓ Demo otpadi, dijelovi, kupac@demo.ba i admin@demo.ba (lozinka za demo naloge: demo1234)');
+  console.log('✓ Demo podaci upisani');
 }
 
 try {

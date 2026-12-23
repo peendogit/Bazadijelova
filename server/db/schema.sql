@@ -354,3 +354,23 @@ ALTER TABLE generacije ADD COLUMN IF NOT EXISTS rucno BOOLEAN NOT NULL DEFAULT f
 ALTER TABLE generacije ADD COLUMN IF NOT EXISTS kljuc_liste TEXT;
 -- Marke, modeli i generacije koje je admin obrisao: seed ih ne vraća.
 CREATE TABLE IF NOT EXISTS katalog_iskljuceno (kljuc TEXT PRIMARY KEY, kreiran TIMESTAMPTZ DEFAULT NOW());
+
+-- Novi otpadi mogu pripremiti ponudu prije prvog odobrenja.
+ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS ceka_odobrenje boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS sesije (
+  id uuid PRIMARY KEY,
+  korisnik_id integer NOT NULL REFERENCES korisnici(id) ON DELETE CASCADE,
+  istice timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sesije_korisnik ON sesije(korisnik_id);
+CREATE INDEX IF NOT EXISTS sesije_istek ON sesije(istice);
+
+CREATE TABLE IF NOT EXISTS admin_dnevnik (
+  id bigserial PRIMARY KEY,
+  vrijeme timestamptz NOT NULL DEFAULT now(),
+  admin_id integer NOT NULL,
+  radnja text NOT NULL,
+  status integer
+);
+CREATE INDEX IF NOT EXISTS admin_dnevnik_vrijeme ON admin_dnevnik(vrijeme);

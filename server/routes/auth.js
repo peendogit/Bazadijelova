@@ -3,24 +3,29 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { q, transakcija } from '../db/index.js';
 import { asyncH, slugify } from '../lib/util.js';
-import { potpisi, prijavljen } from '../lib/auth.js';
+import { prijave, registracije } from '../lib/sigurnost.js';
+import { otvoriSesiju, odjavi, opcionalno, prijavljen, demoEmail, demoUkljucen } from '../lib/auth.js';
 import { obavijestiAdmina } from '../lib/telegram.js';
 
 const r = Router();
 
-const demoEmail = email => String(email).trim().toLowerCase().endsWith('@demo.ba');
+r.use((_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+r.post('/odjava', asyncH(odjavi));
 const vlasnik = k => k.uloga === 'admin' && !demoEmail(k.email)
   && k.email.toLowerCase() === process.env.ADMIN_EMAIL?.trim().toLowerCase();
-const demoDostupan = (k, demoDo) => process.env.DEMO_PRIJAVA === '1'
+const demoDostupan = (k, demoDo) => demoUkljucen()
   && (vlasnik(k) || (demoEmail(k.email) && demoDo > Date.now() / 1000));
 
 const javniKorisnik = (k, demoDo = null) => ({ mozeDemo: demoDostupan(k, demoDo), id: k.id, email: k.email, ime: k.ime, telefon: k.telefon, uloga: k.uloga, otpad_id: k.otpad_id });
 
 // Registracija kupca ili otpada. Otpad čeka odobrenje admina prije nego što se dijelovi vide javno.
-r.post('/registracija', asyncH(async (req, res) => {
+r.post('/registracija', registracije, asyncH(async (req, res) => {
   const { email, lozinka, ime, telefon, tip, otpad } = req.body || {};
   if (typeof email !== 'string' || demoEmail(email) || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ greska: 'Unesite ispravan email.' });
-  if (!lozinka || lozinka.length < 6) return res.status(400).json({ greska: 'Lozinka mora imati bar 6 znakova.' });
+  if (typeof lozinka !== 'string' || lozinka.length < 6) return res.status(400).json({ greska: 'Lozinka mora imati bar 6 znakova.' });
   const { rows: [postoji] } = await q(`SELECT id FROM korisnici WHERE lower(email) = lower($1)`, [email]);
   if (postoji) return res.status(409).json({ greska: 'Nalog sa ovim emailom već postoji.' });
   const hash = await bcrypt.hash(lozinka, 10);
@@ -34,8 +39,8 @@ r.post('/registracija', asyncH(async (req, res) => {
       const { rows: [zauzet] } = await db.query(`SELECT 1 FROM otpadi WHERE slug = $1`, [slug]);
       if (zauzet) slug = `${slug}-${crypto.randomBytes(2).toString('hex')}`;
       const { rows: [o] } = await db.query(
-        `INSERT INTO otpadi (naziv, slug, grad, adresa, telefon, email, api_kljuc)
-         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        `INSERT INTO otpadi (naziv, slug, grad, adresa, telefon, email, api_kljuc, ceka_odobrenje)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,true) RETURNING id`,
         [otpad.naziv, slug, otpad.grad, otpad.adresa || null, telefon || null, email,
          crypto.randomBytes(24).toString('hex')]
       );
@@ -51,27 +56,26 @@ r.post('/registracija', asyncH(async (req, res) => {
   });
   if (korisnik.uloga === 'otpad')
     obavijestiAdmina(`🏭 Novi otpad čeka odobrenje: <b>${String(otpad.naziv).replace(/[<>&]/g, '')}</b>, ${String(otpad.grad).replace(/[<>&]/g, '')}\n📞 ${telefon || '-'}`);
-  res.json({ token: potpisi(korisnik), korisnik: javniKorisnik(korisnik) });
+  await otvoriSesiju(req, res, korisnik);
+  res.json({ korisnik: javniKorisnik(korisnik) });
 }));
 
-r.post('/prijava', asyncH(async (req, res) => {
+r.post('/prijava', prijave, asyncH(async (req, res) => {
   const { email, lozinka } = req.body || {};
-  const { rows: [k] } = await q(`SELECT * FROM korisnici WHERE lower(email) = lower($1)`, [email || '']);
-  if (!k || demoEmail(k.email) || !(await bcrypt.compare(lozinka || '', k.lozinka_hash)))
+  const adresa = typeof email === 'string' ? email.trim() : '';
+  const { rows: [k] } = await q(`SELECT k.* FROM korisnici k LEFT JOIN otpadi o ON o.id=k.otpad_id
+    WHERE lower(k.email) = lower($1) AND (k.uloga <> 'otpad' OR o.odobren OR o.ceka_odobrenje)`, [adresa]);
+  if (!k || demoEmail(k.email) || typeof lozinka !== 'string' || !(await bcrypt.compare(lozinka, k.lozinka_hash)))
     return res.status(401).json({ greska: 'Pogrešan email ili lozinka.' });
-  res.json({ token: potpisi(k), korisnik: javniKorisnik(k) });
+  await otvoriSesiju(req, res, k);
+  res.json({ korisnik: javniKorisnik(k) });
 }));
 
-// Stari tokeni nisu razlikovali javne demo sesije od redovnih prijava.
-r.use('/demo', (_req, res, next) => {
-  res.set('Cache-Control', 'private, no-store');
-  next();
-}, prijavljen, asyncH(async (req, res, next) => {
-  const { rows: [k] } = await q('SELECT email, uloga FROM korisnici WHERE id = $1', [req.korisnik.id]);
-  if (!k || !demoDostupan(k, req.korisnik.demoDo))
+r.use('/demo', prijavljen, (req, res, next) => {
+  if (!demoDostupan(req.korisnik, req.korisnik.demoDo))
     return res.status(403).json({ greska: 'Nemate pristup.' });
   next();
-}));
+});
 
 r.get('/demo', asyncH(async (_req, res) => {
   const { rows } = await q(`
@@ -88,13 +92,17 @@ r.post('/demo', asyncH(async (req, res) => {
   if (!k) return res.status(404).json({ greska: 'Demo nalog ne postoji. Pokreni npm run seed:demo.' });
   // Promjena demo uloge ne produžava sesiju.
   const demoDo = req.korisnik.demoDo || Math.floor(Date.now() / 1000) + 3600;
-  res.json({ token: potpisi(k, demoDo), korisnik: javniKorisnik(k, demoDo) });
+  await otvoriSesiju(req, res, k, demoDo);
+  res.json({ korisnik: javniKorisnik(k, demoDo) });
 }));
 
-r.get('/ja', prijavljen, asyncH(async (req, res) => {
-  const { rows: [k] } = await q(`SELECT * FROM korisnici WHERE id = $1`, [req.korisnik.id]);
-  if (!k) return res.status(401).json({ greska: 'Nalog ne postoji.' });
-  res.json(javniKorisnik(k, req.korisnik.demoDo));
-}));
+r.get('/sesija', opcionalno, (req, res) => {
+  const k = req.korisnik;
+  res.json(k ? javniKorisnik(k, k.demoDo) : null);
+});
+
+r.get('/ja', prijavljen, (req, res) => {
+  res.json(javniKorisnik(req.korisnik, req.korisnik.demoDo));
+});
 
 export default r;

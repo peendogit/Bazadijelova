@@ -25,7 +25,7 @@ export default function DemoPrijava({ kompaktno, onGotovo }) {
   async function udji(email) {
     try {
       const r = await api('/auth/demo', { metoda: 'POST', tijelo: { email } });
-      prijava(r.token, r.korisnik);
+      prijava(r.korisnik);
       obavijest(`Prijavljen: ${r.korisnik.ime || r.korisnik.email}`);
       onGotovo?.();
       nav(pocetnaZa(r.korisnik), { replace: true });

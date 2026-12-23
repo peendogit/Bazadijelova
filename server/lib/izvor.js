@@ -133,7 +133,7 @@ export function pokreniSinhronizaciju() {
     if (radi) return;
     radi = true;
     try {
-      const { rows } = await q(`SELECT id, naziv FROM otpadi WHERE izvor_url IS NOT NULL AND izvor_kljuc IS NOT NULL`);
+      const { rows } = await q(`SELECT id, naziv FROM otpadi WHERE (odobren OR ceka_odobrenje) AND izvor_url IS NOT NULL AND izvor_kljuc IS NOT NULL`);
       for (const o of rows) {
         try {
           if (uToku.has(o.id)) continue; // ručno pokrenuta još radi

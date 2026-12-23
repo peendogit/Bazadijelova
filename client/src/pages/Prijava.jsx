@@ -17,7 +17,7 @@ export function Prijava() {
     e.preventDefault(); setGreska('');
     try {
       const r = await api('/auth/prijava', { metoda: 'POST', tijelo: { email, lozinka } });
-      prijava(r.token, r.korisnik);
+      prijava(r.korisnik);
       nav(sp.get('nazad') || pocetnaZa(r.korisnik));
     } catch (err) { setGreska(err.message); }
   }
@@ -56,7 +56,7 @@ export function Registracija() {
         metoda: 'POST',
         tijelo: { ...f, tip, otpad: tip === 'otpad' ? { naziv: f.naziv, grad: f.grad, adresa: f.adresa } : undefined },
       });
-      prijava(r.token, r.korisnik);
+      prijava(r.korisnik);
       nav(pocetnaZa(r.korisnik));
     } catch (err) { setGreska(err.message); }
   }

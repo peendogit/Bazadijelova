@@ -44,19 +44,22 @@ export function Provider({ children }) {
   useEffect(() => { api('/postavke').then(setPostavke).catch(() => {}); }, []);
 
   useEffect(() => {
-    let t = null;
-    try { t = localStorage.getItem('bd_token'); } catch { /* */ }
-    if (!t) { setUcitan(true); return; }
-    api('/auth/ja').then(setKorisnik).catch(() => odjava()).finally(() => setUcitan(true));
+    try { localStorage.removeItem('bd_token'); } catch { /* privatni režim */ }
+    let aktivno = true;
+    const istek = () => setKorisnik(null);
+    window.addEventListener('bd-istek', istek);
+    api('/auth/sesija').then(k => { if (aktivno) setKorisnik(k); })
+      .catch(() => {}).finally(() => { if (aktivno) setUcitan(true); });
+    return () => { aktivno = false; window.removeEventListener('bd-istek', istek); };
   }, []);
 
-  const prijava = (token, k) => {
-    try { localStorage.setItem('bd_token', token); } catch { /* */ }
-    setKorisnik(k);
-  };
-  const odjava = () => {
-    try { localStorage.removeItem('bd_token'); } catch { /* */ }
-    setKorisnik(null);
+  const prijava = k => setKorisnik(k);
+  const odjava = async () => {
+    try {
+      await api('/auth/odjava', { metoda: 'POST' });
+      setKorisnik(null);
+      return true;
+    } catch { obavijest('Odjava nije uspjela. Pokušajte ponovo.'); return false; }
   };
 
   const obavijest = useCallback((tekst) => {

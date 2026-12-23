@@ -1,3 +1,4 @@
+import Dnevnik from './Dnevnik.jsx';
 import Kontakt from '../components/Kontakt.jsx';
 import JavniTipovi from './JavniTipovi.jsx';
 import AdminUpiti from './AdminUpiti.jsx';
@@ -38,10 +39,10 @@ export default function Admin() {
   return (
     <>
       <h1>Administracija</h1>
-      <div className="tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine'].map((naziv, i) => (
+      <div className="tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
-      {kartica === 1 ? <AdminUpiti /> : kartica === 2 ? <AdminVozila /> : kartica === 3 ? <JavniTipovi /> : kartica === 4 ? <TipoviDijelova /> : <>
+      {kartica === 1 ? <AdminUpiti /> : kartica === 2 ? <AdminVozila /> : kartica === 3 ? <JavniTipovi /> : kartica === 4 ? <TipoviDijelova /> : kartica === 5 ? <Dnevnik /> : <>
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
           <div className="brojke">
@@ -77,9 +78,9 @@ export default function Admin() {
                     {o.izvor_greska && <div className="tiho" title={o.izvor_greska}>greška programa</div>}
                   </td>
                   <td>
-                    {o.odobren
-                      ? <button className="dugme opasno malo" onClick={() => confirm(`Sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Sakrij</button>
-                      : <button className="dugme malo" onClick={() => odobri(o, true)}>Odobri</button>}
+                    {!o.odobren && <button className="dugme malo" onClick={() => odobri(o, true)}>{o.ceka_odobrenje ? 'Odobri' : 'Odblokiraj'}</button>}
+                    {(o.odobren || o.ceka_odobrenje) &&
+                      <button className="dugme opasno malo" onClick={() => confirm(`Blokirati pristup i sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Blokiraj</button>}
                   </td>
                 </tr>
               ))}

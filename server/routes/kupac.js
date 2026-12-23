@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { q, transakcija } from '../db/index.js';
 import { asyncH, int, normOem } from '../lib/util.js';
+import { upiti, narudzbe } from '../lib/sigurnost.js';
 import { opcionalno, prijavljen } from '../lib/auth.js';
 import crypto from 'crypto';
 import { izracunaj, TEZINA } from '../lib/postarina.js';
@@ -14,7 +15,7 @@ const token = () => crypto.randomBytes(12).toString('base64url');
 const r = Router();
 
 // Pitanje otpadu o konkretnom dijelu (ili općenito otpadu)
-r.post('/upiti', opcionalno, asyncH(async (req, res) => {
+r.post('/upiti', upiti, opcionalno, asyncH(async (req, res) => {
   const { dio_id, otpad_id, ime, telefon, email, poruka } = req.body || {};
   if (!ime || !poruka) return res.status(400).json({ greska: 'Unesite ime i poruku.' });
   if (!telefon && !email) return res.status(400).json({ greska: 'Ostavite telefon ili email da vam otpad može odgovoriti.' });
@@ -39,7 +40,7 @@ r.post('/upiti', opcionalno, asyncH(async (req, res) => {
 }));
 
 // Narudžba iz korpe: stavke se razdvoje po otpadu, svaki otpad dobije svoju narudžbu.
-r.post('/narudzbe', opcionalno, asyncH(async (req, res) => {
+r.post('/narudzbe', narudzbe, opcionalno, asyncH(async (req, res) => {
   const { stavke, ime, telefon, email, adresa, grad, nacin, napomena, kuriri } = req.body || {};
   const ids = [...new Set((stavke || []).map((s) => int(s)).filter(Boolean))];
   if (!ids.length) return res.status(400).json({ greska: 'Korpa je prazna.' });
@@ -150,7 +151,7 @@ r.post('/ocjena/:token', asyncH(async (req, res) => {
 
 // ---------- Tražim dio ----------
 
-r.post('/zahtjevi', opcionalno, asyncH(async (req, res) => {
+r.post('/zahtjevi', upiti, opcionalno, asyncH(async (req, res) => {
   const b = req.body || {};
   if (!b.naziv || !b.ime) return res.status(400).json({ greska: 'Unesite koji dio tražite i vaše ime.' });
   if (!b.telefon && !b.email) return res.status(400).json({ greska: 'Ostavite telefon ili email da vas otpadi mogu kontaktirati.' });

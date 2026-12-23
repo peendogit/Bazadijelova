@@ -9,6 +9,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { q, transakcija } from '../db/index.js';
 import { asyncH, int, normOem } from '../lib/util.js';
+import { dnevnik } from '../lib/dnevnik.js';
 import { uloga } from '../lib/auth.js';
 import { parsirajCsv, uveziDijelove } from '../lib/uvoz.js';
 import { stanjePaketa, POSTAVKE } from '../lib/paket.js';
@@ -19,7 +20,7 @@ import { ucitajTipove, nadjiTip } from '../lib/tipovi.js';
 import { VIDLJIV, ZIVO_SATI, SAMO_ZIVI } from '../lib/zivo.js';
 
 const r = Router();
-r.use(uloga('otpad', 'admin'));
+r.use(uloga('otpad', 'admin'), dnevnik);
 
 // Admin može raditi u ime otpada preko ?otpad=ID
 const otpadId = (req) => (req.korisnik.uloga === 'admin' ? int(req.query.otpad) : req.korisnik.otpad_id);

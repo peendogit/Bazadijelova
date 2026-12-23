@@ -82,9 +82,10 @@ Svakih 5 minuta provjerava GitHub i, ako ima novog koda, gradi i restartuje apli
 
 ## Nalozi
 
-- **Admin:** email i lozinka iz `server/.env` (`ADMIN_EMAIL`, `ADMIN_LOZINKA`).
+- **Admin** se kreira prilikom prvog pokretanja `npm run seed` uz `ADMIN_EMAIL` i `ADMIN_LOZINKA`. Za promjenu lozinke postojećeg administratora iz direktorija `server` pokreni `bash scripts/admin-lozinka.sh`. Skripta traži skriveni unos, odjavljuje administratorske sesije, uklanja početnu lozinku iz `.env` i isključuje demo prijavu.
 - **Otpadi** se registruju sami na `/registracija?tip=otpad`, a admin ih odobrava u `/admin`.
-- Demo nalozi iz `seed:demo` dostupni su u meniju nakon prijave administratora iz `ADMIN_EMAIL` uz `DEMO_PRIJAVA=1`. Demo sesija traje do sat vremena i koristi stvarnu bazu. Za povratak na vlasnički nalog odjavi se i ponovo prijavi.
+- Demo prijava je u produkciji isključena. U razvojnom okruženju uz `DEMO_PRIJAVA=1` vlasnik iz `ADMIN_EMAIL` može preći na demo nalog iz menija na najviše jedan sat.
+- Produkcija zahtijeva `JWT_SECRET`. Sesija traje do 8 sati za administratora, 24 sata za otpad i 7 dana za kupca. U panelu je dostupan dnevnik administracije.
 
 ## Uvoz iz drugog programa (API)
 

@@ -2,6 +2,8 @@ import 'dotenv/config';
 import { pokreniKatalog } from './lib/javni-tipovi.js';
 import express from 'express';
 import cors from 'cors';
+import { postaviZastitu } from './lib/sigurnost.js';
+import { provjeriKonfiguraciju } from './lib/auth.js';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -25,12 +27,13 @@ const PORT = process.env.PORT || 3004;
 const app = express();
 
 app.set('trust proxy', 1);
-app.use(cors());
+provjeriKonfiguraciju();
+postaviZastitu(app);
 app.use(express.json({ limit: '25mb' }));
 
 app.get('/api/zdravlje', (_req, res) => res.json({ ok: true, kurs_eur: KURS_EUR }));
 app.use('/api/auth', auth);
-app.use('/api/uvoz', apiUvoz);
+app.use('/api/uvoz', cors(), apiUvoz);
 app.use('/api/moj-otpad', otpad);
 app.use('/api/admin', admin);
 app.use('/api', kupac);
@@ -69,7 +72,7 @@ if (fs.existsSync(DIST)) {
 // Greške
 app.use((err, _req, res, _next) => {
   const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : 500);
-  if (status >= 500) console.error(err);
+  if (status >= 500) console.error('Greška na serveru', err.name, err.code || status);
   res.status(status).json({
     greska: status >= 500 ? 'Greška na serveru. Pokušajte ponovo.' : err.message,
     ...(err.nedostupni ? { nedostupni: err.nedostupni } : {}),
@@ -77,6 +80,11 @@ app.use((err, _req, res, _next) => {
 });
 
 await primijeniSemu();
+async function ocistiSesije() {
+  await q('DELETE FROM sesije WHERE istice <= now()');
+  await q("DELETE FROM admin_dnevnik WHERE vrijeme < now() - interval '180 days'");
+}
+setInterval(() => ocistiSesije().catch(() => console.error('Čišćenje sesija nije uspjelo.')), 3600000).unref();
 await transakcija(pokreniKatalog);
 app.listen(PORT, () => console.log(`bazadijelova radi na portu ${PORT}`));
 dopuniSpecifikacije(q).catch(e => console.error('Specifikacije:', e.message));

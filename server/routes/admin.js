@@ -2,17 +2,24 @@ import { izmijeniKatalog } from '../lib/javni-tipovi.js';
 import { Router } from 'express';
 import { q, transakcija } from '../db/index.js';
 import { asyncH, int } from '../lib/util.js';
+import { dnevnik } from '../lib/dnevnik.js';
 import { uloga } from '../lib/auth.js';
 import { prepoznajTipove } from '../lib/tipovi.js';
 import { upitaPoOtpadu, upitiOtpada } from '../lib/upiti-admin.js';
 import { izmijeniVozilo, listaMarki, modeliMarke } from '../lib/katalog-admin.js';
 
 const r = Router();
-r.use(uloga('admin'));
+r.use(uloga('admin'), dnevnik);
+
+r.get('/dnevnik', asyncH(async (_req, res) => {
+  const { rows } = await q(`SELECT d.id, d.vrijeme, d.admin_id, k.ime, d.radnja, d.status
+    FROM admin_dnevnik d LEFT JOIN korisnici k ON k.id=d.admin_id ORDER BY d.id DESC LIMIT 100`);
+  res.json(rows);
+}));
 
 r.get('/otpadi', asyncH(async (_req, res) => {
   const { rows } = await q(`
-    SELECT o.id, o.naziv, o.slug, o.grad, o.telefon, o.email, o.odobren, o.kreiran, o.paket, o.paket_do,
+    SELECT o.id, o.naziv, o.slug, o.grad, o.telefon, o.email, o.odobren, o.ceka_odobrenje, o.kreiran, o.paket, o.paket_do,
       (o.telegram_chat_id IS NOT NULL) telegram, (o.izvor_url IS NOT NULL) povezan_program,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.status = 'aktivan') aktivnih,
       (SELECT MAX(kreiran) FROM uvozi u WHERE u.otpad_id = o.id) zadnji_uvoz, o.stanje_potvrdjeno, o.izvor_greska
@@ -23,9 +30,15 @@ r.get('/otpadi', asyncH(async (_req, res) => {
 r.put('/otpadi/:id', asyncH(async (req, res) => {
   const b = req.body || {};
   const { rows: [o] } = await q(
-    `UPDATE otpadi SET odobren = COALESCE($2, odobren), paket = COALESCE($3, paket),
+    `WITH promjena AS (
+     UPDATE otpadi SET odobren = COALESCE($2, odobren),
+       ceka_odobrenje = CASE WHEN $2::boolean IS NULL THEN ceka_odobrenje ELSE false END, paket = COALESCE($3, paket),
        paket_do = CASE WHEN $4::boolean THEN $5::date ELSE paket_do END
-     WHERE id = $1 RETURNING id, naziv, odobren, paket, paket_do`,
+     WHERE id = $1 RETURNING id, naziv, odobren, paket, paket_do
+     ), opoziv AS (
+       DELETE FROM sesije WHERE $2::boolean IS FALSE AND korisnik_id IN
+         (SELECT k.id FROM korisnici k JOIN promjena p ON p.id=k.otpad_id WHERE k.uloga='otpad')
+     ) SELECT * FROM promjena`,
     [int(req.params.id), typeof b.odobren === 'boolean' ? b.odobren : null,
      ['besplatno', 'pro'].includes(b.paket) ? b.paket : null, 'paket_do' in b, b.paket_do || null]);
   res.json(o || {});
@@ -35,7 +48,7 @@ r.get('/statistika', asyncH(async (_req, res) => {
   const { rows: [s] } = await q(`
     SELECT (SELECT COUNT(*)::int FROM dijelovi WHERE status = 'aktivan') aktivnih,
            (SELECT COUNT(*)::int FROM otpadi WHERE odobren) otpada,
-           (SELECT COUNT(*)::int FROM otpadi WHERE NOT odobren) na_cekanju,
+           (SELECT COUNT(*)::int FROM otpadi WHERE ceka_odobrenje) na_cekanju,
            (SELECT COUNT(*)::int FROM korisnici WHERE uloga = 'kupac') kupaca,
            (SELECT COUNT(*)::int FROM narudzbe WHERE kreiran > NOW() - INTERVAL '30 days') narudzbi_30d,
            (SELECT COUNT(*)::int FROM upiti WHERE kreiran > NOW() - INTERVAL '30 days') upita_30d,

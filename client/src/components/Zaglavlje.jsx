@@ -63,7 +63,7 @@ export default function Zaglavlje() {
                 {korisnik.uloga === 'kupac' && <Link replace to="/moj-nalog"><I.Lista width="20" />Moje narudžbe i upiti</Link>}
                 {korisnik.uloga === 'otpad' && <Link replace to="/panel"><I.Postavke width="20" />Panel otpada</Link>}
                 {korisnik.uloga === 'admin' && <Link replace to="/admin"><I.Postavke width="20" />Administracija</Link>}
-                <button className="stavka" onClick={() => { odjava(); nav('/', { replace: true }); }}><I.Izlaz width="20" />Odjava</button>
+                <button className="stavka" onClick={async () => { if (await odjava()) nav('/'); }}><I.Izlaz width="20" />Odjava</button>
               </>
             ) : (
               <>

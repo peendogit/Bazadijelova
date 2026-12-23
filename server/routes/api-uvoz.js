@@ -19,7 +19,7 @@ const r = Router();
 const kljucOtpada = asyncH(async (req, res, next) => {
   const kljuc = req.get('X-Api-Key');
   if (!kljuc) return res.status(401).json({ greska: 'Nedostaje X-Api-Key.' });
-  const { rows: [o] } = await q(`SELECT id FROM otpadi WHERE api_kljuc = $1`, [kljuc]);
+  const { rows: [o] } = await q(`SELECT id FROM otpadi WHERE api_kljuc = $1 AND (odobren OR ceka_odobrenje)`, [kljuc]);
   if (!o) return res.status(401).json({ greska: 'Nevažeći API ključ.' });
   req.otpadId = o.id;
   next();

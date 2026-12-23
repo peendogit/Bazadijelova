@@ -2,14 +2,8 @@ export const KURS_EUR = 1.95583;
 export const SRBIJA = typeof location !== 'undefined' && location.hostname.includes('bazadelova');
 export const IME_SAJTA = SRBIJA ? 'bazadelova' : 'bazadijelova';
 
-function token() {
-  try { return localStorage.getItem('bd_token'); } catch { return null; }
-}
-
 export async function api(putanja, { metoda = 'GET', tijelo, forma, signal } = {}) {
-  const headers = {};
-  const t = token();
-  if (t) headers.Authorization = `Bearer ${t}`;
+  const headers = metoda === 'GET' ? {} : { 'X-BD-App': '1' };
   let body;
   if (forma) body = forma;
   else if (tijelo !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(tijelo); }
@@ -17,6 +11,7 @@ export async function api(putanja, { metoda = 'GET', tijelo, forma, signal } = {
   let data = null;
   try { data = await res.json(); } catch { /* prazan odgovor */ }
   if (!res.ok) {
+    if (res.status === 401 && !putanja.startsWith('/auth/')) window.dispatchEvent(new Event('bd-istek'));
     const e = new Error(data?.greska || `Greška (${res.status})`);
     e.status = res.status;
     e.data = data;
