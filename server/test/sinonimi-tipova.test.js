@@ -110,8 +110,22 @@ test('Opšti tip bez strane gubi zamjenske nazive, prednji i zadnji ih zadrže',
     'Prednji branik': ['Prednji branik', 'Prednji odbojnik', 'Odbojnik prednji'],
     'Zadnji branik': ['Zadnji branik', 'Zadnji odbojnik'],
   });
+  assert.equal(UKLONI.length, 7, 'lista UKLONI ne smije biti prazna');
   for (const [glavni, ...ostali] of UKLONI) {
     const grupa = SINONIMI.find(g => slugify(g[0]) === slugify(glavni));
     for (const n of ostali) assert.ok(!grupa || !grupa.some(x => slugify(x) === slugify(n)), n + ' je i dalje u listi za ' + glavni);
   }
+});
+
+test('Prava lista UKLONI skida nazive s opšteg Branika', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+  await db.exec(`INSERT INTO javni_tipovi (naziv, kljuc, nazivi) VALUES
+    ('Branik', 'branik', ARRAY['Branik','Branici','Odbojnik','Bamper']),
+    ('Glavčina', 'glavcina', ARRAY['Glavčina','Rukavac','Nosač točka'])`);
+  const rez = await db.transaction(tx => dodajSinonime(tx));
+  assert.equal(rez.uklonjeno, 5);
+  const tipovi = Object.fromEntries((await db.query('SELECT naziv, nazivi FROM javni_tipovi')).rows.map(r => [r.naziv, r.nazivi]));
+  assert.deepEqual(tipovi, { 'Branik': ['Branik'], 'Glavčina': ['Glavčina'] });
 });
