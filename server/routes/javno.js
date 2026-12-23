@@ -11,10 +11,13 @@ import { izracunaj, cjenovnik, opcije, TEZINA } from '../lib/postarina.js';
 import { ukljucen as tgUkljucen } from '../lib/telegram.js';
 import { VIDLJIV, ZIV, ZIVO_SATI, SAMO_ZIVI } from '../lib/zivo.js';
 import { zabiljezi, oemIzTeksta, tipIzTeksta } from '../lib/potraznja.js';
+import { normTip } from '../lib/javni-tipovi.js';
 
 const r = Router();
 
 const AKTIVAN = `d.status = 'aktivan' AND d.kolicina > 0`;
+// Izvorni tip dijela (ili naziv kad ga nema) za poređenje s javni_tipovi.nazivi; indeks je u schema.sql
+const TIP_DIJELA = normTip("COALESCE(NULLIF(d.spec->>'tip_izvora', ''), d.naziv)");
 
 // ---------- Katalog ----------
 
@@ -101,11 +104,43 @@ const SPOJEVI = `
   LEFT JOIN modeli mo ON mo.id = g.model_id
   LEFT JOIN kategorije k ON k.id = d.kategorija_id`;
 
+// Riječi koje znače isto u slobodnoj pretrazi (bez kvačica). Svaka riječ traži bilo koju iz svoje grupe.
+// Cijeli nazivi tipova i njihovi zamjenski nazivi su u javni_tipovi (db/sinonimi-tipova.js).
 const sinonimi = [
-  ['far','prednje svjetlo','prednje svetlo'], ['retrovizor','ogledalo'],
-  ['branik','odbojnik'], ['hauba','poklopac motora'],
+  ['far','farovi','prednje svjetlo','prednje svetlo','reflektor'], ['retrovizor','retrovizori','ogledalo','ogledala','spigl'],
+  ['branik','branici','odbojnik','bamper'], ['hauba','poklopac motora','kapa motora'],
   ['lijevi','lijeva','lijevo','levi','leva','levo'], ['desni','desna','desno'],
-  ['mjenjac','menjac'], ['svjetlo','svetlo'], ['vw','volkswagen'],
+  ['prednji','prednja','prednje'], ['zadnji','zadnja','zadnje','straznji','straznja','straznje'],
+  ['mjenjac','menjac','getriba'], ['svjetlo','svetlo','svjetla','svetla'], ['vw','volkswagen'],
+  ['anlaser','alnaser','anlasser','anlazer','elektropokretac','starter'], ['alternator','dinamo'],
+  ['brizgaljka','brizgaljke','dizna','dizne','injektor','injektori','brizgalica'],
+  ['turbina','turbo','turbopunjac','turbokompresor'], ['interkuler','intercooler','interkuller'],
+  ['hladnjak','ladnjak','radijator'], ['maglenka','magljenka','maglenke','magljenke','svjetlo za maglu','svetlo za maglu'],
+  ['zmigavac','migavac','zmigavci','migavci','blinker','pokazivac smjera','pokazivac pravca'],
+  ['stop','stop svjetlo','stop svetlo','stop lampa','zadnje svjetlo','zadnje svetlo'],
+  ['lampa','lampe','far','svjetlo','svetlo','stop'],
+  ['sofersajbna','sofersajba','vjetrobran','vetrobran','prednje staklo','prednja sajba'],
+  ['kvacilo','kvacila','kuplung','spojka'], ['zamajac','dvomaseni','dvomasa'],
+  ['sjediste','sjedista','sediste','sedista','sjedalo','sedalo'],
+  ['klijesta','kljesta','klesta'], ['kocioni','kocni','kocnice','kocnica'],
+  ['cijev','cijevi','cev','cevi'], ['crijevo','crijeva','crevo','creva'], ['mjerac','merac'],
+  ['tapacir','tapacirung','obloga'], ['felga','felge','felna','felne','naplatak'], ['guma','gume','pneumatik'],
+  ['akumulator','baterija','akumlator'], ['kardan','kardansko','kardanska'], ['blatobran','blatobrani','krilo'],
+  ['kilometar sat','instrumenti','brzinomjer','brzinomer'], ['armatura','instrument tabla','armaturna'],
+  ['airbag','erbag','airbeg','zracni jastuk','vazdusni jastuk'], ['grijac','grejac','grijanje','grejanje','kalorifer'],
+  ['ventilator','propeler','puhalo'], ['klima','klime','klimu'], ['klapna','leptir gasa','klapna gasa'],
+  ['bobina','bombina','bobine','kalem paljenja'], ['lambda','lamda','lambda sonda'],
+  ['protokomjer','protokomer','mjerac protoka','merac protoka'], ['rame','ramenjaca','ramenjak','trokut','vilica'],
+  ['glavcina','glavcine','rukavac'], ['poluosovina','poluosovine','homokinetika','homokineticki'],
+  ['gepek','gepeka','prtljaznik','prtljaznika','peta vrata'], ['xenon','ksenon'], ['kvaka','kvake','steka','rucka vrata'],
+  ['suspleh','susplah','zastita motora'], ['pdc','parking senzor','senzor parkiranja','parkirni senzor'],
+  ['dpf','fap','filter cestica'], ['kuka','vucna kuka','vucnica'], ['spaner','zatezac'], ['sarka','sarke','sarnir'],
+  ['patosnice','patosnica','tepisi','tepih'], ['ratkape','ratkapa','radkape'], ['displej','display','ekran'],
+  ['zvucnik','zvucnici'], ['pojacalo','amplifier'], ['kompjuter','komjuter','racunar','ecu'],
+  ['letva','volanska letva'], ['amortizer','amortizeri','amortiser'], ['opruga','opruge','feder','federa'],
+  ['auspuh','ispuh','izduvni','izduv'], ['katalizator','katalizatori'], ['usisna','usisni','usis'],
+  ['bregasta','bregaste','bregasto'], ['radilica','radilice','koljenasto','kolenasto'],
+  ['imobilajzer','imobilizer','imobilizator'], ['plin','lpg','tng','autoplin'], ['tank','rezervoar'],
 ];
 const normalizuj = s => s.toLowerCase().replace(/[čć]/g,'c').replace(/š/g,'s').replace(/ž/g,'z').replace(/đ/g,'dj');
 const bezKvacica = sql => `replace(translate(lower(${sql}), 'čćšž', 'ccsz'), 'đ', 'dj')`;
@@ -174,8 +209,8 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     // Bez izvornog tipa prihvati samo cijeli naziv, nikad procjenu za poštarinu.
     const tip = Number(req.query.tip);
     if (!Number.isInteger(tip) || tip < 1 || tip > 2147483647) uslovi.push('FALSE');
-    else dodaj(`lower(btrim(COALESCE(NULLIF(d.spec->>'tip_izvora', ''), d.naziv))) IN
-      (SELECT lower(btrim(n)) FROM javni_tipovi t CROSS JOIN LATERAL unnest(t.nazivi) AS imena(n)
+    else dodaj(`${TIP_DIJELA} IN
+      (SELECT ${normTip('n')} FROM javni_tipovi t CROSS JOIN LATERAL unnest(t.nazivi) AS imena(n)
        WHERE t.id = ?)`, tip);
   } else if (tekst) {
     const oem = normOem(tekst);
@@ -188,10 +223,17 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     });
     let sql = `(${dijelovi.join(' AND ')})`;
     if (oem.length >= 5 && /\d/.test(oem)) { p.push(`%${oem}%`); sql = `(${sql} OR d.oem_norm LIKE $${p.length})`; }
-    // Sačuvaj pogotke pod izvornim nazivom nakon spajanja ili preimenovanja.
-    const k = p.push(slugify(tekst));
-    sql = `(${sql} OR COALESCE(d.spec->>'tip_izvora', d.naziv) IN
-      (SELECT unnest(nazivi) FROM javni_tipovi WHERE kljuc = $${k}))`;
+    // Cijeli upit koji je naziv ili zamjenski naziv tipa nađe sve dijelove tog tipa,
+    // i pod izvornim nazivom nakon spajanja ili preimenovanja.
+    const kljuc = slugify(tekst);
+    const tipovi = kljuc ? (await q('SELECT id, kljuc, nazivi FROM javni_tipovi', [])).rows
+      .filter(t => t.kljuc === kljuc || t.nazivi.some(n => slugify(n) === kljuc)).map(t => t.id) : [];
+    if (tipovi.length) {
+      const k = p.push(tipovi);
+      sql = `(${sql} OR ${TIP_DIJELA} IN
+        (SELECT ${normTip('n')} FROM javni_tipovi t CROSS JOIN LATERAL unnest(t.nazivi) AS imena(n)
+         WHERE t.id = ANY($${k}::int[])))`;
+    }
     uslovi.push(sql);
   }
   function poInternetId(unos) {

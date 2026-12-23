@@ -22,9 +22,20 @@ export default function JavniTipovi() {
     e.preventDefault();
     cekaj(true);
     try {
-      await api('/admin/javni-tipovi', { metoda: 'POST', tijelo: forma });
+      await api('/admin/javni-tipovi', { metoda: 'POST', tijelo: { id: forma.id, naziv: forma.naziv, spoji: forma.spoji, obrisi: forma.obrisi } });
       zatvori();
       await ucitaj();
+    } catch (err) { prijavi(err.message); }
+    finally { cekaj(false); }
+  }
+  // Dodavanje i uklanjanje jednog zamjenskog naziva odmah se snima, prozor ostaje otvoren.
+  async function sinonim(promjena) {
+    cekaj(true);
+    prijavi('');
+    try {
+      await api('/admin/javni-tipovi', { metoda: 'POST', tijelo: { id: forma.id, ...promjena } });
+      await ucitaj();
+      if (promjena.dodaj != null) otvori(f => ({ ...f, novi: '' }));
     } catch (err) { prijavi(err.message); }
     finally { cekaj(false); }
   }
@@ -63,6 +74,25 @@ export default function JavniTipovi() {
             </select>
           </> : forma.obrisi ? <p>Ukloniti „{forma.naziv}“ i njegove sinonime iz prijedloga? Svi artikli ostaju na sajtu.</p> :
             <label>Naziv tipa<input className="unos" required maxLength={120} value={forma.naziv} onChange={e => otvori({ ...forma, naziv: e.target.value })} /></label>}
+          {forma.id && !spajanje && !forma.obrisi && (() => {
+            const tip = tipovi.find(t => t.id === forma.id);
+            const ostali = (tip?.nazivi || []).filter(n => n !== tip.naziv);
+            return <div style={{ marginTop: 14 }}>
+              <div className="tiho malo">Zamjenski nazivi (pretraga ih tretira kao isti dio)</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '6px 0' }}>
+                {ostali.map(n => <span key={n} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid var(--linija)', borderRadius: 6, padding: '2px 4px 2px 8px' }}>
+                  {n}<button type="button" className="dugme malo obrub" aria-label={'Ukloni ' + n} disabled={radi} onClick={() => sinonim({ ukloni: n })}>×</button>
+                </span>)}
+                {!ostali.length && <span className="tiho malo">Nema.</span>}
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input className="unos" maxLength={120} placeholder="Dodaj naziv, npr. Odbojnik" value={forma.novi || ''}
+                  onChange={e => otvori({ ...forma, novi: e.target.value })}
+                  onKeyDown={e => { if (e.key === 'Enter' && forma.novi?.trim()) { e.preventDefault(); sinonim({ dodaj: forma.novi }); } }} />
+                <button type="button" className="dugme malo obrub" disabled={radi || !forma.novi?.trim()} onClick={() => sinonim({ dodaj: forma.novi })}>Dodaj</button>
+              </div>
+            </div>;
+          })()}
           {upozorenje}
           <button className="dugme puno" disabled={radi} style={{ marginTop: 14 }}>{spajanje ? 'Potvrdi spajanje' : forma.obrisi ? 'Potvrdi uklanjanje' : 'Snimi'}</button>
         </form>

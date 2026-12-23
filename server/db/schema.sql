@@ -328,8 +328,10 @@ CREATE TABLE IF NOT EXISTS javni_tipovi (
 );
 CREATE TABLE IF NOT EXISTS inicijalizacije (naziv TEXT PRIMARY KEY);
 
-CREATE INDEX IF NOT EXISTS idx_dijelovi_javni_tip ON dijelovi
-  (lower(btrim(COALESCE(NULLIF(spec->>'tip_izvora', ''), naziv))))
+-- Tip dijela se poredi bez obzira na velika slova i kvačice (isti izraz kao normTip u lib/javni-tipovi.js).
+DROP INDEX IF EXISTS idx_dijelovi_javni_tip;
+CREATE INDEX IF NOT EXISTS idx_dijelovi_javni_tip_norm ON dijelovi
+  (replace(replace(translate(lower(btrim(COALESCE(NULLIF(spec->>'tip_izvora', ''), naziv))), 'čćšžČĆŠŽ', 'ccszccsz'), 'đ', 'dj'), 'Đ', 'dj'))
   WHERE status = 'aktivan' AND kolicina > 0;
 
 -- Najnoviji oglasi i aktivna izdvajanja čitaju se odvojeno prije spajanja stranice.

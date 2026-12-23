@@ -67,7 +67,7 @@ U produkciji je demo prijava isključena. U razvoju je dostupna samo vlasniku iz
 
 Prijava koristi HttpOnly kolačić i sesiju u bazi. Kod izmjena panela provjeri prava pristupa i odjavu. Novi otpad može pripremiti ponudu dok čeka odobrenje. Blokada prekida sesije i zaustavlja uvoz.
 
-Javne prijedloge za Tip dijela uređuje admin u kartici Tipovi dijelova (javni_tipovi). Uvoz ne dodaje prijedloge. Sačuvaj izvorne nazive za pretragu i strane. Kartica Težine i tipovi_dijelova služe za dostavu.
+Javne prijedloge za Tip dijela uređuje admin u kartici Tipovi dijelova (javni_tipovi). Uvoz ne dodaje prijedloge. Sačuvaj izvorne nazive za pretragu i strane. Kartica Težine i tipovi_dijelova služe za dostavu. Zamjenske nazive (far / prednje svjetlo, branik / odbojnik, anlaser / elektropokretač, ekavica) drži `server/db/sinonimi-tipova.js`; `dodajSinonime` ih jednom po `SINONIMI_VERZIJA` dodaje postojećim tipovima pri pokretanju servera, bez novih tipova i bez naziva koji već pripada drugom tipu. Admin u Uredi dodaje i uklanja pojedinačne nazive. Tip se poredi bez obzira na velika slova i kvačice (`normTip`, indeks `idx_dijelovi_javni_tip_norm`), a slobodan unos koji je cijeli zamjenski naziv nađe sve dijelove tog tipa. Riječi za slobodnu pretragu su u `sinonimi` u `server/routes/javno.js`.
 
 Nazad prvo zatvara otvorenu galeriju, meni ili dijalog, zatim vraća prethodnu stranicu. Provjeri i zatvaranje na × te navigaciju iz menija bez dodatnog koraka.
 
