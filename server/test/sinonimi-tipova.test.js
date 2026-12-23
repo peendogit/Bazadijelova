@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import express from 'express';
 import { pokreniKatalog, dodajSinonime, izmijeniKatalog } from '../lib/javni-tipovi.js';
-import { SINONIMI } from '../db/sinonimi-tipova.js';
+import { SINONIMI, UKLONI } from '../db/sinonimi-tipova.js';
 import { slugify } from '../lib/util.js';
 import { pool } from '../db/index.js';
 import javno from '../routes/javno.js';
@@ -44,9 +44,9 @@ test('Zamjenski nazivi se dodaju jednom, ne diraju druge tipove i nalaze dijelov
     ['Hauba', 'Poklopac motora', 'Kapa motora'],
     ['Nepostojeći tip', 'Nešto'],
   ];
-  const rez = await db.transaction(tx => dodajSinonime(tx, grupe, 'test'));
-  assert.deepEqual(rez, { tipova: 3, naziva: 6 });
-  assert.equal(await db.transaction(tx => dodajSinonime(tx, grupe, 'test')), null);
+  const rez = await db.transaction(tx => dodajSinonime(tx, grupe, 'test', []));
+  assert.deepEqual(rez, { tipova: 3, naziva: 6, uklonjeno: 0 });
+  assert.equal(await db.transaction(tx => dodajSinonime(tx, grupe, 'test', [])), null);
   const tipovi = Object.fromEntries((await db.query('SELECT naziv, nazivi FROM javni_tipovi')).rows.map(r => [r.naziv, r.nazivi]));
   assert.deepEqual(tipovi['Elektropokretač'], ['Elektropokretač', 'Anlaser', 'Starter', 'Elektro pokretač']);
   assert.deepEqual(tipovi['Hauba'], ['Hauba', 'Kapa motora']);
@@ -91,4 +91,27 @@ test('Prava lista se primjenjuje bez greške', async t => {
   const rez = await db.transaction(tx => dodajSinonime(tx));
   assert.equal(rez.tipova, glavni.length);
   assert.ok(rez.naziva > 1000);
+});
+
+test('Opšti tip bez strane gubi zamjenske nazive, prednji i zadnji ih zadrže', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+  await db.exec(`INSERT INTO javni_tipovi (naziv, kljuc, nazivi) VALUES
+    ('Branik', 'branik', ARRAY['Branik','Branici','Odbojnik','Bamper']),
+    ('Prednji branik', 'prednji-branik', ARRAY['Prednji branik','Prednji odbojnik']),
+    ('Zadnji branik', 'zadnji-branik', ARRAY['Zadnji branik'])`);
+  const rez = await db.transaction(tx => dodajSinonime(tx, [['Zadnji branik', 'Zadnji odbojnik'], ['Prednji branik', 'Odbojnik prednji']], 'v2',
+    [['Branik', 'Branik', 'Branici', 'Odbojnik', 'Bamper']]));
+  assert.deepEqual(rez, { tipova: 3, naziva: 2, uklonjeno: 3 });
+  const tipovi = Object.fromEntries((await db.query('SELECT naziv, nazivi FROM javni_tipovi')).rows.map(r => [r.naziv, r.nazivi]));
+  assert.deepEqual(tipovi, {
+    'Branik': ['Branik'],
+    'Prednji branik': ['Prednji branik', 'Prednji odbojnik', 'Odbojnik prednji'],
+    'Zadnji branik': ['Zadnji branik', 'Zadnji odbojnik'],
+  });
+  for (const [glavni, ...ostali] of UKLONI) {
+    const grupa = SINONIMI.find(g => slugify(g[0]) === slugify(glavni));
+    for (const n of ostali) assert.ok(!grupa || !grupa.some(x => slugify(x) === slugify(n)), n + ' je i dalje u listi za ' + glavni);
+  }
 });
