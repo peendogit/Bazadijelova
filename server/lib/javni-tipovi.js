@@ -1,5 +1,10 @@
 import { slugify } from './util.js';
 import { VIDLJIV } from './zivo.js';
+import { SINONIMI, SINONIMI_VERZIJA } from '../db/sinonimi-tipova.js';
+
+// SQL izraz za poređenje naziva tipa bez obzira na velika slova, razmake i kvačice
+export const normTip = (sql) =>
+  `replace(replace(translate(lower(btrim(${sql})), 'čćšžČĆŠŽ', 'ccszccsz'), 'đ', 'dj'), 'Đ', 'dj')`;
 
 // Samo za početni prenos. Dalje nazivima upravlja administrator.
 const isti = new Map([
@@ -34,13 +39,57 @@ export async function pokreniKatalog(db) {
   }
 }
 
-export async function izmijeniKatalog(db, { id, naziv, spoji, obrisi }) {
+// Dopuna zamjenskih naziva iz db/sinonimi-tipova.js, jednom po verziji liste.
+// Ne pravi nove tipove i ne dira naziv koji već pripada drugom tipu.
+export async function dodajSinonime(db, grupe = SINONIMI, verzija = SINONIMI_VERZIJA) {
+  const pocetak = await db.query('INSERT INTO inicijalizacije VALUES ($1) ON CONFLICT DO NOTHING RETURNING naziv',
+    ['javni-tipovi-sinonimi-' + verzija]);
+  if (!pocetak.rows.length) return null;
+  await db.query('LOCK TABLE javni_tipovi IN SHARE ROW EXCLUSIVE MODE');
+  const { rows } = await db.query('SELECT id, naziv, nazivi FROM javni_tipovi ORDER BY id');
+  const vlasnik = new Map();
+  for (const t of rows) for (const n of t.nazivi) if (!vlasnik.has(slugify(n))) vlasnik.set(slugify(n), t);
+  const izmijenjeni = new Set();
+  let naziva = 0;
+  for (const [glavni, ...ostali] of grupe) {
+    const tip = vlasnik.get(slugify(glavni));
+    if (!tip) continue;
+    for (const ime of ostali) {
+      const k = slugify(ime);
+      if (!k || vlasnik.has(k)) continue;
+      tip.nazivi = [...tip.nazivi, ime];
+      vlasnik.set(k, tip);
+      izmijenjeni.add(tip);
+      naziva++;
+    }
+  }
+  for (const t of izmijenjeni) await db.query('UPDATE javni_tipovi SET nazivi=$1 WHERE id=$2', [t.nazivi, t.id]);
+  return { tipova: izmijenjeni.size, naziva };
+}
+
+export async function izmijeniKatalog(db, { id, naziv, spoji, obrisi, dodaj, ukloni }) {
   await db.query('LOCK TABLE javni_tipovi IN SHARE ROW EXCLUSIVE MODE');
   const { rows } = await db.query('SELECT * FROM javni_tipovi');
   const stari = rows.find(t => t.id === id);
   const cilj = rows.find(t => t.id === spoji);
   if ((id != null && !stari) || (spoji != null && (!cilj || !stari || cilj === stari)))
     throw Object.assign(new Error('Provjerite odabrane tipove.'), { status: 400 });
+  if (stari && ukloni != null) {
+    const k = slugify(ukloni);
+    if (k === slugify(stari.naziv)) throw Object.assign(new Error('Glavni naziv se mijenja preko Uredi.'), { status: 400 });
+    await db.query('UPDATE javni_tipovi SET nazivi=$1 WHERE id=$2', [stari.nazivi.filter(n => slugify(n) !== k), id]);
+    return;
+  }
+  if (stari && dodaj != null) {
+    const ime = String(dodaj).trim().replace(/\s+/g, ' ');
+    const k = slugify(ime);
+    if (!k || ime.length > 120) throw Object.assign(new Error('Unesite naziv do 120 znakova.'), { status: 400 });
+    const postoji = rows.find(t => t.nazivi.some(n => slugify(n) === k));
+    if (postoji === stari) return;
+    if (postoji) throw Object.assign(new Error('Naziv već pripada tipu „' + postoji.naziv + '“.'), { status: 409 });
+    await db.query('UPDATE javni_tipovi SET nazivi=$1 WHERE id=$2', [[...stari.nazivi, ime], id]);
+    return;
+  }
   if (obrisi || cilj) {
     if (cilj) await db.query('UPDATE javni_tipovi SET nazivi=$1 WHERE id=$2',
       [[...new Set([...cilj.nazivi, ...stari.nazivi])], cilj.id]);

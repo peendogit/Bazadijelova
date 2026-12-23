@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { pokreniKatalog } from './lib/javni-tipovi.js';
+import { pokreniKatalog, dodajSinonime } from './lib/javni-tipovi.js';
 import express from 'express';
 import cors from 'cors';
 import { postaviZastitu } from './lib/sigurnost.js';
@@ -86,6 +86,8 @@ async function ocistiSesije() {
 }
 setInterval(() => ocistiSesije().catch(() => console.error('Čišćenje sesija nije uspjelo.')), 3600000).unref();
 await transakcija(pokreniKatalog);
+const sinonimi = await transakcija((db) => dodajSinonime(db));
+if (sinonimi) console.log(`Zamjenski nazivi: ${sinonimi.naziva} novih u ${sinonimi.tipova} tipova`);
 app.listen(PORT, () => console.log(`bazadijelova radi na portu ${PORT}`));
 dopuniSpecifikacije(q).catch(e => console.error('Specifikacije:', e.message));
 pokreniPolling();
