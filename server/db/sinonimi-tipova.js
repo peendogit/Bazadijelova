@@ -4,7 +4,13 @@
 // Kvačice i velika slova nisu bitna, pretraga ih izjednačava.
 // Naziv koji već pripada drugom tipu se preskače, da se tipovi ne pomiješaju.
 // Kad mijenjaš listu, podigni SINONIMI_VERZIJA da se dopuna jednom primijeni na postojeću bazu.
-export const SINONIMI_VERZIJA = 1;
+export const SINONIMI_VERZIJA = 2;
+
+// Opšti tipovi bez strane (Branik, Amortizer...) nemaju zamjenske nazive: dio je uvijek prednji ili zadnji.
+// Nino 23.12.2026: „Branik ne postoji, imamo prednji branik i zadnji branik.“
+// Ovi nazivi su u verziji 1 bili dodani opštem tipu, pa ih verzija 2 skida s njega (sam tip ostaje).
+export const UKLONI = [
+];
 
 export const SINONIMI = [
   // motor
@@ -53,9 +59,8 @@ export const SINONIMI = [
   ['Procesor mjenjaca', 'Kompjuter mjenjača', 'Kompjuter menjača', 'Modul mjenjača', 'Modul menjača', 'Upravljačka jedinica mjenjača', 'Mehatronik', 'Mehatronika', 'TCU'],
   ['Wandler vrangler', 'Wandler', 'Vrangler', 'Konverter', 'Pretvarač momenta', 'Hidrodinamički pretvarač'],
   ['Rucica mjenjaca', 'Ručica mjenjača', 'Ručica menjača', 'Palica mjenjača', 'Šaltung', 'Kulisa', 'Kulisa mjenjača', 'Mehanizam mjenjača'],
-  ['Poluosovina', 'Poluosovine', 'Homokinetika', 'Homokinetički zglob', 'Pogonska osovina', 'Pogonsko vratilo'],
-  ['Prednja poluosovina', 'Poluosovina prednja', 'Prednje poluosovine'],
-  ['Zadnja poluosovina', 'Poluosovina zadnja', 'Zadnje poluosovine'],
+  ['Prednja poluosovina', 'Poluosovina prednja', 'Prednje poluosovine', 'Prednja pogonska osovina', 'Prednja homokinetika'],
+  ['Zadnja poluosovina', 'Poluosovina zadnja', 'Zadnje poluosovine', 'Zadnja pogonska osovina'],
   ['Kardan', 'Kardansko vratilo', 'Kardanska osovina', 'Kardan zadnji'],
   ['Kvačilo komplet', 'Kvačilo', 'Kuplung', 'Spojka', 'Kvačilo set'],
   ['Korpa lamela set kvacila', 'Set kvačila', 'Korpa i lamela', 'Korpa kvačila', 'Lamela kvačila', 'Kuplung set'],
@@ -67,9 +72,8 @@ export const SINONIMI = [
 
   // karoserija
   ['Hauba', 'Haube', 'Kapa motora', 'Poklopac haube', 'Prednji poklopac'],
-  ['Branik', 'Branici', 'Odbojnik', 'Bamper'],
-  ['Prednji branik', 'Branik prednji', 'Prednji odbojnik', 'Odbojnik prednji', 'Prednji bamper', 'Branik naprijed', 'Prednji branik komplet'],
-  ['Zadnji branik', 'Branik zadnji', 'Zadnji odbojnik', 'Odbojnik zadnji', 'Zadnji bamper', 'Stražnji branik', 'Branik straga'],
+  ['Prednji branik', 'Branik prednji', 'Prednji odbojnik', 'Odbojnik prednji', 'Prednji bamper', 'Branik naprijed', 'Prednji branik komplet', 'Prednji branici'],
+  ['Zadnji branik', 'Branik zadnji', 'Zadnji odbojnik', 'Odbojnik zadnji', 'Zadnji bamper', 'Stražnji branik', 'Branik straga', 'Zadnji branici'],
   ['Vrata', 'Prednja vrata', 'Zadnja vrata', 'Vrata prednja', 'Vrata zadnja', 'Vrata komplet'],
   ['Blatobran', 'Blatobrani', 'Krilo', 'Prednji blatobran', 'Blatobran prednji', 'Krilo blatobrana'],
   ['Gepek vrata', 'Gepek', 'Peta vrata', 'Poklopac prtljažnika', 'Vrata prtljažnika', 'Poklopac gepeka'],
@@ -194,7 +198,6 @@ export const SINONIMI = [
   ['Unutrasnja lajsna', 'Unutrašnja plastika', 'Lajsna unutrašnja'],
   ['Resetka ventilacije', 'Ventilaciona rešetka', 'Ventilacija', 'Otvor ventilacije', 'Dizna ventilacije'],
   ['Usmjerivac zraka', 'Usmjerivač zraka', 'Usmerivač vazduha', 'Deflektor', 'Kanal zraka', 'Vazdušni kanal'],
-  ['Pojas', 'Pojasevi', 'Sigurnosni pojas'],
   ['Prednji pojas', 'Pojas prednji', 'Sigurnosni pojas prednji'],
   ['Zadnji pojas', 'Pojas zadnji', 'Sigurnosni pojas zadnji'],
   ['Utikac pojasa', 'Utičnica pojasa', 'Kopča pojasa', 'Brava pojasa', 'Zatvarač pojasa'],
@@ -309,18 +312,15 @@ export const SINONIMI = [
   ['Pumpa volana', 'Pumpa servo volana', 'Hidraulična pumpa volana', 'Servo volan pumpa'],
   ['Servo pumpa', 'Elektro servo pumpa', 'Pumpa serva'],
   ['Crijevo serva', 'Crevo serva', 'Crijevo servo pumpe', 'Crijevo volana', 'Cijev serva'],
-  ['Amortizer', 'Amortizeri', 'Amortiser'],
-  ['Prednji amortizer', 'Amortizer prednji', 'Prednji amortizeri'],
-  ['Zadnji amortizer', 'Amortizer zadnji', 'Zadnji amortizeri'],
+  ['Prednji amortizer', 'Amortizer prednji', 'Prednji amortizeri', 'Prednji amortiser'],
+  ['Zadnji amortizer', 'Amortizer zadnji', 'Zadnji amortizeri', 'Zadnji amortiser'],
   ['Amortizeri i opruge (set)', 'Set amortizera', 'Set amortizera i opruga', 'Amortizeri sa oprugama'],
-  ['Opruga', 'Opruge', 'Feder', 'Federa', 'Spiralna opruga'],
   ['Prednja opruga', 'Opruga prednja', 'Prednje opruge', 'Prednji feder'],
   ['Zadnja opruga', 'Opruga zadnja', 'Zadnje opruge', 'Zadnji feder'],
   ['Vilica', 'Vilice'],
   ['Prednje rame', 'Rame', 'Prednja vilica', 'Vilica prednja', 'Ramenjača', 'Ramenjak', 'Trokut', 'Trokutasta vilica', 'Donje rame'],
-  ['Glavčina', 'Rukavac', 'Rukavac točka', 'Nosač točka', 'Glavčina točka', 'Nosač glavčine'],
-  ['Prednja glavcina', 'Glavčina prednja', 'Prednji rukavac', 'Rukavac prednji'],
-  ['Zadnja glavcina', 'Glavčina zadnja', 'Zadnji rukavac', 'Rukavac zadnji'],
+  ['Prednja glavcina', 'Glavčina prednja', 'Prednji rukavac', 'Rukavac prednji', 'Nosač točka prednji', 'Prednji nosač točka'],
+  ['Zadnja glavcina', 'Glavčina zadnja', 'Zadnji rukavac', 'Rukavac zadnji', 'Nosač točka zadnji', 'Zadnji nosač točka'],
   ['Prednji lezaj tocka', 'Prednji ležaj točka', 'Ležaj točka prednji', 'Ležaj glavčine prednji'],
   ['Zadnji lezaj tocka', 'Zadnji ležaj točka', 'Ležaj točka zadnji', 'Ležaj glavčine zadnji'],
   ['Stabilizator', 'Štanga stabilizatora', 'Stabilizator štanga'],
@@ -333,9 +333,8 @@ export const SINONIMI = [
   ['Ventil zracnog ovjesa', 'Ventil vazdušnog vešanja', 'Blok ventila ovjesa'],
 
   // kočnice
-  ['Kliješta kočiona', 'Kočiona kliješta', 'Kliješta', 'Klešta', 'Kočiona klešta', 'Kočno sedlo', 'Čeljust kočnice'],
-  ['Prednja klijesta', 'Prednja kliješta', 'Kliješta prednja', 'Prednja klešta', 'Prednje sedlo'],
-  ['Zadnja klijesta', 'Zadnja kliješta', 'Kliješta zadnja', 'Zadnja klešta', 'Zadnje sedlo'],
+  ['Prednja klijesta', 'Prednja kliješta', 'Kliješta prednja', 'Prednja klešta', 'Prednje sedlo', 'Prednja kočiona kliješta', 'Prednje kočno sedlo'],
+  ['Zadnja klijesta', 'Zadnja kliješta', 'Kliješta zadnja', 'Zadnja klešta', 'Zadnje sedlo', 'Zadnja kočiona kliješta', 'Zadnje kočno sedlo'],
   ['Disk kočioni', 'Kočioni disk', 'Kočni disk', 'Disk kočnice', 'Diskovi kočnica'],
   ['Disk - diskovi', 'Disk', 'Diskovi'],
   ['ABS pumpa', 'ABS modul', 'ABS jedinica', 'ABS blok', 'Pumpa ABS'],

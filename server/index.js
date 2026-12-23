@@ -87,7 +87,7 @@ async function ocistiSesije() {
 setInterval(() => ocistiSesije().catch(() => console.error('Čišćenje sesija nije uspjelo.')), 3600000).unref();
 await transakcija(pokreniKatalog);
 const sinonimi = await transakcija((db) => dodajSinonime(db));
-if (sinonimi) console.log(`Zamjenski nazivi: ${sinonimi.naziva} novih u ${sinonimi.tipova} tipova`);
+if (sinonimi) console.log(`Zamjenski nazivi: ${sinonimi.naziva} novih, ${sinonimi.uklonjeno} skinuto, ${sinonimi.tipova} tipova`);
 app.listen(PORT, () => console.log(`bazadijelova radi na portu ${PORT}`));
 dopuniSpecifikacije(q).catch(e => console.error('Specifikacije:', e.message));
 pokreniPolling();

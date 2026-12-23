@@ -1,6 +1,6 @@
 import { slugify } from './util.js';
 import { VIDLJIV } from './zivo.js';
-import { SINONIMI, SINONIMI_VERZIJA } from '../db/sinonimi-tipova.js';
+import { SINONIMI, SINONIMI_VERZIJA, UKLONI } from '../db/sinonimi-tipova.js';
 
 // SQL izraz za poređenje naziva tipa bez obzira na velika slova, razmake i kvačice
 export const normTip = (sql) =>
@@ -41,16 +41,28 @@ export async function pokreniKatalog(db) {
 
 // Dopuna zamjenskih naziva iz db/sinonimi-tipova.js, jednom po verziji liste.
 // Ne pravi nove tipove i ne dira naziv koji već pripada drugom tipu.
-export async function dodajSinonime(db, grupe = SINONIMI, verzija = SINONIMI_VERZIJA) {
+// ukloni: nazivi koje treba skinuti s tipa (prvi u redu), nikad njegov glavni naziv.
+export async function dodajSinonime(db, grupe = SINONIMI, verzija = SINONIMI_VERZIJA, ukloni = UKLONI) {
   const pocetak = await db.query('INSERT INTO inicijalizacije VALUES ($1) ON CONFLICT DO NOTHING RETURNING naziv',
     ['javni-tipovi-sinonimi-' + verzija]);
   if (!pocetak.rows.length) return null;
   await db.query('LOCK TABLE javni_tipovi IN SHARE ROW EXCLUSIVE MODE');
-  const { rows } = await db.query('SELECT id, naziv, nazivi FROM javni_tipovi ORDER BY id');
+  const { rows } = await db.query('SELECT id, naziv, kljuc, nazivi FROM javni_tipovi ORDER BY id');
   const vlasnik = new Map();
   for (const t of rows) for (const n of t.nazivi) if (!vlasnik.has(slugify(n))) vlasnik.set(slugify(n), t);
   const izmijenjeni = new Set();
-  let naziva = 0;
+  let naziva = 0, uklonjeno = 0;
+  for (const [glavni, ...ostali] of ukloni) {
+    const tip = rows.find(t => t.kljuc === slugify(glavni)) || vlasnik.get(slugify(glavni));
+    if (!tip) continue;
+    const skini = new Set(ostali.map(slugify).filter(k => k !== slugify(tip.naziv)));
+    const ostaje = tip.nazivi.filter(n => !skini.has(slugify(n)));
+    if (ostaje.length === tip.nazivi.length) continue;
+    for (const n of tip.nazivi) if (skini.has(slugify(n)) && vlasnik.get(slugify(n)) === tip) vlasnik.delete(slugify(n));
+    uklonjeno += tip.nazivi.length - ostaje.length;
+    tip.nazivi = ostaje;
+    izmijenjeni.add(tip);
+  }
   for (const [glavni, ...ostali] of grupe) {
     const tip = vlasnik.get(slugify(glavni));
     if (!tip) continue;
@@ -64,7 +76,7 @@ export async function dodajSinonime(db, grupe = SINONIMI, verzija = SINONIMI_VER
     }
   }
   for (const t of izmijenjeni) await db.query('UPDATE javni_tipovi SET nazivi=$1 WHERE id=$2', [t.nazivi, t.id]);
-  return { tipova: izmijenjeni.size, naziva };
+  return { tipova: izmijenjeni.size, naziva, uklonjeno };
 }
 
 export async function izmijeniKatalog(db, { id, naziv, spoji, obrisi, dodaj, ukloni }) {
