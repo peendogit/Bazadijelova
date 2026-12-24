@@ -1,6 +1,6 @@
 # Baza dijelova
 
-Ove upute važe za peendogit/Bazadijelova. Sajt bazadijelova.com objedinjuje ponudu više auto-otpada. Piši korisniku kratko, na ijekavici i latinici.
+Ove upute važe za peendogit/Bazadijelova. Ista aplikacija pokreće bazadijelova.com i bazadelova.com. Pretraga za profesionalce i B2B kupce je prioritet. Planirano je više od dva miliona dijelova. Piši korisniku kratko, na ijekavici i latinici.
 
 ## Početak rada
 
@@ -33,7 +33,7 @@ Nakon instalacije zavisnosti pokreni odgovarajuće provjere iz korijena projekta
 git diff --check
 ```
 
-`@electric-sql/pglite` je u devDependencies servera (22.12.2026); bez njega 4 testa ne krenu. Deploy ga preskače (`--omit=dev`).
+Za build klijenta koristi Node.js 20 ili noviji. Za lokalne testove instaliraj i razvojne zavisnosti servera (`npm ci` u `server/`). Testovi koriste `@electric-sql/pglite`, a produkcijska instalacija preskače razvojne zavisnosti (`--omit=dev`).
 
 SEO (22.12.2026): Product JSON-LD na `/dio/` samo za dio s cijenom i slikom (bez `offers` Google javlja grešku), Offer ima `itemCondition` UsedCondition i `url` (`server/lib/seo.js`).
 
@@ -57,9 +57,16 @@ Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde koris
 
 ## Primopredaja
 
-Stanje 22.12.2026. Na main su spojeni: lista vozila s faceliftovima (1.634 generacije, `9ac20b0`), Product šema samo za dio s cijenom i slikom, s `UsedCondition` (`a3bf706`), PGlite kao devDependency (`dcf0342`) i admin kartice Upiti i Vozila (`7f03595`). Svih 21 serverski test i build klijenta prolaze. Na sajtu nije potvrđeno da je deploy preuzeo `7f03595`. Poslije tog deploya na serveru jednom treba pokrenuti `cd /var/www/bazadijelova/server && npm run seed` (lista vozila i `kljuc_liste`); seed se smije ponavljati.
+### Provjereno 24.12.2026.
 
-Ranije: uklanjanje strelica s rezultata (`30391dd`) potvrđeno je na sajtu u Chromiumu na 320, 390 i 1366 px. Prije nastavka provjeri novije commitove i sajt. Za serverske testove u server/ pokreni `npm install` (PGlite je u devDependencies).
+- Posljednja funkcionalna izmjena u ovoj provjeri je `7fe7b63`. Oba domena poslužuju isti JavaScript kao lokalni produkcijski build. Prošlo je svih 27 serverskih testova i build klijenta. Prije nastavka provjeri novije commitove na `origin/main`.
+- React i React DOM ostaju na 18.3.1. React Router i `react-router-dom` su na 7.18.8. Povratak nakon prijave vodi na zaštićene stranice aplikacije. Za ovu nadogradnju nema ručnog koraka na serveru.
+- U Chromiumu na 390 i 1366 px provjereni su prijava, odjava, panel otpada, administracija, meni, galerija i dijalozi. Pri povratku s oglasa sačuvaj filtere, sortiranje, broj stranice i položaj kartice na listi (`client/src/povratak.js`).
+- Uvedeni su provjera sadržaja slika (`07fad5d`), ograničenja prijave, registracije, upita i narudžbi, sigurnosna zaglavlja, provjera sesija i dnevnik administracije (`5db3ae5`). U javne upute i commit poruke upisuj samo završene sigurnosne izmjene. Ne ispisuj lozinke ni ključeve.
+- Zamjenski nazivi tipova su ažurirani do `6e3f6d9`. Zadrži razliku između opštih tipova i tipova s određenom stranom ili položajem. Lista `UKLONI` primjenjuje se od verzije 3.
+- Za raniju dopunu liste vozila i `kljuc_liste` provjeri je li na serveru već pokrenut `npm run seed` iz direktorija `server/` prema README-u. Automatska objava koda sama ne potvrđuje taj korak.
+
+### Dogovori za nastavak
 
 Traka aktivnih filtera, nedavne i sačuvane pretrage prikazane su samo kao vizuelni prijedlozi. Nisu odobrene za implementaciju. Opterećenje na dva miliona dijelova nije testirano. Ažuriraj ove upute kada se dogovor ili postupak rada promijene.
 
