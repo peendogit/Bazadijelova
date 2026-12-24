@@ -2,7 +2,7 @@
 
 Tržište polovnih auto dijelova iz više otpada (BiH i region). Raspored po uzoru na velike evropske platforme: marka → model → generacija, sa oznakom šta ima na stanju.
 
-**Stack:** Node.js + Express + PostgreSQL (backend), React + Vite (frontend), JWT prijava, PM2, Nginx. Port **3004**.
+**Stack:** Node.js + Express + PostgreSQL (backend), React 18, React Router 7 i Vite (frontend), JWT prijava, PM2, Nginx. Port **3004**.
 
 ## Funkcije
 
@@ -51,7 +51,7 @@ Panel otpada → Uvoz zaliha → „Poveži svoj program”. Adresa: ako je prog
 
 ## Instalacija na serveru (Termius)
 
-Vidi komande u razgovoru s Claudeom ili:
+Za instalaciju i build klijenta koristi Node.js 20 ili noviji.
 
 ```bash
 cd /var/www && git clone https://github.com/peendogit/bazadijelova.git && cd bazadijelova

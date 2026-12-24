@@ -5,6 +5,13 @@ import { useApp } from '../store.jsx';
 
 const pocetnaZa = (k) => (k.uloga === 'admin' ? '/admin' : k.uloga === 'otpad' ? '/panel' : '/moj-nalog');
 
+// Povratak nakon prijave vodi samo na zaštićene stranice ove aplikacije.
+function povratakZa(k, nazad) {
+  if (nazad === '/moj-nalog') return nazad;
+  if (k.uloga === 'otpad' && /^\/panel\/[a-z-]+$/.test(nazad)) return nazad;
+  return pocetnaZa(k);
+}
+
 export function Prijava() {
   const { prijava } = useApp();
   const nav = useNavigate();
@@ -18,7 +25,7 @@ export function Prijava() {
     try {
       const r = await api('/auth/prijava', { metoda: 'POST', tijelo: { email, lozinka } });
       prijava(r.korisnik);
-      nav(sp.get('nazad') || pocetnaZa(r.korisnik));
+      nav(povratakZa(r.korisnik, sp.get('nazad')), { replace: true });
     } catch (err) { setGreska(err.message); }
   }
 
