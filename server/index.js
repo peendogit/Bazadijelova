@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { primijeniListuVozila } from './lib/katalog-generacija.js';
 import { pokreniKatalog, dodajSinonime } from './lib/javni-tipovi.js';
 import express from 'express';
 import cors from 'cors';
@@ -85,6 +86,7 @@ async function ocistiSesije() {
   await q("DELETE FROM admin_dnevnik WHERE vrijeme < now() - interval '180 days'");
 }
 setInterval(() => ocistiSesije().catch(() => console.error('Čišćenje sesija nije uspjelo.')), 3600000).unref();
+await transakcija(primijeniListuVozila);
 await transakcija(pokreniKatalog);
 const sinonimi = await transakcija((db) => dodajSinonime(db));
 if (sinonimi) console.log(`Zamjenski nazivi: ${sinonimi.naziva} novih, ${sinonimi.uklonjeno} skinuto, ${sinonimi.tipova} tipova`);

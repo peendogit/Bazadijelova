@@ -21,6 +21,21 @@ export const kljucIskljucenja = {
   generacija: (kljuc) => `g:${kljuc}`,
 };
 
+const stare = JSON.parse(readFileSync(new URL('../db/katalog-stare-generacije.json', import.meta.url), 'utf8'));
+
+// Samo jednom po bazi, u istoj transakciji s oznakom verzije.
+export async function primijeniListuVozila(db) {
+  const upis = await db.query(`INSERT INTO verzije_vozila(verzija) VALUES ('tipovi-1799')
+    ON CONFLICT DO NOTHING RETURNING verzija`);
+  if (!upis.rows.length) return;
+  await uskladiGeneracije(db);
+  await db.query(`UPDATE generacije g SET arhivirana=true FROM modeli mo, marke m,
+    jsonb_to_recordset($1::jsonb) AS x(marka text,model text,naziv text,kljuc text)
+    WHERE mo.id=g.model_id AND m.id=mo.marka_id AND NOT g.rucno
+    AND (g.kljuc_liste=x.kljuc OR (g.kljuc_liste IS NULL AND m.naziv=x.marka AND mo.naziv=x.model AND g.naziv=x.naziv))`,
+    [JSON.stringify(stare.map(r=>({...r,kljuc:kljucListe(r)})))]);
+}
+
 export async function uskladiGeneracije(db, lista = ucitajListu()) {
   const rez = { marki: 0, modela: 0, preimenovanih_modela: 0, novih: 0, azuriranih: 0, rucnih: 0, iskljucenih: 0 };
   const { rows: marke } = await db.query('SELECT id, naziv, slug FROM marke');
@@ -32,6 +47,14 @@ export async function uskladiGeneracije(db, lista = ucitajListu()) {
   const modelPoKljucu = new Map(modeli.map((m) => [`${m.marka_id}|${m.slug}`, m]));
   // stanje prije izmjena: stari model po nazivu → id (za "stari" u listi)
   const stariModel = new Map(modeli.map((m) => [`${m.marka_id}|${m.slug}`, m.id]));
+  // Sačuvaj veze i pri prelasku direktno s prvog grupnog kataloga.
+  const naslijedjene = stare.filter(r => {
+    if (!r.stari || gens.some(g=>g.kljuc_liste === kljucListe(r))) return false;
+    const marka = markaPoSlugu.get(slugify(r.marka));
+    const model = stariModel.get(`${marka?.id}|${slugify(r.stari[0])}`);
+    return gens.some(g=>g.model_id===model && g.naziv===r.stari[1] && !g.kljuc_liste);
+  });
+  lista = [...lista, ...naslijedjene];
   const preimenuj = preimenovanjaModela(lista);
   const iskoristene = new Set();
 

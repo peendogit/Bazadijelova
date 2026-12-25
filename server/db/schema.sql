@@ -413,3 +413,7 @@ ALTER TABLE donori ADD COLUMN IF NOT EXISTS katalog_gen INTEGER REFERENCES gener
 ALTER TABLE donori ADD COLUMN IF NOT EXISTS rucno BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE donori ADD COLUMN IF NOT EXISTS dodano BIGINT;
 CREATE INDEX IF NOT EXISTS idx_donori_dodano ON donori(dodano DESC NULLS LAST,id DESC);
+
+-- Stare grupne generacije zadržavaju ID i postojeće veze, ali se ne nude za novi izbor.
+ALTER TABLE generacije ADD COLUMN IF NOT EXISTS arhivirana BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS verzije_vozila (verzija TEXT PRIMARY KEY, vrijeme TIMESTAMPTZ DEFAULT now());

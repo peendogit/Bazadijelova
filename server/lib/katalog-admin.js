@@ -176,7 +176,7 @@ export async function listaMarki(db) {
   const { rows } = await db.query(`
     SELECT m.id, m.naziv, m.slug,
       (SELECT COUNT(*)::int FROM modeli mo WHERE mo.marka_id = m.id) modela,
-      (SELECT COUNT(*)::int FROM generacije g JOIN modeli mo ON mo.id = g.model_id WHERE mo.marka_id = m.id) generacija,
+      (SELECT COUNT(*)::int FROM generacije g JOIN modeli mo ON mo.id = g.model_id WHERE mo.marka_id = m.id AND NOT g.arhivirana) generacija,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.marka_id = m.id AND d.status = 'aktivan') dijelova
     FROM marke m ORDER BY m.naziv`);
   return rows;
@@ -190,7 +190,7 @@ export async function modeliMarke(db, markaId) {
         'slug', g.slug, 'nazivi_izvora', g.nazivi_izvora, 'provjeriti', g.provjeriti, 'rucno', g.rucno, 'iz_liste', g.kljuc_liste IS NOT NULL,
         'dijelova', (SELECT COUNT(*)::int FROM dijelovi d WHERE d.generacija_id = g.id AND d.status = 'aktivan'))
         ORDER BY g.od_god, g.naziv) FILTER (WHERE g.id IS NOT NULL), '[]') generacije
-    FROM modeli mo LEFT JOIN generacije g ON g.model_id = mo.id
+    FROM modeli mo LEFT JOIN generacije g ON g.model_id = mo.id AND NOT g.arhivirana
     WHERE mo.marka_id = $1 GROUP BY mo.id ORDER BY mo.naziv`, [m.id]);
   return { marka: m, modeli: rows };
 }

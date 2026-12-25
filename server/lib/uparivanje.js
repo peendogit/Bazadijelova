@@ -12,7 +12,7 @@ export async function pravila(db, otpad) {
 
 const katalog = `SELECT g.id,m.naziv marka,mo.naziv model,g.naziv,g.od_god,g.do_god,mo.marka_id
   FROM generacije g JOIN modeli mo ON mo.id=g.model_id JOIN marke m ON m.id=mo.marka_id
-  ORDER BY m.naziv,mo.naziv,g.od_god,g.id`;
+  WHERE NOT g.arhivirana ORDER BY m.naziv,mo.naziv,g.od_god,g.id`;
 
 export async function pregled(db, otpad, izvor) {
   const pojedinacno = !!izvor;

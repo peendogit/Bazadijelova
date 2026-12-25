@@ -88,10 +88,10 @@ export function parsirajCsv(tekst) {
 async function ucitajKatalog(db) {
   // redom, ne paralelno: unutar transakcije je jedna konekcija
   const { rows: marke } = await db.query('SELECT id, naziv, slug FROM marke');
-  const { rows: gens } = await db.query(`SELECT g.id, g.naziv, g.kod, g.od_god, g.do_god, g.nazivi_izvora, mo.naziv model, mo.marka_id
+  const { rows: gens } = await db.query(`SELECT g.id, g.naziv, g.kod, g.od_god, g.do_god, g.nazivi_izvora, g.arhivirana, mo.naziv model, mo.marka_id
               FROM generacije g JOIN modeli mo ON mo.id = g.model_id`);
   const { rows: kats } = await db.query('SELECT id, naziv, slug FROM kategorije');
-  return { marke, gens, kats, nazivi: indeksNaziva(gens) };
+  return { marke, gens, kats };
 }
 
 function nadjiMarku(kat, ime) {
@@ -178,6 +178,9 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   const generacije = new Map(kat.gens.map(g => [g.id,g]));
   const dopuna = [];
   const donori = await uveziDonore(db, otpadId, redovi.vozila?.values() ?? redovi);
+  // Ranije potvrđeni izuzeci i dalje se pronalaze po ID-u.
+  kat.gens = kat.gens.filter(g=>!g.arhivirana);
+  kat.nazivi = indeksNaziva(kat.gens);
   const tipovi = await ucitajTipove(db);
   const rez = { novih: 0, azuriranih: 0, nepromijenjenih: 0, prodanih: 0, gresaka: 0, preko_limita: 0, greske: [] };
   // Besplatni paket: ograničen broj aktivnih dijelova

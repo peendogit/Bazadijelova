@@ -39,7 +39,7 @@ r.get('/vozila', asyncH(async (_req, res) => {
   const { rows } = await q(`
     SELECT m.slug, m.naziv marka, mo.naziv model, g.id, g.naziv, g.od_god AS od, g.do_god AS "do"
     FROM marke m LEFT JOIN modeli mo ON mo.marka_id = m.id
-    LEFT JOIN generacije g ON g.model_id = mo.id
+    LEFT JOIN generacije g ON g.model_id = mo.id AND NOT g.arhivirana
     ORDER BY m.naziv, mo.naziv, g.od_god DESC`);
   res.json(rows);
 }));
@@ -64,7 +64,7 @@ r.get('/marke/:slug', asyncH(async (req, res) => {
         'broj', (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
                  WHERE d.generacija_id = g.id AND ${AKTIVAN})
       ) ORDER BY g.od_god DESC) FILTER (WHERE g.id IS NOT NULL), '[]') AS generacije
-    FROM modeli mo LEFT JOIN generacije g ON g.model_id = mo.id
+    FROM modeli mo LEFT JOIN generacije g ON g.model_id = mo.id AND NOT g.arhivirana
     WHERE mo.marka_id = $1
     GROUP BY mo.id ORDER BY mo.naziv`, [marka.id]);
   res.json({ ...marka, modeli });

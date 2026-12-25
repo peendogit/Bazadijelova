@@ -11,7 +11,9 @@ import { ucitajListu, uskladiGeneracije } from '../lib/katalog-generacija.js';
 const lista = ucitajListu();
 
 test('Lista generacija: bez duplikata, ispravne godine, nazivi iz programa', () => {
-  assert.ok(lista.length > 1500);
+  assert.equal(lista.length,1799);
+  assert.equal(new Set(lista.map(r=>r.marka)).size,46);
+  assert.equal(new Set(lista.map(r=>r.marka+'|'+r.model)).size,466);
   const vidjeno = new Set();
   const slugovi = new Set();
   for (const r of lista) {
@@ -78,6 +80,8 @@ test('Dio iz programa otpada ide na pravu generaciju ili facelift', () => {
   // godina vozila na granici: raspon iz programa odlučuje
   assert.equal(gen('Volkswagen', { model: 'Golf 7', vozilo: 'Golf 7 (12-17)', godiste: 2016 }), 'Golf VII');
   assert.equal(gen('VW', { model: 'GOLF 5', vozilo: 'Golf 5 (03-08)' }), 'Golf V');
+  assert.equal(gen('VW', { model: 'Golf III', godiste: 1995 }), null);
+  assert.equal(gen('Opel', { model: 'Astra G', godiste: 2000 }), null);
   // bez godina i s više generacija: ne pogađa, dio ostaje na modelu
   assert.equal(gen('VW', { model: 'Golf 7' }), null);
   // naziv koji nije u katalogu: staro uparivanje
@@ -170,8 +174,10 @@ test('Usklađivanje kataloga čuva stare generacije (id, slug) i ništa ne briš
   const modelaPrije = db.t.modeli.length;
   const rez = await uskladiGeneracije(db, lista);
   assert.equal(rez.azuriranih, prije.length, 'svaka stara generacija je pronađena');
-  assert.equal(rez.novih, lista.length - prije.length);
-  assert.equal(db.t.generacije.length, lista.length);
+  // Šest grupnih generacija iz starog seeda sada ima po više izvedbi.
+  const naslijedjene = 6;
+  assert.equal(rez.novih, lista.length + naslijedjene - prije.length);
+  assert.equal(db.t.generacije.length, lista.length + naslijedjene);
   for (const g of prije) {
     const sad = db.t.generacije.find((x) => x.id === g.id);
     assert.ok(sad, `obrisana generacija ${g.naziv}`);
@@ -198,7 +204,7 @@ test('Usklađivanje kataloga čuva stare generacije (id, slug) i ništa ne briš
   const opet = await uskladiGeneracije(db, lista);
   assert.equal(opet.novih, 0);
   assert.equal(opet.modela, 0);
-  assert.equal(db.t.generacije.length, lista.length);
+  assert.equal(db.t.generacije.length, lista.length + naslijedjene);
 });
 
 test('Usklađivanje na praznoj bazi', async () => {
