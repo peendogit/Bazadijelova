@@ -24,7 +24,7 @@ test('Donori su odvojeni po otpadu i vozilu, bez spajanja po modelu', async t =>
 });
 
 test('Galerija se preuzima po vozilu, filteri i redoslijed koriste datum shopa', async t=>{
-  const { povuciSve } = await import('../lib/izvor.js');
+  const { povuciSve, StraniceUvoza } = await import('../lib/izvor.js');
   const { opcijeDonora } = await import('../lib/donori.js');
   const db = new PGlite();
   t.after(()=>db.close());
@@ -33,8 +33,14 @@ test('Galerija se preuzima po vozilu, filteri i redoslijed koriste datum shopa',
   const images = ['https://example.org/1.jpg','https://example.org/2.jpg'];
   const items = [1,2].map(id=>({id,available:true,type:'Far',make:'VW',model:'Golf',vehicleId:'v-'+id,donor:{image:images[0]}}));
   const vehicles = items.map(v=>({vehicleId:v.vehicleId,images,addedAt:1700000000000-v.id,displacement:1598}));
-  const rows = await povuciSve('https://example.org','',null,async()=>({ok:true,json:async()=>({items,vehicles,next:null})}));
+  const stranice = [{items:items.slice(0,1),vehicles,next:1},{items:items.slice(1),vehicles,next:null}];
+  const rows = await povuciSve('https://example.org','',null,
+    async()=>({ok:true,json:async()=>stranice.shift()}),new StraniceUvoza());
+  assert.equal(rows.length,2);
   await db.transaction(tx=>uveziDijelove(tx,1,rows,{izvor:'program'}));
+  const ponovo = await db.transaction(tx=>uveziDijelove(tx,1,rows,{izvor:'program',potpuno:true}));
+  assert.equal(ponovo.nepromijenjenih,2);
+  assert.equal(ponovo.prodanih,0);
   const lista = await ponudaVozila(db,null,null,'Golf','VW');
   assert.equal(lista[0].id,1);
   assert.equal(lista[0].ukupno,2);

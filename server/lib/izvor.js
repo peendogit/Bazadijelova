@@ -2,6 +2,7 @@
 // Podržan format: "shop-api" iz Delić programa za dijelove (isti API koji koristi webshop):
 //   GET <url>/shop-api/parts?after=&limit=   (header X-Api-Key)
 // Svakih 15 minuta povuče sve dijelove na stanju; što je prodano u programu, ovdje se označi kao prodano.
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { q, transakcija } from '../db/index.js';
 import { uveziDijelove } from './uvoz.js';
 import { potvrdiStanje } from './zivo.js';
@@ -50,9 +51,26 @@ export function mapirajDio(p, baza) {
   };
 }
 
-export async function povuciSve(url, kljuc, napredak, zahtjev = fetch) {
+// Preuzimanje završi prije otvaranja transakcije. Čuvaj samo komprimovane
+// stranice i po jedan primjerak vozila, a pri upisu raspakuj po jednu stranicu.
+export class StraniceUvoza {
+  length = 0;
+  vozila = new Map();
+  paketi = [];
+  dodaj(redovi) {
+    for (const red of redovi) {
+      if (red.vozilo_id && !this.vozila.has(red.vozilo_id)) this.vozila.set(red.vozilo_id,red);
+    }
+    this.paketi.push(gzipSync(JSON.stringify(redovi,(k,v)=>k==='donor' ? undefined : v),{level:1}));
+    this.length += redovi.length;
+  }
+  *stranice() {
+    for (const paket of this.paketi) yield JSON.parse(gunzipSync(paket).toString());
+  }
+}
+
+export async function povuciSve(url, kljuc, napredak, zahtjev = fetch, sve = []) {
   const baza = url.replace(/\/+$/, '');
-  const sve = [];
   let after = 0;
   for (let i = 0; i < 400; i++) {
     const res = await zahtjev(`${baza}/shop-api/parts?after=${after}&limit=${STRANA}`, {
@@ -63,6 +81,7 @@ export async function povuciSve(url, kljuc, napredak, zahtjev = fetch) {
     const d = await res.json();
     if (!Array.isArray(d?.items) || !Object.hasOwn(d, 'next')) throw new Error('Nepotpuna stranica iz programa.');
     const vozila = new Map((Array.isArray(d.vehicles) ? d.vehicles : []).map(v=>[v.vehicleId,v]));
+    const stranica = [];
     let zadnji = after;
     for (const p of d.items) {
       const id = Number(p?.id);
@@ -72,8 +91,10 @@ export async function povuciSve(url, kljuc, napredak, zahtjev = fetch) {
       zadnji = id;
       const red = mapirajDio(p, baza);
       if (red.vozilo_id && vozila.has(red.vozilo_id)) red.donor = {...red.donor,...vozila.get(red.vozilo_id)};
-      sve.push(red);
+      stranica.push(red);
     }
+    if (Array.isArray(sve)) sve.push(...stranica);
+    else sve.dodaj(stranica);
     if (napredak) napredak(sve.length);
     if (d.next === null) {
       if (!sve.length) {
@@ -116,7 +137,7 @@ async function sinhronizuj(otpadId, st) {
   const { rows: [o] } = await q(`SELECT id, izvor_url, izvor_kljuc FROM otpadi WHERE id = $1`, [otpadId]);
   if (!o?.izvor_url || !o.izvor_kljuc) throw new Error('Program nije povezan.');
   try {
-    const redovi = await povuciSve(o.izvor_url, o.izvor_kljuc, (n) => { st.uradjeno = n; });
+    const redovi = await povuciSve(o.izvor_url, o.izvor_kljuc, (n) => { st.uradjeno = n; }, fetch, new StraniceUvoza());
     st.faza = 'upis'; st.uradjeno = 0; st.ukupno = redovi.length;
     const rez = await transakcija((db) => uveziDijelove(db, o.id, redovi, {
       izvor: 'program', potpuno: true, potvrdjenoPrazno: !redovi.length, napredak: (i, n) => { st.uradjeno = i; st.ukupno = n; },

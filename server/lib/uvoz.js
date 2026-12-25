@@ -177,19 +177,29 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   const kat = await ucitajKatalog(db);
   const generacije = new Map(kat.gens.map(g => [g.id,g]));
   const dopuna = [];
-  const donori = await uveziDonore(db, otpadId, redovi);
+  const donori = await uveziDonore(db, otpadId, redovi.vozila?.values() ?? redovi);
   const tipovi = await ucitajTipove(db);
   const rez = { novih: 0, azuriranih: 0, nepromijenjenih: 0, prodanih: 0, gresaka: 0, preko_limita: 0, greske: [] };
   // Besplatni paket: ograničen broj aktivnih dijelova
   const paket = await stanjePaketa(otpadId, db);
   let slobodno = paket.slobodno;
-  // šta već imamo: šifra → otisak i status (nepromijenjeni dijelovi se preskaču)
-  const { rows: postojeci } = await db.query(
-    `SELECT id, izvor_vozila, auto_gen, auto_marka, sigurnost, rucno_vozilo, vanjska_sifra, donor_id, uvoz_otisak, status, prodan_na_sajtu, spec FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL`, [otpadId]);
-  const otisci = new Map(postojeci.map((p) => [p.vanjska_sifra, p]));
   const aktivneSifre = new Set();
-  if (!potpuno && !paket.pro) {
-    for (const dio of postojeci) if (dio.status === 'aktivan') aktivneSifre.add(dio.vanjska_sifra);
+  async function* saOtiscima() {
+    let i = 0;
+    const poStranicama = !Array.isArray(redovi);
+    for (const paketRedova of poStranicama ? redovi.stranice() : [redovi]) {
+      // Shop ima stabilnu šifru za svaki red. U memoriji je samo tekuća stranica.
+      const { rows } = await db.query(
+        `SELECT id, izvor_vozila, auto_gen, auto_marka, sigurnost, rucno_vozilo, vanjska_sifra,
+          donor_id, uvoz_otisak, status, prodan_na_sajtu, spec FROM dijelovi
+          WHERE otpad_id=$1 AND vanjska_sifra ${poStranicama ? '= ANY($2::text[])' : 'IS NOT NULL'}`,
+        poStranicama ? [otpadId,paketRedova.map(r=>r.sifra)] : [otpadId]);
+      const otisci = new Map(rows.map(p=>[p.vanjska_sifra,p]));
+      if (!potpuno && !paket.pro) {
+        for (const dio of rows) if (dio.status === 'aktivan') aktivneSifre.add(dio.vanjska_sifra);
+      }
+      for (const red of paketRedova) yield [i++,red,otisci];
+    }
   }
   if (potpuno && !paket.pro) {
     // Cijelo stanje stiže u uvozu: limit se računa samo na dijelove iz uvoza + ručno unesene (bez šifre)
@@ -200,7 +210,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   }
   const videneSifre = new Set();
 
-  for (const [i, sirovo] of redovi.entries()) {
+  for await (const [i, sirovo, otisci] of saOtiscima()) {
     if (napredak && i % 1000 === 0) napredak(i, redovi.length);
     const r = normalizujRed(sirovo || {});
     const brojReda = i + 2; // +1 zaglavlje, +1 jer redovi počinju od 1
