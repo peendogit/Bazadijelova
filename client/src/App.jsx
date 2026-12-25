@@ -1,3 +1,4 @@
+import Vozila from './pages/Vozila.jsx';
 import { imaPovratak } from "./povratak.js";
 import { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
@@ -43,7 +44,13 @@ export default function App() {
     <>
       <Zaglavlje />
       <main className="sadrzaj">
+        {["/", "/dijelovi", "/vozila"].includes(pathname) && <nav className="ponuda-tab" aria-label="Ponuda">
+          <Link aria-current={pathname !== "/vozila" ? "page" : undefined} to="/dijelovi">Dijelovi</Link>
+          <Link aria-current={pathname === "/vozila" ? "page" : undefined} to="/vozila">Vozila</Link>
+        </nav>}
         <Routes>
+          <Route path="/vozila" element={<Vozila />} />
+          <Route path="/vozila/:id" element={<Vozila />} />
           <Route path="/" element={<Pocetna />} />
           <Route path="/marke" element={<Marke />} />
           <Route path="/marka/:slug" element={<Marka />} />

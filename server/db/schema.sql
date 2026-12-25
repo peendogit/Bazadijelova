@@ -376,3 +376,14 @@ CREATE TABLE IF NOT EXISTS admin_dnevnik (
   status integer
 );
 CREATE INDEX IF NOT EXISTS admin_dnevnik_vrijeme ON admin_dnevnik(vrijeme);
+
+CREATE TABLE IF NOT EXISTS donori (
+  id SERIAL PRIMARY KEY,
+  otpad_id INTEGER NOT NULL REFERENCES otpadi(id) ON DELETE CASCADE,
+  izvor_id TEXT NOT NULL,
+  podaci JSONB NOT NULL,
+  UNIQUE (otpad_id, izvor_id)
+);
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS donor_id INTEGER REFERENCES donori(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS dijelovi_donor_aktivni ON dijelovi(donor_id, otpad_id)
+  WHERE donor_id IS NOT NULL AND status='aktivan' AND kolicina>0;

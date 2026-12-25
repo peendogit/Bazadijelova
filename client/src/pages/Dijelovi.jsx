@@ -38,7 +38,7 @@ export function ListaDijelova({ fiksno = {} }) {
   };
   return (
     <>
-      <Pretraga key={valuta} />
+      {!fiksno.donor && <Pretraga key={valuta} />}
       <section id="rezultati-pretrage">
         <div className="traka">
           <span className="tiho" aria-live="polite">{podaci ? `${podaci.ukupno.toLocaleString('bs-BA')} ${podaci.ukupno % 10 === 1 && podaci.ukupno % 100 !== 11 ? 'rezultat' : 'rezultata'}` : ' '}</span>

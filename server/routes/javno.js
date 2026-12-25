@@ -1,3 +1,4 @@
+import { ponudaVozila } from '../lib/donori.js';
 import { upitModela } from '../../model.mjs';
 import { procitajInternetId } from '../../internet-id.mjs';
 import { izOpisa, atributi } from '../lib/specifikacije.js';
@@ -14,6 +15,17 @@ import { zabiljezi, oemIzTeksta, tipIzTeksta } from '../lib/potraznja.js';
 import { normTip } from '../lib/javni-tipovi.js';
 
 const r = Router();
+r.get('/donori', asyncH(async (req, res) => {
+  const rows = await ponudaVozila({ query: q }, null, int(req.query.prije), String(req.query.q || '').trim().slice(0,100));
+  res.json({ vozila: rows.slice(0,24), dalje: rows.length > 24 ? rows[23].id : null });
+}));
+
+r.get('/donori/:id', asyncH(async (req, res) => {
+  const [v] = await ponudaVozila({ query: q }, int(req.params.id,0), null, '');
+  if (!v) return res.status(404).json({ greska: 'Vozilo nije u ponudi.' });
+  res.json(v);
+}));
+
 
 const AKTIVAN = `d.status = 'aktivan' AND d.kolicina > 0`;
 // Izvorni tip dijela (ili naziv kad ga nema) za poređenje s javni_tipovi.nazivi; indeks je u schema.sql
@@ -296,6 +308,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   else if (req.query.marka) dodaj('m.slug = ?', String(req.query.marka));
   if (req.query.generacija) dodaj('d.generacija_id = ?', int(req.query.generacija));
   if (req.query.kategorija) dodaj('k.slug = ?', String(req.query.kategorija));
+  if (req.query.donor) dodaj('d.donor_id = ?', int(req.query.donor, 0));
   if (req.query.otpad) dodaj('o.slug = ?', String(req.query.otpad));
   if (req.query.grad) sadrzi('o.grad', req.query.grad);
   if (req.query.min) dodaj('d.cijena_km >= ?', Number(req.query.min));

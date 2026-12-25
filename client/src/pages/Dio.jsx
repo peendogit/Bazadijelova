@@ -77,6 +77,7 @@ export default function Dio() {
                 {d.oem && <tr><td>OEM broj</td><td><b style={{ fontFamily: 'ui-monospace, monospace' }}>{d.oem}</b></td></tr>}
                 {d.km ? <tr><td>Kilometraža vozila</td><td>{km(d.km)}</td></tr> : null}
                 {vozilo && <tr><td>Vozilo</td><td>{vozilo}</td></tr>}
+                {d.donor_id && <tr><td>Skinuto sa</td><td><Link to={`/vozila/${d.donor_id}`}>Vozilo #{d.donor_id} · Svi dijelovi →</Link></td></tr>}
                 {d.godiste && <tr><td>Godište vozila</td><td>{d.godiste}</td></tr>}
                 {d.motor && !d.spec?.ccm && !d.spec?.kod_motora && <tr><td>Motor</td><td>{d.motor}</td></tr>}
                 {d.gorivo && <tr><td>Gorivo</td><td>{d.gorivo}</td></tr>}

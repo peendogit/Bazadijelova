@@ -24,6 +24,7 @@ export function mapirajDio(p, baza) {
   const godiste = god ? (Number(god[1]) > 50 ? 1900 : 2000) + Number(god[1]) : null;
   return {
     sifra: String(p.id),
+    vozilo_id: p.vehicleId ?? p.donor?.id, donor: p.donor,
     interna_sifra: p.internal, kod_boje: p.colorCode || p.paintCode || p.kod_boje,
     mjenjac: p.gearbox, broj_brzina: p.gears, kod_mjenjaca: p.gearboxCode,
     karoserija: p.body, pogon: p.drive,

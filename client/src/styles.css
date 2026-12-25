@@ -534,3 +534,15 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 
 .foto-traka { position: relative; width: 100%; height: 100%; container-type: size; }
 .foto-kadar { position: absolute; inset: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+
+.ponuda-tab { display:flex; padding:4px; border-radius:12px; background:#dfe6ef; margin-bottom:14px; max-width:390px }
+.ponuda-tab a { flex:1; text-align:center; padding:9px; border-radius:9px; font-weight:700 }
+.ponuda-tab [aria-current] { background:white; box-shadow:var(--sjena); color:var(--plava-tamna) }
+.donori { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:14px; margin:16px 0 }
+.donor { display:flex; align-items:center; gap:16px; padding:16px; overflow-wrap:anywhere; line-height:1.55; color:var(--tekst) }
+.donor img, .donor svg { width:30%; max-width:180px; flex:none; border-radius:10px; color:var(--plava) }
+.donor img { aspect-ratio:4/3; object-fit:cover }
+.donor strong { font-size:20px }
+.donor b { color:var(--plava) }
+a.donor:hover { outline:2px solid var(--plava) }
+div.donor { margin:14px 0 }

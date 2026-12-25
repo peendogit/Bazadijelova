@@ -111,3 +111,37 @@ Neobavezna kolona `euro_norma` u CSV-u i API-ju prihvata brojeve 2–7 ili oznak
 server/   index.js, routes/ (javno, auth, kupac, otpad, admin, api-uvoz), lib/ (uvoz, auth), db/ (schema.sql, seed.js, katalog)
 client/   src/pages (Pocetna, Marka, Generacija, Dijelovi, Dio, Korpa, Panel, Admin...), src/components
 ```
+
+## Vozila za dijelove — uputa za Claudea
+
+U peendogit/Delicdijelovi, server/routes/shopapi.js, proširi postojeći GET /shop-api/parts.
+Na svaki povezani dio dodaj sljedeća polja uz postojeća. Sačuvaj vehicle (tekst modela),
+id dijela, redoslijed, next i available.
+
+```json
+{
+  "vehicleId": "v-123",
+  "donor": {
+    "make": "Volkswagen", "model": "Golf VI", "year": 2010,
+    "engineCode": "CAYC", "fuel": "Dizel", "power": 77,
+    "mileage": 185000, "gearbox": "Manuelni",
+    "image": "https://example.org/img/vozilo.jpg"
+  }
+}
+```
+
+Koristi spare_part.vehicle_id i LEFT JOIN vehicle. vehicleId je stabilni ID konkretnog
+vozila unutar otpada, do 128 znakova. Ako veza ne postoji, pošalji null za oba polja.
+Za donor koristi podatke vozila, stvarno godište i javnu punu adresu glavne fotografije
+vozila ako postoji. Ne šalji VIN, privatne bilješke, nabavnu cijenu ni podatke vlasnika.
+Dohvati podatke skupno po stranici. Ako posrednički shop prosljeđuje odgovor, sačuvaj oba polja.
+
+Za POST /api/uvoz na dijelu važi isti format ili vozilo_id umjesto vehicleId.
+Pri svakom slanju dijela ponovi vezu, izostavljanje ID-a uklanja vezu.
+Baza preuzima vozila uz dijelove. /vozila prikazuje samo vozila s dostupnim dijelovima
+vidljivih otpada. /api/donori i /api/donori/:id koriste javni ID Baze.
+Postojeći /api/vozila ostaje katalog modela.
+
+Provjeri dva vozila istog modela, dva dijela s prvog i jedan s drugog, te dio bez veze.
+Poslije sinhronizacije provjeri linkove u oba smjera i uklanjanje vozila iz ponude
+nakon prodaje posljednjeg dijela.

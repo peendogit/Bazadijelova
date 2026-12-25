@@ -1,3 +1,4 @@
+import { uveziDonore } from './donori.js';
 import { specifikacije, atributi } from './specifikacije.js';
 import crypto from 'crypto';
 // Uvoz zaliha otpada (iz CSV-a ili preko API-ja).
@@ -170,6 +171,7 @@ function broj(v) {
 
 export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpuno = false, potvrdjenoPrazno = false, napredak } = {}) {
   const kat = await ucitajKatalog(db);
+  const donori = await uveziDonore(db, otpadId, redovi);
   const tipovi = await ucitajTipove(db);
   const rez = { novih: 0, azuriranih: 0, nepromijenjenih: 0, prodanih: 0, gresaka: 0, preko_limita: 0, greske: [] };
   // Besplatni paket: ograničen broj aktivnih dijelova
@@ -177,7 +179,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   let slobodno = paket.slobodno;
   // šta već imamo: šifra → otisak i status (nepromijenjeni dijelovi se preskaču)
   const { rows: postojeci } = await db.query(
-    `SELECT vanjska_sifra, uvoz_otisak, status, prodan_na_sajtu, spec FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL`, [otpadId]);
+    `SELECT vanjska_sifra, donor_id, uvoz_otisak, status, prodan_na_sajtu, spec FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL`, [otpadId]);
   const otisci = new Map(postojeci.map((p) => [p.vanjska_sifra, p]));
   const aktivneSifre = new Set();
   if (!potpuno && !paket.pro) {
@@ -232,17 +234,18 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     if (modelIzvora) podaciZaOtisak.push(modelIzvora);
     const otisak = crypto.createHash('sha1').update(JSON.stringify(podaciZaOtisak)).digest('base64').slice(0, 22);
     const bilo = otisci.get(sifra);
+    const donor = donori.get(String(sirovo.vozilo_id ?? sirovo.vehicleId ?? "").trim()) ?? null;
     const spec = specifikacije(r, izvor);
     if (!marka && r.marka) spec.marka_izvora = r.marka;
-    if (bilo && bilo.uvoz_otisak === otisak && atributi.every(k => bilo.spec?.[k] === spec[k]) &&
+    if (bilo && bilo.donor_id === donor && bilo.uvoz_otisak === otisak && atributi.every(k => bilo.spec?.[k] === spec[k]) &&
         (kolicina > 0 && !bilo.prodan_na_sajtu ? bilo.status === 'aktivan' : bilo.status === 'prodan')) {
       rez.nepromijenjenih++;
       continue;
     }
     const { rows: [red] } = await db.query(
       `INSERT INTO dijelovi (otpad_id, vanjska_sifra, marka_id, generacija_id, kategorija_id, naziv, oem, oem_norm,
-         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak, model_izvora, spec)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak, model_izvora, spec, donor_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
        ON CONFLICT (otpad_id, vanjska_sifra) DO UPDATE SET
          marka_id = EXCLUDED.marka_id, generacija_id = EXCLUDED.generacija_id, kategorija_id = EXCLUDED.kategorija_id,
          naziv = EXCLUDED.naziv, oem = EXCLUDED.oem, oem_norm = EXCLUDED.oem_norm,
@@ -252,10 +255,10 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
          opis = EXCLUDED.opis, tip_id = EXCLUDED.tip_id,
          tezina_kg = COALESCE(EXCLUDED.tezina_kg, dijelovi.tezina_kg),
          status = CASE WHEN dijelovi.prodan_na_sajtu THEN 'prodan' ELSE EXCLUDED.status END,
-         uvoz_otisak = EXCLUDED.uvoz_otisak, model_izvora = EXCLUDED.model_izvora, spec = EXCLUDED.spec,
+         uvoz_otisak = EXCLUDED.uvoz_otisak, model_izvora = EXCLUDED.model_izvora, spec = EXCLUDED.spec, donor_id = EXCLUDED.donor_id,
          azuriran = NOW()
        RETURNING (xmax = 0) AS nov`,
-      [...parametri, otisak, modelIzvora, JSON.stringify(spec)]
+      [...parametri, otisak, modelIzvora, JSON.stringify(spec), donor]
     );
     red.nov ? rez.novih++ : rez.azuriranih++;
   }
