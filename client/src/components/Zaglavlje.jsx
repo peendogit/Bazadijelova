@@ -23,6 +23,7 @@ export default function Zaglavlje() {
           <div className="razmak" />
           <Link className="bd-link" to="/dijelovi">Dijelovi</Link>
           <Link className="bd-link" to="/vozila">Vozila</Link>
+          <Link className="bd-link" to="/tockovi/felne">Točkovi</Link>
           <Link to="/sacuvano" className="ikona-dugme sakrij-mob" aria-label="Sačuvano">
             <I.Zastavica />{sacuvano.length > 0 && <span className="znacka">{sacuvano.length}</span>}
           </Link>
@@ -53,6 +54,7 @@ export default function Zaglavlje() {
             <Link replace to="/"><I.Kuca width="20" />Početna</Link>
             <Link replace to="/dijelovi"><I.Lupa width="20" />Dijelovi</Link>
             <Link replace to="/vozila"><I.Auto width="20" />Vozila</Link>
+            <Link replace to="/tockovi/felne"><I.Auto width="20" />Točkovi</Link>
             <Link replace to="/trazim"><I.Poruka width="20" />Tražim dio</Link>
             <Link replace to="/otpadi"><I.Lokacija width="20" />Otpadi</Link>
             <Link replace to="/sacuvano"><I.Zastavica width="20" />Sačuvano ({sacuvano.length})</Link>

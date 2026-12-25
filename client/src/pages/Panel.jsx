@@ -1,3 +1,4 @@
+import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
 import Uparivanje from './Uparivanje.jsx';
 import { nazivVozila } from '../../../model.mjs';
 import { internetId } from '../../../internet-id.mjs';
@@ -212,6 +213,8 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
           )}
         </div>
         {dio?.id && <p>Internet ID <b>{internetId(dio.id, dio.otpad_id)}</b></p>}
+        <label className="oznaka">Točkovi<select className="unos" value={f.tocak||""} onChange={p("tocak")}><option value="">Ostali dijelovi</option>{Object.entries(vrsteTocka).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label>
+        {f.tocak && <div className="red-polja">{poljaTocka(f.tocak).map(k=><label key={k} className="oznaka">{oznakeTocka[k]}<input className="unos" value={f[k]||""} onChange={p(k)}/></label>)}</div>}
         <div className="red-polja">
           {specifikacije.map(([k, naziv, primjer]) => (
             <label className="oznaka" key={k}>{naziv}

@@ -417,3 +417,6 @@ CREATE INDEX IF NOT EXISTS idx_donori_dodano ON donori(dodano DESC NULLS LAST,id
 -- Stare grupne generacije zadržavaju ID i postojeće veze, ali se ne nude za novi izbor.
 ALTER TABLE generacije ADD COLUMN IF NOT EXISTS arhivirana BOOLEAN NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS verzije_vozila (verzija TEXT PRIMARY KEY, vrijeme TIMESTAMPTZ DEFAULT now());
+
+CREATE INDEX IF NOT EXISTS idx_tockovi_ponuda ON dijelovi ((spec->>'tocak'),kreiran DESC,id DESC)
+  WHERE status='aktivan' AND kolicina>0 AND spec ? 'tocak';

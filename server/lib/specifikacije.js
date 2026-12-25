@@ -1,3 +1,4 @@
+import { podaciTocka } from '../../tockovi.mjs';
 // Stari izvoz stavlja podatke u opis. Izvorni opis ostaje sačuvan u bazi.
 const oznake = {
   'drugi kat. broj': 'drugi_oem',
@@ -42,7 +43,7 @@ export function specifikacije(red, izvor = '') {
     else delete podaci.euro_norma;
   }
   if (!podaci.interna_sifra && red.sifra && izvor !== 'program') podaci.interna_sifra = red.sifra;
-  return podaci;
+  return { ...podaci, ...podaciTocka(red) };
 }
 
 // Obrada starih oglasa u malim grupama, bez prepisivanja novijeg uvoza.

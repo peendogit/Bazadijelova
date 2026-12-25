@@ -1,3 +1,4 @@
+import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
 import Kontakt from '../components/Kontakt.jsx';
 import { nazivVozila, litre } from '../../../model.mjs';
 import Galerija from '../components/Galerija.jsx';
@@ -74,6 +75,8 @@ export default function Dio() {
             <table className="tabela-podataka">
               <tbody>
                 {d.spec?.interna_sifra && <tr><td>Šifra u otpadu</td><td><b>{d.spec.interna_sifra}</b></td></tr>}
+                {d.spec?.tocak && <tr><td>Točkovi</td><td><Link to={"/tockovi/"+(d.spec.tocak==='rezervni'?'rezervni-tocak':d.spec.tocak)}>{vrsteTocka[d.spec.tocak]}</Link></td></tr>}
+                {poljaTocka(d.spec?.tocak).map(k=>d.spec[k] ? <tr key={k}><td>{oznakeTocka[k]}</td><td>{d.spec[k]}</td></tr> : null)}
                 {d.oem && <tr><td>OEM broj</td><td><b style={{ fontFamily: 'ui-monospace, monospace' }}>{d.oem}</b></td></tr>}
                 {d.km ? <tr><td>Kilometraža vozila</td><td>{km(d.km)}</td></tr> : null}
                 {vozilo && <tr><td>Vozilo</td><td>{vozilo}</td></tr>}
@@ -86,6 +89,7 @@ export default function Dio() {
                 ))}
               </tbody>
             </table>
+            {d.spec?.tocak && <MjereVozila dio={d}/>}
           </div>
 
           <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
@@ -142,4 +146,25 @@ export default function Dio() {
       )}
     </>
   );
+}
+
+function MjereVozila({dio}) {
+  const [q,upisi]=useState('');
+  const s=dio.spec;
+  const vozila=(dio.mjere_vozila||[]).filter(v=>(v.marka+' '+v.naziv).toLowerCase().includes(q.toLowerCase()));
+  return <div style={{marginTop:14}}>
+    {s.promjer && <Link to={'/tockovi/gume?precnik=R'+s.promjer}>Gume R{s.promjer} →</Link>}
+    {!!dio.mjere_vozila?.length && <details className="felne-modeli">
+      <summary>Vozila po mjerama ({dio.mjere_vozila.length})</summary>
+      <p>Provjerite i širinu, promjer, ET, nosivost i prostor za kočnice prije montaže.</p>
+      <input type="search" className="unos" placeholder="Marka ili model" aria-label="Marka ili model" value={q} onChange={e=>upisi(e.target.value)}/>
+      {!vozila.length && <p>Nema rezultata.</p>}
+      {['','Iste mjere šarafa i centralne rupe','Provjeriti centrirni prsten','Provjeriti centralnu rupu'].map((naslov,i)=>{
+        const lista=vozila.filter(v=>v.rang===i);
+        return lista.length ? <div key={i}><h3>{naslov}</h3>{lista.map(v=>
+          <Link key={v.id} to={'/tockovi/'+(s.tocak==='rezervni'?'rezervni-tocak':'felne')+'?vozilo='+v.id}>
+            {v.marka} {v.naziv} ({v.od}–{v.kraj})</Link>)}</div> : null;
+      })}
+    </details>}
+  </div>;
 }

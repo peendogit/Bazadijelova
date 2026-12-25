@@ -566,3 +566,22 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
   .vozila-pretraga,.upari-red,.upari-filter { grid-template-columns:minmax(0,1fr) }
   .upari-red > div:last-child { display:flex; flex-wrap:wrap }
 }
+
+.tockovi { margin-bottom:18px }
+.tockovi h1,.tockovi form .traka { margin:0 }
+.tockovi nav { display:flex; gap:6px; border-bottom:1px solid var(--linija); margin-bottom:18px }
+.tockovi nav a { flex:1; padding:12px 2px; text-align:center; font-weight:700; border-bottom:3px solid transparent }
+.tockovi nav [aria-current] { color:var(--plava-tamna); background:var(--plava-svijetla); border-color:var(--plava); border-radius:9px 9px 0 0 }
+.mjere { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(138px,1fr)); margin:14px 0 }
+.mjere label { min-width:0; display:flex; flex-direction:column; justify-content:end; gap:6px; font-weight:600 }
+.mjere select { min-width:0; width:100% }
+.mjere.izbor-vozila { grid-template-columns:1fr 2fr }
+@media(max-width:620px) {
+  .mjere { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .mjere.izbor-vozila { grid-template-columns:minmax(0,1fr) }
+  .tockovi nav a:last-child { flex:1.7 }
+  .tockovi nav { gap:0 }
+}
+.felne-modeli { margin-top:12px; max-height:360px; overflow:auto; overflow-wrap:anywhere }
+.felne-modeli summary { cursor:pointer; color:var(--plava); font-weight:700; padding:8px 0 }
+.felne-modeli a { display:block; border-bottom:1px solid var(--linija); padding:9px 0 }

@@ -1,3 +1,4 @@
+import { izShopa } from './tockovi.js';
 // Automatsko povlačenje stanja iz programa otpada.
 // Podržan format: "shop-api" iz Delić programa za dijelove (isti API koji koristi webshop):
 //   GET <url>/shop-api/parts?after=&limit=   (header X-Api-Key)
@@ -72,14 +73,19 @@ export class StraniceUvoza {
 export async function povuciSve(url, kljuc, napredak, zahtjev = fetch, sve = []) {
   const baza = url.replace(/\/+$/, '');
   let after = 0;
+  let tockovi;
   for (let i = 0; i < 400; i++) {
-    const res = await zahtjev(`${baza}/shop-api/parts?after=${after}&limit=${STRANA}`, {
+    const res = await zahtjev(`${baza}/shop-api/parts?after=${after}&limit=${STRANA}${i===0 ? "&wheels=1" : ""}`, {
       headers: { 'X-Api-Key': kljuc }, signal: AbortSignal.timeout(60000),
     });
     if (res.status === 401) throw new Error('Program odbija API ključ (provjerite SHOP_API_KEY).');
     if (!res.ok) throw new Error(`Program je vratio grešku ${res.status}.`);
     const d = await res.json();
     if (!Array.isArray(d?.items) || !Object.hasOwn(d, 'next')) throw new Error('Nepotpuna stranica iz programa.');
+    if (i===0 && Object.hasOwn(d,'wheels')) {
+      if (!Array.isArray(d.wheels)) throw new Error('Nepotpuna lista točkova.');
+      tockovi=d.wheels.map(izShopa);
+    }
     const vozila = new Map((Array.isArray(d.vehicles) ? d.vehicles : []).map(v=>[v.vehicleId,v]));
     const stranica = [];
     let zadnji = after;
@@ -104,6 +110,14 @@ export async function povuciSve(url, kljuc, napredak, zahtjev = fetch, sve = [])
         const stanje = provjera.ok && await provjera.json();
         if (!stanje?.ok || stanje.inStock !== 0 || stanje.problems?.length) {
           throw new Error('Prazno stanje nije potvrđeno. Stanje nije mijenjano.');
+        }
+      }
+      if (tockovi) {
+        sve.potpuniTockovi=true;
+        for (let j=0;j<tockovi.length;j+=STRANA) {
+          const dio=tockovi.slice(j,j+STRANA);
+          if (Array.isArray(sve)) sve.push(...dio);
+          else sve.dodaj(dio);
         }
       }
       return sve;

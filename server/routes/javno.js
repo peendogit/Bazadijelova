@@ -1,3 +1,5 @@
+import { vozilaZaFelnu, opcije as opcijeTockova, ponuda as ponudaTockova } from '../lib/tockovi.js';
+import { vrste as vrsteTockova } from '../../tockovi.mjs';
 import { ponudaVozila, opcijeDonora } from '../lib/donori.js';
 import { upitModela } from '../../model.mjs';
 import { procitajInternetId } from '../../internet-id.mjs';
@@ -15,6 +17,11 @@ import { zabiljezi, oemIzTeksta, tipIzTeksta } from '../lib/potraznja.js';
 import { normTip } from '../lib/javni-tipovi.js';
 
 const r = Router();
+r.get('/tockovi/opcije', asyncH(async (req,res)=>{
+  if (typeof req.query.tocak!=='string' || !Object.hasOwn(vrsteTockova,req.query.tocak)) return res.status(400).json({greska:'Nepoznata vrsta točka.'});
+  res.json(await opcijeTockova({query:q},req.query.tocak));
+}));
+r.get('/tockovi', asyncH(async (req,res)=>res.json(await ponudaTockova({query:q},req.query))));
 r.get('/donori', asyncH(async (req, res) => {
   const rows = await ponudaVozila({ query: q }, null, int(req.query.prije), String(req.query.q || '').trim().slice(0,100), String(req.query.marka || '').slice(0,100));
   res.json({ ukupno: rows[0]?.ukupno || 0, vozila: rows.slice(0,24), dalje: rows.length > 24 ? rows[23].id : null });
@@ -393,6 +400,7 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
     delete dio.model_izvora;
   }
   for (const k of ['izvor_vozila','auto_gen','auto_marka','sigurnost','rucno_vozilo']) delete dio[k];
+  if (dio.spec?.tocak) dio.mjere_vozila=vozilaZaFelnu(dio.spec);
   delete dio.vanjska_sifra;
   delete dio.stanje;
   zabiljezi(req, { vrsta: 'pregled', dio_id: dio.id, otpad_id: dio.otpad_id, marka_id: dio.marka_id, generacija_id: dio.generacija_id,

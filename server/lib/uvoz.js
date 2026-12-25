@@ -1,3 +1,4 @@
+import { oznake as mjereTocka } from '../../tockovi.mjs';
 import { zakljucaj, pravila } from './uparivanje.js';
 import { ALIJASI_MARKI } from './generacije.js';
 import { uveziDonore, osvjeziKatalogDonora } from './donori.js';
@@ -13,6 +14,7 @@ import { nadjiMarku as nadjiMarkuUKatalogu, indeksNaziva, nadjiPoNazivuIzvora } 
 
 // Prihvata različite nazive kolona
 const ALIASI = {
+  ...Object.fromEntries(['tocak',...Object.keys(mjereTocka)].map(k=>[k,[k]])),
   model_izvora: ['model_izvora'], tip_izvora: ['tip_izvora'], kw: ['kw','power'], ccm: ['ccm','displacement'], kod_motora: ['kod_motora','engineCode'],
   strana_dijela: ['strana_dijela','strana','side'], drugi_oem: ['drugi_oem','catalog2'], vozilo: ['vozilo','vehicle'],
   interna_sifra: ['interna_sifra','sifra_u_otpadu','internal','internal_code'],
@@ -263,6 +265,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     // Zadrži format starog otiska bez dodjeljivanja ocjene dijelu.
     const modelIzvora = pouzdano ? null : r.model || null;
     const podaciZaOtisak = [...parametri];
+    if (r.tocak) podaciZaOtisak.push(r.tocak,...Object.keys(mjereTocka).map(k=>r[k]));
     podaciZaOtisak[8] = 'B';
     if (modelIzvora) podaciZaOtisak.push(modelIzvora);
     const otisak = crypto.createHash('sha1').update(JSON.stringify(podaciZaOtisak)).digest('base64').slice(0, 22);
@@ -308,8 +311,9 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   if (potpuno && (videneSifre.size || potvrdjenoPrazno)) {
     const { rowCount } = await db.query(
       `UPDATE dijelovi SET status = 'prodan', kolicina = 0, uvoz_otisak = NULL, azuriran = NOW()
-       WHERE otpad_id = $1 AND (status = 'aktivan' OR kolicina > 0) AND vanjska_sifra IS NOT NULL AND NOT (vanjska_sifra = ANY($2::text[]))`,
-      [otpadId, [...videneSifre]]
+       WHERE otpad_id = $1 AND (status = 'aktivan' OR kolicina > 0) AND vanjska_sifra IS NOT NULL AND NOT (vanjska_sifra = ANY($2::text[]))
+         AND ($3::boolean OR vanjska_sifra NOT LIKE 'wheel:%')`,
+      [otpadId, [...videneSifre], izvor !== 'program' || !!redovi.potpuniTockovi]
     );
     rez.prodanih = rowCount;
   }

@@ -1,3 +1,4 @@
+import Tockovi from './pages/Tockovi.jsx';
 import Vozila from './pages/Vozila.jsx';
 import { imaPovratak } from "./povratak.js";
 import { useEffect } from 'react';
@@ -44,11 +45,13 @@ export default function App() {
     <>
       <Zaglavlje />
       <main className="sadrzaj">
-        {["/", "/dijelovi", "/vozila"].includes(pathname) && <nav className="ponuda-tab" aria-label="Ponuda">
-          <Link aria-current={pathname !== "/vozila" ? "page" : undefined} to="/dijelovi">Dijelovi</Link>
+        {(["/", "/dijelovi", "/vozila"].includes(pathname) || pathname.startsWith("/tockovi")) && <nav className="ponuda-tab" aria-label="Ponuda">
+          <Link aria-current={(pathname === "/" || pathname === "/dijelovi") ? "page" : undefined} to="/dijelovi">Dijelovi</Link>
           <Link aria-current={pathname === "/vozila" ? "page" : undefined} to="/vozila">Vozila</Link>
+          <Link aria-current={pathname.startsWith("/tockovi") ? "page" : undefined} to="/tockovi/felne">Točkovi</Link>
         </nav>}
         <Routes>
+          <Route path="/tockovi/:vrsta?" element={<Tockovi />} />
           <Route path="/vozila" element={<Vozila />} />
           <Route path="/vozila/:id" element={<Vozila />} />
           <Route path="/" element={<Pocetna />} />

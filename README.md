@@ -162,3 +162,39 @@ jedan zapis po stranici. images su pune adrese fotografija vozila, addedAt je
 datum dodavanja u milisekundama od Unix epohe. Dodatna polja su displacement
 (cm³), body, drive, gearboxCode i gears. Za starije izvore ostaje donor.image.
 Kod direktnog POST uvoza ista dodatna polja mogu se poslati u objektu donor.
+
+## Točkovi
+
+Kartice su na /tockovi/felne, /tockovi/gume i /tockovi/rezervni-tocak.
+Za uparivanje se koristi server/db/felne-po-vozilu.json, prema CSV-u
+felne-po-vozilu.csv. Posljednja vrijednost svakog reda označava provjeru.
+Samo 1.771 provjeren red od 1.799 ulazi u izbor vozila. Raspored šarafa mora
+biti isti. Tolerancija centralne rupe je 0,15 mm kao u Delić shopu. Kupac
+mora posebno provjeriti ostale mjere i nosivost.
+
+U panelu pri unosu oglasa odaberi vrstu točka. CSV i POST /api/uvoz prihvataju
+tocak (felne, gume ili rezervni) i polja iz tockovi.mjs, uz naziv i stabilnu šifru.
+
+### Uputa za Delić shop
+
+Baza na prvoj stranici GET /shop-api/parts šalje dodatni parametar wheels=1.
+Uz items, vehicles i next vrati wheels samo za after=0 i wheels=1, pod istom
+autorizacijom. To je potpuna lista na stanju. Za slike šalji pune javne URL-ove.
+
+```json
+{
+  "wheels": [
+    {"kind":"rim","id":1,"internal":"F1","type":"Aluminijumske felne","diameter":"16","width":"7","bolts":"5x112","center":"57.1","et":"42","make":"VW","model":"Golf","price":240,"images":[]},
+    {"kind":"rim","id":2,"internal":"F2","type":"Rezervni točak","diameter":"16","bolts":"5x112","center":"57.1","price":80,"images":[]},
+    {"kind":"tire","id":1,"internal":"G1","width":"205","profile":"55","diameter":"16","season":"Zimska","brand":"Dunlop","model":"Winter","load_index":"91H","dot":"2424","tread":6,"qty":4,"price":200,"images":[]}
+  ]
+}
+```
+
+U shop/lib/bazafeed.js koristi rims za kind rim i tires za kind tire (qty > 0).
+Za fotografije koristi V.parseImgs(red).map(img). Zadrži izvorni broj id,
+cijenu oglasa i oznake damaged, screws i chrome. Svaki zapis je jedan oglas,
+a qty za gume označava broj komada u njemu. Baza razdvaja šifre prefiksima
+wheel:rim: i wheel:tire:. Ako izvoz nije uspio, prekini odgovor greškom.
+Izostavljen wheels sačuva ranije uvezene točkove, a prazan niz uklanja sve
+shopove točkove iz ponude. Redoslijed i next za dijelove ostaju nepromijenjeni.

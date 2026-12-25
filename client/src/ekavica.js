@@ -2,6 +2,7 @@
 // Kopija iz server/lib/ekavica.js — kad dodaješ riječ, dodaj je na oba mjesta.
 
 export const RIJECI = [
+  ['promjer', 'prečnik'], ['mjere', 'mere'], ['mjerama', 'merama'], ['ljetna', 'letnja'], ['podijeli', 'podeli'],
   // dijelovi
   ['dijelovi', 'delovi'], ['dijelova', 'delova'], ['dijelove', 'delove'], ['dijelovima', 'delovima'], ['dijela', 'dela'],
   ['dijelu', 'delu'], ['dio', 'deo'], ['bazadijelova', 'bazadelova'],

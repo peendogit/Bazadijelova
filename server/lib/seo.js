@@ -94,6 +94,10 @@ async function podaci(putanja) {
       opis:[v.podaci.opis,v.otpad,v.grad].filter(Boolean).join(' · ') };
   }
   const staticne = {
+    '/tockovi': ['Točkovi', 'Felne, gume i rezervni točkovi iz otpada.'],
+    '/tockovi/felne': ['Felne po vozilu', 'Pronađite felne po modelu vozila, promjeru, širini, rasporedu šarafa i centralnoj rupi.'],
+    '/tockovi/gume': ['Gume', 'Pretražite gume po dimenziji, sezoni i marki.'],
+    '/tockovi/rezervni-tocak': ['Rezervni točak', 'Pronađite rezervni točak po vozilu ili dimenzijama.'],
     '/vozila': ['Vozila za dijelove', 'Pronađite vozilo po marki i modelu, pregledajte fotografije i dostupne dijelove.'],
     '/': ['Polovni auto dijelovi iz otpada', 'Polovni originalni auto dijelovi iz otpada širom BiH na jednom mjestu. Pretraga po OEM broju, marki i modelu, narudžba i dostava.'],
     '/marke': ['Marke vozila — polovni dijelovi', 'Izaberite marku vozila i pronađite polovne originalne dijelove iz otpada.'],
