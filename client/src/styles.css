@@ -538,11 +538,31 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .ponuda-tab { display:flex; padding:4px; border-radius:12px; background:#dfe6ef; margin-bottom:14px; max-width:390px }
 .ponuda-tab a { flex:1; text-align:center; padding:9px; border-radius:9px; font-weight:700 }
 .ponuda-tab [aria-current] { background:white; box-shadow:var(--sjena); color:var(--plava-tamna) }
-.donori { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:14px; margin:16px 0 }
-.donor { display:flex; align-items:center; gap:16px; padding:16px; overflow-wrap:anywhere; line-height:1.55; color:var(--tekst) }
-.donor img, .donor svg { width:30%; max-width:180px; flex:none; border-radius:10px; color:var(--plava) }
-.donor img { aspect-ratio:4/3; object-fit:cover }
-.donor strong { font-size:20px }
-.donor b { color:var(--plava) }
-a.donor:hover { outline:2px solid var(--plava) }
-div.donor { margin:14px 0 }
+.donori { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:16px; margin:16px 0 }
+.donor { display:flex; flex-direction:column; overflow:hidden; overflow-wrap:anywhere; line-height:1.5; color:var(--tekst) }
+.donor > div { padding:14px 18px }
+.donor img,.donor svg { width:100%; aspect-ratio:4/3; object-fit:cover; color:var(--plava); background:var(--polje) }
+.donor svg { padding:20%; height:auto }
+.donor strong { font-size:23px }
+.donor b { color:var(--plava); font-size:15px }
+.donor:hover { outline:2px solid var(--plava) }
+.profil-vozila { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:28px; padding:22px; margin:14px 0 28px; overflow-wrap:anywhere }
+.profil-vozila h1 { font-size:clamp(30px,4vw,44px); margin:10px 0 }
+.profil-vozila dl > div { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--linija) }
+.profil-vozila dt { color:var(--siva) }
+.profil-vozila dd { font-weight:700; margin:0 0 0 12px }
+@media(max-width:760px) { .profil-vozila { grid-template-columns:minmax(0,1fr); padding:14px; gap:16px } }
+
+.vozila-pretraga,.upari-filter,.upari-red,.upari-forma { display:grid; gap:14px; margin:12px 0; overflow-wrap:anywhere }
+.vozila-pretraga { grid-template-columns:1fr 1.4fr auto; align-items:end }
+.vozila-pretraga label,.upari-forma label { display:grid; gap:6px; font-weight:700; min-width:0 }
+.vozila-pretraga .unos,.upari-forma .unos,.upari-filter .unos { min-width:0; width:100% }
+.upari-filter { grid-template-columns:2fr 1fr }
+.upari-red { grid-template-columns:1fr 1fr 160px; padding:14px 0; border-top:1px solid var(--linija); align-items:center }
+.upari-red > div { display:grid; gap:6px; min-width:0 }
+.upari-red small { color:var(--siva) }
+.upari-red strong { font-size:18px }
+@media(max-width:680px) {
+  .vozila-pretraga,.upari-red,.upari-filter { grid-template-columns:minmax(0,1fr) }
+  .upari-red > div:last-child { display:flex; flex-wrap:wrap }
+}

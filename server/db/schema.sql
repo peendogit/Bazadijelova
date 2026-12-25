@@ -387,3 +387,29 @@ CREATE TABLE IF NOT EXISTS donori (
 ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS donor_id INTEGER REFERENCES donori(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS dijelovi_donor_aktivni ON dijelovi(donor_id, otpad_id)
   WHERE donor_id IS NOT NULL AND status='aktivan' AND kolicina>0;
+
+-- Izvorni naziv ostaje nepromijenjen kada korisnik popravi katalog.
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS izvor_vozila TEXT;
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS auto_marka INTEGER;
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS auto_gen INTEGER;
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS sigurnost TEXT;
+ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS rucno_vozilo BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS idx_uparivanje ON dijelovi(otpad_id,izvor_vozila) WHERE izvor_vozila IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_uparivanje_donor ON dijelovi(otpad_id,donor_id) WHERE donor_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS pravila_vozila (
+  otpad_id INTEGER REFERENCES otpadi ON DELETE CASCADE,
+  kljuc TEXT NOT NULL,
+  generacija_id INTEGER NOT NULL REFERENCES generacije,
+  PRIMARY KEY(otpad_id,kljuc)
+);
+CREATE TABLE IF NOT EXISTS istorija_vozila (
+  id BIGSERIAL PRIMARY KEY,
+  otpad_id INTEGER NOT NULL REFERENCES otpadi ON DELETE CASCADE,
+  kljuc TEXT NOT NULL, autor INTEGER REFERENCES korisnici ON DELETE SET NULL,
+  vrijeme TIMESTAMPTZ DEFAULT now(), prije TEXT, poslije TEXT, dijelova INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_istorija_vozila ON istorija_vozila(otpad_id,id DESC);
+ALTER TABLE donori ADD COLUMN IF NOT EXISTS katalog_gen INTEGER REFERENCES generacije ON DELETE SET NULL;
+ALTER TABLE donori ADD COLUMN IF NOT EXISTS rucno BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE donori ADD COLUMN IF NOT EXISTS dodano BIGINT;
+CREATE INDEX IF NOT EXISTS idx_donori_dodano ON donori(dodano DESC NULLS LAST,id DESC);

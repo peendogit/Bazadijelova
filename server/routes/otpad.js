@@ -1,3 +1,4 @@
+import { pregled, izmjena } from '../lib/uparivanje.js';
 import { procitajInternetId } from '../../internet-id.mjs';
 import { specifikacije } from '../lib/specifikacije.js';
 import { promijeniStatus } from '../lib/prodaja.js';
@@ -25,6 +26,13 @@ r.use(uloga('otpad', 'admin'), dnevnik);
 // Admin može raditi u ime otpada preko ?otpad=ID
 const otpadId = (req) => (req.korisnik.uloga === 'admin' ? int(req.query.otpad) : req.korisnik.otpad_id);
 r.use((req, res, next) => (otpadId(req) ? next() : res.status(400).json({ greska: 'Nije izabran otpad.' })));
+
+r.get('/uparivanje', asyncH(async (req,res) => {
+  res.json(await pregled({query:q},otpadId(req),req.query.izvor));
+}));
+r.post('/uparivanje', asyncH(async (req,res) => {
+  res.json(await transakcija(db => izmjena(db,otpadId(req),req.korisnik.id,req.body || {})));
+}));
 
 export const UPLOADS = process.env.UPLOADS_DIR || path.resolve('uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });

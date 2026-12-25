@@ -114,7 +114,7 @@ client/   src/pages (Pocetna, Marka, Generacija, Dijelovi, Dio, Korpa, Panel, Ad
 
 ## Vozila za dijelove — uputa za Claudea
 
-U peendogit/Delicdijelovi, server/routes/shopapi.js, proširi postojeći GET /shop-api/parts.
+GET /shop-api/parts koristi sljedeći format.
 Na svaki povezani dio dodaj sljedeća polja uz postojeća. Sačuvaj vehicle (tekst modela),
 id dijela, redoslijed, next i available.
 
@@ -145,3 +145,20 @@ Postojeći /api/vozila ostaje katalog modela.
 Provjeri dva vozila istog modela, dva dijela s prvog i jedan s drugog, te dio bez veze.
 Poslije sinhronizacije provjeri linkove u oba smjera i uklanjanje vozila iz ponude
 nakon prodaje posljednjeg dijela.
+
+## Uparivanje vozila i galerija
+
+U panelu otpada otvori Uparivanje vozila. U administraciji prvo izaberi otpad.
+Nakon uvoza redovi prikazuju izvorni naziv, trenutni izbor i sigurnost prepoznavanja.
+Visoka sigurnost automatski povezuje generaciju. Ostali nazivi idu na pregled.
+Pravilo za naziv obuhvata postojeće i buduće dijelove tog otpada. Izbor Vozila
+otvara pojedinačne izuzetke. Izuzetak važi za sve dijelove vozila i ima prednost.
+Prije potvrde provjeri broj vozila i dijelova. Uklanjanje izuzetka vraća pravilo
+za naziv, a uklanjanje pravila vraća automatski izbor. Panel prikazuje posljednjih
+50 izmjena. Starim oglasima izvorni nazivi se dopunjavaju pri sljedećem uvozu.
+
+Shop uz items i next može poslati niz vehicles. Za svaki vehicleId dovoljan je
+jedan zapis po stranici. images su pune adrese fotografija vozila, addedAt je
+datum dodavanja u milisekundama od Unix epohe. Dodatna polja su displacement
+(cm³), body, drive, gearboxCode i gears. Za starije izvore ostaje donor.image.
+Kod direktnog POST uvoza ista dodatna polja mogu se poslati u objektu donor.

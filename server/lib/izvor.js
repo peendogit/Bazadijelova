@@ -62,6 +62,7 @@ export async function povuciSve(url, kljuc, napredak, zahtjev = fetch) {
     if (!res.ok) throw new Error(`Program je vratio grešku ${res.status}.`);
     const d = await res.json();
     if (!Array.isArray(d?.items) || !Object.hasOwn(d, 'next')) throw new Error('Nepotpuna stranica iz programa.');
+    const vozila = new Map((Array.isArray(d.vehicles) ? d.vehicles : []).map(v=>[v.vehicleId,v]));
     let zadnji = after;
     for (const p of d.items) {
       const id = Number(p?.id);
@@ -69,7 +70,9 @@ export async function povuciSve(url, kljuc, napredak, zahtjev = fetch) {
         throw new Error('Neispravan redoslijed ili stanje dijelova iz programa.');
       }
       zadnji = id;
-      sve.push(mapirajDio(p, baza));
+      const red = mapirajDio(p, baza);
+      if (red.vozilo_id && vozila.has(red.vozilo_id)) red.donor = {...red.donor,...vozila.get(red.vozilo_id)};
+      sve.push(red);
     }
     if (napredak) napredak(sve.length);
     if (d.next === null) {

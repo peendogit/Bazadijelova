@@ -1,3 +1,4 @@
+import Uparivanje from './Uparivanje.jsx';
 import { nazivVozila } from '../../../model.mjs';
 import { internetId } from '../../../internet-id.mjs';
 import { specifikacije, euroNorme } from '../specifikacije.js';
@@ -35,6 +36,7 @@ export default function Panel() {
         <NavLink to="/panel/potraznja">Potražnja</NavLink>
         <NavLink to="/panel/posta">Brza pošta</NavLink>
         <NavLink to="/panel/uvoz">Uvoz zaliha</NavLink>
+        <NavLink to="/panel/uparivanje">Uparivanje vozila</NavLink>
         <NavLink to="/panel/profil">Profil i dostava</NavLink>
       </nav>
       <Routes>
@@ -46,6 +48,7 @@ export default function Panel() {
         <Route path="narudzbe" element={<PanelNarudzbe onPromjena={osvjezi} />} />
         <Route path="upiti" element={<PanelUpiti onPromjena={osvjezi} />} />
         <Route path="uvoz" element={<PanelUvoz profil={profil} onPromjena={osvjezi} />} />
+        <Route path="uparivanje" element={<Uparivanje />} />
         <Route path="profil" element={<PanelProfil profil={profil} onSnimljeno={osvjezi} />} />
       </Routes>
     </>

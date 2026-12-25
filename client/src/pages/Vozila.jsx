@@ -1,3 +1,4 @@
+import Galerija from '../components/Galerija.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api.js';
@@ -9,7 +10,7 @@ function Podaci({ v }) {
   return <>
     {v.podaci.slika ? <img src={v.podaci.slika} alt="" loading="lazy" /> : <Auto width="48" />}
     <div>
-      <strong>{v.podaci.naziv} · #{v.id}</strong>
+      <strong>{v.podaci.naziv}</strong>
       <div>{v.podaci.opis}</div>
       <div className="tiho">{v.otpad} · {v.grad}</div>
       <b>Dostupni dijelovi ({v.broj})</b>
@@ -17,12 +18,75 @@ function Podaci({ v }) {
   </>;
 }
 
+function ProfilVozila({ v }) {
+  const p = v.podaci;
+  const slike = p.slike?.length ? p.slike : p.slika ? [p.slika] : [];
+  const polja = [
+    ['Godište',p.godina], ['Kilometraža',p.km && Number(p.km).toLocaleString('bs-BA')+' km'],
+    ['Gorivo',p.gorivo], ['Snaga',p.snaga && p.snaga+' kW'],
+    ['Kubikaža',p.ccm && (p.ccm/1000).toFixed(1)+' L'], ['Kod motora',p.kod_motora],
+    ['Mjenjač',p.mjenjac], ['Broj brzina',p.brzine], ['Kod mjenjača',p.kod_mjenjaca],
+    ['Karoserija',p.karoserija], ['Pogon',p.pogon],
+  ].filter(([,x])=>x);
+  return <article className="kartica profil-vozila">
+    <div>
+      {slike.length ? <Galerija key={v.id} slike={slike} naziv={p.naziv}/> :
+        <div className="galerija-glavna"><Auto/><span>Bez fotografija</span></div>}
+    </div>
+    <div>
+      <Link to={'/otpad/'+v.slug}>{v.otpad} · {v.grad}</Link>
+      <h1>{p.naziv}</h1>
+      {polja.length ? <dl>{polja.map(([k,x])=><div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl> : <p>{p.opis}</p>}
+      <a className="dugme obrub" href="#rezultati-pretrage">Pogledaj dijelove ({v.broj}) ↓</a>
+    </div>
+  </article>;
+}
+
+function Filteri({ marka, q, postavi, ukupno }) {
+  const [opcije,setOpcije] = useState([]);
+  const [unos,upisi] = useState(q);
+  useEffect(()=>{
+    api('/donori/opcije').then(setOpcije).catch(()=>setOpcije([]));
+  },[]);
+  useEffect(()=>{upisi(q);},[q,marka]);
+  function filtriraj(m,tekst) {
+    const p = new URLSearchParams();
+    if (m) p.set('marka',m);
+    if (tekst.trim()) p.set('q',tekst.trim());
+    postavi(p);
+  }
+  const marke = [...new Set(opcije.map(x=>x.marka).filter(Boolean))];
+  const modeli = [...new Set(opcije.filter(x=>!marka || x.marka===marka)
+    .flatMap(x=>[x.model,x.generacija]).filter(Boolean))];
+  return <section className="kartica kartica-tijelo">
+    <div className="traka"><h1>Vozila za dijelove</h1>
+      <strong aria-live="polite">{ukupno != null && 'Vozila ('+ukupno.toLocaleString('bs-BA')+')'}</strong>
+    </div>
+    <form className="vozila-pretraga" onSubmit={e=>{e.preventDefault();filtriraj(marka,unos);}}>
+      <label>Marka<select className="unos" value={marka} onChange={e=>{upisi('');filtriraj(e.target.value,'');}}>
+        <option value="">Sve marke</option>
+        {marke.map(m=><option key={m}>{m}</option>)}
+      </select></label>
+      <label>Model<input className="unos" type="search" list="modeli-donora" autoComplete="off" maxLength={100}
+        placeholder="Kucaj model, npr. Golf" value={unos} onChange={e=>{
+          const x=e.target.value;
+          upisi(x);
+          if (!x || modeli.includes(x)) filtriraj(marka,x);
+        }}/></label>
+      <datalist id="modeli-donora">{modeli.map(m=><option key={m} value={m}/>)}</datalist>
+      <button className="dugme">Traži</button>
+    </form>
+    {(marka || q || unos) && <Link onClick={()=>upisi('')} to="/vozila">× Poništi izbor</Link>}
+  </section>;
+}
+
 export default function Vozila() {
   const { id } = useParams();
   const [sp, postavi] = useSearchParams();
   const q = sp.get('q') || '';
+  const marka = sp.get('marka') || '';
   const prije = sp.get('prije');
-  const url = id ? '/donori/' + encodeURIComponent(id) : '/donori' + qs({ q, prije });
+  const url = id ? '/donori/' + encodeURIComponent(id) : '/donori' + qs({ marka, q, prije });
   const [rez, setRez] = useState({});
   useEffect(() => {
     const c = new AbortController();
@@ -35,30 +99,20 @@ export default function Vozila() {
   if (id) return <>
     <Link to="/vozila">← Sva vozila</Link>
     {!data ? stanje : <>
-      <div className="kartica donor"><Podaci v={data} /></div>
+      <ProfilVozila v={data} />
+      <h2>Dijelovi s ovog vozila</h2>
       <ListaDijelova fiksno={{ donor: data.id }} />
     </>}
   </>;
   return <>
-    <section className="kartica kartica-tijelo">
-      <h1>Vozila za dijelove</h1>
-      <form className="traka" onSubmit={e => {
-        e.preventDefault();
-        const tekst = e.currentTarget.elements.upit.value.trim();
-        postavi(tekst ? { q: tekst } : {});
-      }}>
-        <input key={q} className="unos" name="upit" type="search" defaultValue={q} maxLength={100}
-          aria-label="Pretraga vozila" placeholder="Marka, model, motor ili otpad" />
-        <button className="dugme">Traži</button>
-      </form>
-    </section>
+    <Filteri marka={marka} q={q} postavi={postavi} ukupno={data?.ukupno}/>
     {!data ? stanje : <>
       <div className="donori">{data.vozila.map(v =>
         <Link className="kartica donor" key={v.id} to={'/vozila/' + v.id}><Podaci v={v} /></Link>)}</div>
-      {!data.vozila.length && <p>{q ? 'Nema vozila za ovu pretragu.' : 'Trenutno nema vozila s povezanim dijelovima.'}</p>}
+      {!data.vozila.length && <p>{q || marka ? 'Nema vozila za ovu pretragu.' : 'Trenutno nema vozila s povezanim dijelovima.'}</p>}
       <div className="traka">
-        {(q || prije) && <Link to="/vozila">Sva vozila</Link>}
-        {data.dalje && <Link className="dugme" to={qs({ q, prije:data.dalje })}>Dalje →</Link>}
+        {prije && <Link to={'/vozila'+qs({marka,q})}>Prva stranica</Link>}
+        {data.dalje && <Link className="dugme" to={qs({ marka, q, prije:data.dalje })}>Dalje →</Link>}
       </div>
     </>}
   </>;

@@ -1,3 +1,4 @@
+import Uparivanje from './Uparivanje.jsx';
 import Dnevnik from './Dnevnik.jsx';
 import Kontakt from '../components/Kontakt.jsx';
 import JavniTipovi from './JavniTipovi.jsx';
@@ -39,10 +40,10 @@ export default function Admin() {
   return (
     <>
       <h1>Administracija</h1>
-      <div className="tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik'].map((naziv, i) => (
+      <div className="tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
-      {kartica === 1 ? <AdminUpiti /> : kartica === 2 ? <AdminVozila /> : kartica === 3 ? <JavniTipovi /> : kartica === 4 ? <TipoviDijelova /> : kartica === 5 ? <Dnevnik /> : <>
+      {kartica === 1 ? <AdminUpiti /> : kartica === 2 ? <AdminVozila /> : kartica === 3 ? <JavniTipovi /> : kartica === 4 ? <TipoviDijelova /> : kartica === 5 ? <Dnevnik /> : kartica === 6 ? <Uparivanje otpadi={otpadi} /> : <>
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
           <div className="brojke">

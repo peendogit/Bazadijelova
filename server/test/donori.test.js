@@ -22,3 +22,27 @@ test('Donori su odvojeni po otpadu i vozilu, bez spajanja po modelu', async t =>
   await db.exec("UPDATE otpadi SET odobren=false WHERE id=2; UPDATE dijelovi SET status='prodan' WHERE vanjska_sifra='2'");
   assert.deepEqual((await lista()).map(v=>v.broj),[2]);
 });
+
+test('Galerija se preuzima po vozilu, filteri i redoslijed koriste datum shopa', async t=>{
+  const { povuciSve } = await import('../lib/izvor.js');
+  const { opcijeDonora } = await import('../lib/donori.js');
+  const db = new PGlite();
+  t.after(()=>db.close());
+  await db.exec(readFileSync(new URL('../db/schema.sql', import.meta.url),'utf8'));
+  await db.exec("INSERT INTO otpadi(naziv,slug,odobren,stanje_potvrdjeno) VALUES('A','a',true,now())");
+  const images = ['https://example.org/1.jpg','https://example.org/2.jpg'];
+  const items = [1,2].map(id=>({id,available:true,type:'Far',make:'VW',model:'Golf',vehicleId:'v-'+id,donor:{image:images[0]}}));
+  const vehicles = items.map(v=>({vehicleId:v.vehicleId,images,addedAt:1700000000000-v.id,displacement:1598}));
+  const rows = await povuciSve('https://example.org','',null,async()=>({ok:true,json:async()=>({items,vehicles,next:null})}));
+  await db.transaction(tx=>uveziDijelove(tx,1,rows,{izvor:'program'}));
+  const lista = await ponudaVozila(db,null,null,'Golf','VW');
+  assert.equal(lista[0].id,1);
+  assert.equal(lista[0].ukupno,2);
+  assert.equal(lista[0].podaci.slike,undefined);
+  assert.equal((await opcijeDonora(db)).length,1);
+  assert.equal((await ponudaVozila(db,null,1,''))[0].id,2);
+  assert.equal((await ponudaVozila(db,null,null,'','Audi')).length,0);
+  const [v] = await ponudaVozila(db,1,null,'');
+  assert.deepEqual(v.podaci.slike,images);
+  assert.equal(v.podaci.ccm,1598);
+});

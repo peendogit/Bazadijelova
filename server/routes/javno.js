@@ -1,4 +1,4 @@
-import { ponudaVozila } from '../lib/donori.js';
+import { ponudaVozila, opcijeDonora } from '../lib/donori.js';
 import { upitModela } from '../../model.mjs';
 import { procitajInternetId } from '../../internet-id.mjs';
 import { izOpisa, atributi } from '../lib/specifikacije.js';
@@ -16,10 +16,11 @@ import { normTip } from '../lib/javni-tipovi.js';
 
 const r = Router();
 r.get('/donori', asyncH(async (req, res) => {
-  const rows = await ponudaVozila({ query: q }, null, int(req.query.prije), String(req.query.q || '').trim().slice(0,100));
-  res.json({ vozila: rows.slice(0,24), dalje: rows.length > 24 ? rows[23].id : null });
+  const rows = await ponudaVozila({ query: q }, null, int(req.query.prije), String(req.query.q || '').trim().slice(0,100), String(req.query.marka || '').slice(0,100));
+  res.json({ ukupno: rows[0]?.ukupno || 0, vozila: rows.slice(0,24), dalje: rows.length > 24 ? rows[23].id : null });
 }));
 
+r.get('/donori/opcije', asyncH(async (_req,res) => res.json(await opcijeDonora({query:q}))));
 r.get('/donori/:id', asyncH(async (req, res) => {
   const [v] = await ponudaVozila({ query: q }, int(req.params.id,0), null, '');
   if (!v) return res.status(404).json({ greska: 'Vozilo nije u ponudi.' });
@@ -105,7 +106,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 
 const POLJA_LISTE = `
   d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
-  d.slike[1] AS slika, d.slike, (d.izdvojen_do > NOW()) AS izdvojen, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id, g.od_god, g.do_god, d.spec->>'vozilo' vozilo_izvora,
+  d.slike[1] AS slika, d.slike, (d.izdvojen_do > NOW()) AS izdvojen, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id, g.od_god, g.do_god, CASE WHEN NOT d.rucno_vozilo THEN d.spec->>'vozilo' END vozilo_izvora,
   k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
 const SPOJEVI = `
@@ -182,8 +183,8 @@ async function ucitajFiltere() {
   const izbor = polja.map(k => 'array_agg(DISTINCT ' + izraz(k) + ') AS ' + k);
   const { rows: [opcije] } = await q(`SELECT ${izbor.join(', ')},
     array_agg(DISTINCT o.grad) grad,
-    array_agg(DISTINCT ARRAY[m.slug, COALESCE(d.spec->>'model_izvora',d.model_izvora), d.spec->>'marka_izvora', d.spec->>'vozilo'])
-      FILTER (WHERE COALESCE(d.spec->>'model_izvora',d.model_izvora) IS NOT NULL) modeli
+    array_agg(DISTINCT ARRAY[m.slug, CASE WHEN NOT d.rucno_vozilo THEN COALESCE(d.spec->>'model_izvora',d.model_izvora) END, d.spec->>'marka_izvora', d.spec->>'vozilo'])
+      FILTER (WHERE CASE WHEN NOT d.rucno_vozilo THEN COALESCE(d.spec->>'model_izvora',d.model_izvora) END IS NOT NULL) modeli
     ${SPOJEVI} WHERE ${AKTIVAN}`, []);
   const { rows: strane } = await q(`SELECT DISTINCT d.spec->>'strana_dijela' strana,
     COALESCE(d.spec->>'tip_izvora', d.naziv) tip
@@ -231,7 +232,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     const dijelovi = rijeci.map(w => {
       const opcije = sinonimi.find(grupa => grupa.includes(w)) || [w];
       p.push(opcije.map(x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%'));
-      return `${bezKvacica("concat_ws(' ', d.naziv, d.oem, m.naziv, mo.naziv, g.naziv, d.model_izvora, d.motor)")} LIKE ANY($${p.length}::text[])`;
+      return `${bezKvacica("concat_ws(' ', d.naziv, d.oem, m.naziv, mo.naziv, g.naziv, CASE WHEN NOT d.rucno_vozilo THEN d.model_izvora END, d.motor)")} LIKE ANY($${p.length}::text[])`;
     });
     let sql = `(${dijelovi.join(' AND ')})`;
     if (oem.length >= 5 && /\d/.test(oem)) { p.push(`%${oem}%`); sql = `(${sql} OR d.oem_norm LIKE $${p.length})`; }
@@ -276,7 +277,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     const upit = upitModela(req.query.model);
     const [prva, ...ostalo] = upit.split(' ');
     const marka = "coalesce(m.naziv, d.spec->>'marka_izvora')";
-    const model = "concat_ws(' ', mo.naziv, g.naziv, CASE WHEN g.od_god IS NOT NULL THEN concat('(',g.od_god,'–',g.do_god,')') END, g.kod, d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo')";
+    const model = "concat_ws(' ', mo.naziv, g.naziv, CASE WHEN g.od_god IS NOT NULL THEN concat('(',g.od_god,'–',g.do_god,')') END, g.kod, CASE WHEN NOT d.rucno_vozilo THEN concat_ws(' ', d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo') END)";
     if (!ostalo.length) sadrzi(`concat_ws(' ', ${marka}, ${model})`, upit);
     else {
       // Marka i model mogu biti razdvojeni klasom, npr. Mercedes-Benz E W212.
@@ -385,6 +386,13 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
     dio.spec.kw ||= snaga[1];
     dio.motor = dio.motor.replace(snaga[0], '').replace(/\s+/g, ' ').trim();
   }
+  if (dio.rucno_vozilo) {
+    delete dio.spec.vozilo;
+    delete dio.spec.model_izvora;
+    delete dio.spec.marka_izvora;
+    delete dio.model_izvora;
+  }
+  for (const k of ['izvor_vozila','auto_gen','auto_marka','sigurnost','rucno_vozilo']) delete dio[k];
   delete dio.vanjska_sifra;
   delete dio.stanje;
   zabiljezi(req, { vrsta: 'pregled', dio_id: dio.id, otpad_id: dio.otpad_id, marka_id: dio.marka_id, generacija_id: dio.generacija_id,

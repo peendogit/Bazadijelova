@@ -1,4 +1,6 @@
-import { uveziDonore } from './donori.js';
+import { zakljucaj, pravila } from './uparivanje.js';
+import { ALIJASI_MARKI } from './generacije.js';
+import { uveziDonore, osvjeziKatalogDonora } from './donori.js';
 import { specifikacije, atributi } from './specifikacije.js';
 import crypto from 'crypto';
 // Uvoz zaliha otpada (iz CSV-a ili preko API-ja).
@@ -170,7 +172,11 @@ function broj(v) {
 }
 
 export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpuno = false, potvrdjenoPrazno = false, napredak } = {}) {
+  await zakljucaj(db, otpadId);
+  const mapa = await pravila(db, otpadId);
   const kat = await ucitajKatalog(db);
+  const generacije = new Map(kat.gens.map(g => [g.id,g]));
+  const dopuna = [];
   const donori = await uveziDonore(db, otpadId, redovi);
   const tipovi = await ucitajTipove(db);
   const rez = { novih: 0, azuriranih: 0, nepromijenjenih: 0, prodanih: 0, gresaka: 0, preko_limita: 0, greske: [] };
@@ -179,7 +185,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   let slobodno = paket.slobodno;
   // šta već imamo: šifra → otisak i status (nepromijenjeni dijelovi se preskaču)
   const { rows: postojeci } = await db.query(
-    `SELECT vanjska_sifra, donor_id, uvoz_otisak, status, prodan_na_sajtu, spec FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL`, [otpadId]);
+    `SELECT id, izvor_vozila, auto_gen, auto_marka, sigurnost, rucno_vozilo, vanjska_sifra, donor_id, uvoz_otisak, status, prodan_na_sajtu, spec FROM dijelovi WHERE otpad_id = $1 AND vanjska_sifra IS NOT NULL`, [otpadId]);
   const otisci = new Map(postojeci.map((p) => [p.vanjska_sifra, p]));
   const aktivneSifre = new Set();
   if (!potpuno && !paket.pro) {
@@ -210,7 +216,21 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
       throw Object.assign(new Error(`Red ${brojReda}: ponovljena šifra dijela. Uvoz je poništen.`), { status: 400 });
     }
     const marka = nadjiMarku(kat, r.marka);
-    const genId = nadjiGeneraciju(kat, marka?.id, r);
+    const donor = donori.get(String(sirovo.vozilo_id ?? sirovo.vehicleId ?? "").trim()) ?? null;
+    const opisVozila = [r.marka,r.model || r.model_izvora,r.vozilo,r.generacija === r.tip ? null : r.generacija]
+      .filter((x,i,a) => x && a.indexOf(x) === i).join(' · ');
+    const izvorVozila = opisVozila ? 'm:' + opisVozila.slice(0,400) : donor ? 'bez' : null;
+    const autoGen = nadjiGeneraciju(kat, marka?.id, r);
+    const g = generacije.get(autoGen);
+    const slug = slugify(r.marka || '');
+    const pouzdano = g && (ALIJASI_MARKI[slug] || slug) === marka.slug &&
+      (!r.godiste || (+r.godiste >= (g.od_god || 0) && +r.godiste <= (g.do_god || 9999))) &&
+      (nadjiPoNazivuIzvora(kat.nazivi,marka.id,r) === autoGen ||
+       [g.naziv,g.kod].some(x => x && slugify(x) === slugify(r.generacija || r.model || '')));
+    const sigurnost = autoGen ? (pouzdano ? 'visoka' : 'srednja') : 'niska';
+    const izbor = generacije.get(mapa.get('v:' + donor) ?? mapa.get(izvorVozila));
+    const genId = izbor?.id ?? (pouzdano ? autoGen : null);
+    const autoMarka = marka?.id ?? null;
     const tip = (r.tip && nadjiTip(tipovi, r.tip)) || nadjiTip(tipovi, r.naziv);
     const katId = r.kategorija || !tip?.kategorija_id ? nadjiKategoriju(kat, r.kategorija, r.naziv) : tip.kategorija_id;
     const kolicina = Math.max(0, Math.round(broj(r.kolicina) ?? 1));
@@ -224,28 +244,29 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
       ? r.slike
       : String(r.slike || '').split(/[|\s,]+/).filter((u) => /^https?:\/\//.test(u));
 
-    const parametri = [otpadId, sifra, marka?.id || null, genId, katId, r.naziv, r.oem || null, normOem(r.oem) || null,
+    const parametri = [otpadId, sifra, izbor?.marka_id ?? autoMarka, genId, katId, r.naziv, r.oem || null, normOem(r.oem) || null,
        null, broj(r.km), broj(r.godiste), r.motor || null, r.gorivo || null, r.vin || null,
        cijena, kolicina, slike, r.opis || null, kolicina > 0 ? 'aktivan' : 'prodan', tip?.id || null, broj(r.tezina)];
     // Zadrži format starog otiska bez dodjeljivanja ocjene dijelu.
-    const modelIzvora = genId ? null : r.model || null;
+    const modelIzvora = pouzdano ? null : r.model || null;
     const podaciZaOtisak = [...parametri];
     podaciZaOtisak[8] = 'B';
     if (modelIzvora) podaciZaOtisak.push(modelIzvora);
     const otisak = crypto.createHash('sha1').update(JSON.stringify(podaciZaOtisak)).digest('base64').slice(0, 22);
     const bilo = otisci.get(sifra);
-    const donor = donori.get(String(sirovo.vozilo_id ?? sirovo.vehicleId ?? "").trim()) ?? null;
     const spec = specifikacije(r, izvor);
     if (!marka && r.marka) spec.marka_izvora = r.marka;
-    if (bilo && bilo.donor_id === donor && bilo.uvoz_otisak === otisak && atributi.every(k => bilo.spec?.[k] === spec[k]) &&
+    if (bilo && bilo.rucno_vozilo === !!izbor && bilo.donor_id === donor && bilo.uvoz_otisak === otisak && atributi.every(k => bilo.spec?.[k] === spec[k]) &&
         (kolicina > 0 && !bilo.prodan_na_sajtu ? bilo.status === 'aktivan' : bilo.status === 'prodan')) {
+      if (bilo.izvor_vozila !== izvorVozila || bilo.auto_gen !== autoGen || bilo.auto_marka !== autoMarka || bilo.sigurnost !== sigurnost)
+        dopuna.push({id:bilo.id,izvor:izvorVozila,gen:autoGen,marka:autoMarka,sigurnost});
       rez.nepromijenjenih++;
       continue;
     }
     const { rows: [red] } = await db.query(
       `INSERT INTO dijelovi (otpad_id, vanjska_sifra, marka_id, generacija_id, kategorija_id, naziv, oem, oem_norm,
-         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak, model_izvora, spec, donor_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+         stanje, km, godiste, motor, gorivo, vin_donora, cijena_km, kolicina, slike, opis, status, tip_id, tezina_kg, uvoz_otisak, model_izvora, spec, donor_id, izvor_vozila, auto_gen, auto_marka, sigurnost, rucno_vozilo)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)
        ON CONFLICT (otpad_id, vanjska_sifra) DO UPDATE SET
          marka_id = EXCLUDED.marka_id, generacija_id = EXCLUDED.generacija_id, kategorija_id = EXCLUDED.kategorija_id,
          naziv = EXCLUDED.naziv, oem = EXCLUDED.oem, oem_norm = EXCLUDED.oem_norm,
@@ -256,13 +277,21 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
          tezina_kg = COALESCE(EXCLUDED.tezina_kg, dijelovi.tezina_kg),
          status = CASE WHEN dijelovi.prodan_na_sajtu THEN 'prodan' ELSE EXCLUDED.status END,
          uvoz_otisak = EXCLUDED.uvoz_otisak, model_izvora = EXCLUDED.model_izvora, spec = EXCLUDED.spec, donor_id = EXCLUDED.donor_id,
+         izvor_vozila=EXCLUDED.izvor_vozila, auto_gen=EXCLUDED.auto_gen, auto_marka=EXCLUDED.auto_marka,
+         sigurnost=EXCLUDED.sigurnost, rucno_vozilo=EXCLUDED.rucno_vozilo,
          azuriran = NOW()
        RETURNING (xmax = 0) AS nov`,
-      [...parametri, otisak, modelIzvora, JSON.stringify(spec), donor]
+      [...parametri, otisak, modelIzvora, JSON.stringify(spec), donor, izvorVozila, autoGen, autoMarka, sigurnost, !!izbor]
     );
     red.nov ? rez.novih++ : rez.azuriranih++;
   }
 
+  // Dopuni stare oglase bez pojedinačnih upita i promjene datuma objave.
+  for (let i=0; i<dopuna.length; i+=5000) {
+    await db.query(`UPDATE dijelovi d SET izvor_vozila=x.izvor,auto_gen=x.gen,auto_marka=x.marka,sigurnost=x.sigurnost
+      FROM jsonb_to_recordset($1::jsonb) AS x(id int,izvor text,gen int,marka int,sigurnost text)
+      WHERE d.id=x.id AND d.otpad_id=$2`,[JSON.stringify(dopuna.slice(i,i+5000)),otpadId]);
+  }
   if (potpuno && (videneSifre.size || potvrdjenoPrazno)) {
     const { rowCount } = await db.query(
       `UPDATE dijelovi SET status = 'prodan', kolicina = 0, uvoz_otisak = NULL, azuriran = NOW()
@@ -272,6 +301,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     rez.prodanih = rowCount;
   }
 
+  if (rez.novih || rez.azuriranih || rez.prodanih || dopuna.length) await osvjeziKatalogDonora(db,otpadId);
   if (rez.preko_limita) rez.greske.unshift(`${rez.preko_limita} dijelova nije dodano: dostignut limit besplatnog paketa (${paket.limit}).`);
   rez.greske = rez.greske.slice(0, 50);
   await db.query(

@@ -1,3 +1,4 @@
+import { ponudaVozila } from './donori.js';
 // SEO: naslov, opis i strukturirani podaci se ubacuju u HTML na serveru,
 // da Google i dijeljenje na Viber/Facebook vide pravi sadržaj svake stranice.
 import { nazivVozila } from '../../model.mjs';
@@ -28,7 +29,7 @@ async function podaci(putanja) {
     const { rows: [d] } = await q(`
       SELECT d.id, d.naziv, d.oem, d.cijena_km, d.km, d.godiste, d.status, d.slike, d.opis,
              COALESCE(m.naziv,d.spec->>'marka_izvora') marka, g.naziv generacija, g.od_god, g.do_god,
-             d.model_izvora model, d.spec->>'vozilo' vozilo_izvora, o.naziv otpad, o.grad
+             d.model_izvora model, CASE WHEN NOT d.rucno_vozilo THEN d.spec->>'vozilo' END vozilo_izvora, o.naziv otpad, o.grad
       FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
       LEFT JOIN marke m ON m.id = d.marka_id LEFT JOIN generacije g ON g.id = d.generacija_id WHERE d.id = $1`, [int(m[1])]);
     if (!d) return { status: 404, naslov: 'Dio nije pronađen' };
@@ -86,7 +87,14 @@ async function podaci(putanja) {
       },
     };
   }
+  if ((m = putanja.match(/^\/vozila\/(\d+)$/))) {
+    const [v] = await ponudaVozila({query:q},int(m[1]),null,'');
+    if (!v) return { status:404, naslov:'Vozilo nije u ponudi' };
+    return { naslov:v.podaci.naziv+' za dijelove', slika:v.podaci.slika,
+      opis:[v.podaci.opis,v.otpad,v.grad].filter(Boolean).join(' · ') };
+  }
   const staticne = {
+    '/vozila': ['Vozila za dijelove', 'Pronađite vozilo po marki i modelu, pregledajte fotografije i dostupne dijelove.'],
     '/': ['Polovni auto dijelovi iz otpada', 'Polovni originalni auto dijelovi iz otpada širom BiH na jednom mjestu. Pretraga po OEM broju, marki i modelu, narudžba i dostava.'],
     '/marke': ['Marke vozila — polovni dijelovi', 'Izaberite marku vozila i pronađite polovne originalne dijelove iz otpada.'],
     '/otpadi': ['Auto otpadi', 'Spisak auto otpada sa ponudom polovnih dijelova, ocjenama kupaca i cijenom dostave.'],
