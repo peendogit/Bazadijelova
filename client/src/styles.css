@@ -613,3 +613,18 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
   .admin-otpadi .dugme.malo { height:42px }
   .ao-akcije button { flex:1 }
 }
+
+.admin-model { border-bottom:1px solid var(--linija) }
+.admin-model summary {
+  display:flex; align-items:center; gap:10px; min-height:48px;
+  cursor:pointer; padding:6px 0; list-style:none;
+}
+.admin-model summary::-webkit-details-marker { display:none }
+.admin-model summary strong { flex:1; overflow-wrap:anywhere }
+.admin-model summary::before {
+  content:'+'; display:grid; place-items:center; flex:none; width:30px;
+  height:30px; background:#e6f1ff; color:#064f99; border-radius:7px;
+  font:600 20px/1 sans-serif;
+}
+.admin-model[open] summary::before { content:'−' }
+.admin-model[open] summary { color:#064f99 }

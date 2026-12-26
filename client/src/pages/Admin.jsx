@@ -5,12 +5,22 @@ import JavniTipovi from './JavniTipovi.jsx';
 import AdminUpiti from './AdminUpiti.jsx';
 import AdminVozila from './AdminVozila.jsx';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, prije } from '../api.js';
 import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 
 export default function Admin() {
-  const [kartica, setKartica] = useState(0);
+  const [sp, postavi] = useSearchParams();
+  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje'];
+  const kartica = Math.max(0, tabovi.indexOf(sp.get('tab')));
+  const id = sp.get('marka') || '';
+  const markaId = /^[1-9]\d*$/.test(id) ? id : '';
+  function setKartica(i) {
+    if (kartica !== i) postavi(i ? { tab: tabovi[i] } : {});
+  }
+  function setMarkaId(marka, replace = false) {
+    postavi(marka ? { tab: 'vozila', marka } : { tab: 'vozila' }, { replace });
+  }
   const [otpadi, setOtpadi] = useState(null);
   const [stat, setStat] = useState(null);
   const ucitaj = () => {
@@ -43,7 +53,7 @@ export default function Admin() {
       <div className="tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
-      {kartica === 1 ? <AdminUpiti /> : kartica === 2 ? <AdminVozila /> : kartica === 3 ? <JavniTipovi /> : kartica === 4 ? <TipoviDijelova /> : kartica === 5 ? <Dnevnik /> : kartica === 6 ? <Uparivanje otpadi={otpadi} /> : <>
+      {kartica === 1 ? <AdminUpiti /> : kartica === 2 ? <AdminVozila markaId={markaId} setMarkaId={setMarkaId} /> : kartica === 3 ? <JavniTipovi /> : kartica === 4 ? <TipoviDijelova /> : kartica === 5 ? <Dnevnik /> : kartica === 6 ? <Uparivanje otpadi={otpadi} /> : <>
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
           <div className="brojke">

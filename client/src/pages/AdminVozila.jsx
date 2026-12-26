@@ -12,10 +12,10 @@ const NASLOV = {
 const godine = (g) => `${g.od_god ?? '?'}–${g.do_god ?? 'danas'}`;
 
 // Marke, modeli i generacije. Ručne izmjene ponovni seed liste vozila ne mijenja.
-export default function AdminVozila() {
+export default function AdminVozila({ markaId, setMarkaId }) {
   const [marke, setMarke] = useState(null);
-  const [markaId, setMarkaId] = useState('');
-  const [detalji, setDetalji] = useState(null);
+  const [odgovor, setOdgovor] = useState(null);
+  const detalji = odgovor?.id === markaId ? odgovor.data : null;
   const [filter, setFilter] = useState('');
   const [forma, setForma] = useState(null);   // { vrsta, id?, obrisi?, ...polja }
   const [greska, setGreska] = useState('');
@@ -27,14 +27,19 @@ export default function AdminVozila() {
     setMarke(lista);
     return lista;
   }
-  async function ucitajMarku(id = markaId) {
-    if (!id) { setDetalji(null); return; }
-    setDetalji(await api(`/admin/vozila/${id}`));
+  async function ucitajMarku(signal) {
+    const id = markaId;
+    if (!id) { setOdgovor(null); return; }
+    const data = await api(`/admin/vozila/${id}`, { signal });
+    if (!signal?.aborted) setOdgovor({ id, data });
   }
   useEffect(() => { ucitajMarke().catch((e) => setGreska(e.message)); }, []);
   useEffect(() => {
     setFilter('');
-    ucitajMarku().catch((e) => setGreska(e.message));
+    const c = new AbortController();
+    setGreska('');
+    ucitajMarku(c.signal).catch(e => { if (!c.signal.aborted) setGreska(e.message); });
+    return () => c.abort();
   }, [markaId]);
 
   function zatvori() { setForma(null); setGreska(''); }
@@ -48,7 +53,7 @@ export default function AdminVozila() {
       setForma(null);
       await ucitajMarke();
       if (forma.vrsta === 'marka' && !forma.id) setMarkaId(String(r.id));
-      else if (forma.vrsta === 'marka' && forma.obrisi) setMarkaId('');
+      else if (forma.vrsta === 'marka' && forma.obrisi) setMarkaId('', true);
       else await ucitajMarku();
     } catch (err) { setGreska(err.message); }
     finally { setRadi(false); }
@@ -97,9 +102,12 @@ export default function AdminVozila() {
         <input type="search" className="unos" placeholder="Traži model, generaciju, kod ili naziv iz programa" value={filter} onChange={(e) => setFilter(e.target.value)} />
         {!modeli.length && <p>{filter ? 'Nema rezultata.' : 'Marka nema modela.'}</p>}
         {modeli.map((mo) => (
-          <div key={mo.id} style={{ marginTop: 14 }}>
+          <details className="admin-model" key={mo.id}>
+            <summary>
+              <strong>{mo.naziv} {mo.rucno && <span title="Ručno uređeno">✎</span>}</strong>
+              <span className="tiho malo">Gen. ({mo.generacije.length})</span>
+            </summary>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderBottom: '2px solid var(--linija)', paddingBottom: 6 }}>
-              <h3 style={{ margin: 0, flex: '1 1 160px' }}>{mo.naziv} {mo.rucno && <span className="tiho malo" title="Ručno uređeno">✎</span>}</h3>
               <button className="dugme obrub malo" onClick={() => setForma({ vrsta: 'model', id: mo.id, naziv: mo.naziv })}>Uredi</button>
               <button className="dugme obrub malo" onClick={() => setForma({ vrsta: 'generacija', model_id: mo.id, naziv: '', kod: '', od_god: '', do_god: '', nazivi_izvora: '', provjeriti: false })}>+ Generacija</button>
               <button className="dugme opasno malo" onClick={() => setForma({ vrsta: 'model', id: mo.id, naziv: mo.naziv, obrisi: true })}>×</button>
@@ -118,7 +126,7 @@ export default function AdminVozila() {
                 <button className="dugme opasno malo" onClick={() => setForma({ vrsta: 'generacija', id: g.id, naziv: g.naziv, obrisi: true, dijelova: g.dijelova })}>×</button>
               </div>
             ))}
-          </div>
+          </details>
         ))}
       </>}
 
