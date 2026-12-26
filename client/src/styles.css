@@ -586,3 +586,30 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .felne-modeli { margin-top:12px; max-height:360px; overflow:auto; overflow-wrap:anywhere }
 .felne-modeli summary { cursor:pointer; color:var(--plava); font-weight:700; padding:8px 0 }
 .felne-modeli a { display:block; border-bottom:1px solid var(--linija); padding:9px 0 }
+
+.admin-otpadi .ao-oznaka { display:none }
+.ao-paket { white-space:nowrap }
+@media (max-width: 960px) {
+  .admin-otpadi.kartica { background:none; box-shadow:none; padding:0; border:0 }
+  .admin-otpadi .tabela, .admin-otpadi tbody { display:block }
+  .admin-otpadi thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .admin-otpadi tr {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px;
+    background:var(--kartica); padding:14px; margin:12px 0;
+    border:1px solid var(--linija); border-radius:var(--radius);
+  }
+  .admin-otpadi td { grid-column:1/-1; min-width:0; padding:0; border:0; overflow-wrap:anywhere }
+  .admin-otpadi td:first-child { grid-area:1/1; font-size:1.15rem }
+  .admin-otpadi .ao-broj { grid-area:1/2; text-align:right; font-size:1.1rem }
+  .admin-otpadi .ao-oznaka { display:block; color:var(--siva); font-size:.85rem }
+  .ao-kontakt > div { margin-top:4px }
+  .admin-otpadi .ao-sync, .admin-otpadi .ao-paket {
+    display:flex; align-items:center; justify-content:space-between; gap:4px 10px;
+    flex-wrap:wrap; border-top:1px solid var(--linija); padding-top:10px;
+  }
+  .ao-sync > div { flex-basis:100% }
+  .ao-sync > div:empty { display:none }
+  .ao-akcije { display:flex; gap:8px }
+  .admin-otpadi .dugme.malo { height:42px }
+  .ao-akcije button { flex:1 }
+}

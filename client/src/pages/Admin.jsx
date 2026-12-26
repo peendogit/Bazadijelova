@@ -58,7 +58,7 @@ export default function Admin() {
           </div>
         </div>
       )}
-      <div className="kartica kartica-tijelo">
+      <div className="kartica kartica-tijelo admin-otpadi">
         <h2>Otpadi</h2>
         <div className="tabela-omot">
           <table className="tabela">
@@ -67,18 +67,20 @@ export default function Admin() {
               {otpadi.map((o) => (
                 <tr key={o.id}>
                   <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div></td>
-                  <td className="malo"><Kontakt telefon={o.telefon} grad={o.grad} /><br />{o.email}</td>
-                  <td>{o.aktivnih}<div className="tiho malo">{o.telegram ? 'Telegram ✓' : ''}{o.povezan_program ? ' · program ✓' : ''}</div></td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td className="malo ao-kontakt"><Kontakt telefon={o.telefon} grad={o.grad} /><div>{o.email}</div></td>
+                  <td className="ao-broj"><b>{Number(o.aktivnih).toLocaleString('bs-BA')}</b><span className="ao-oznaka">Dijelova</span></td>
+                  <td className="ao-paket"><div>
                     {o.paket === 'pro' ? <b>Pro</b> : 'Besplatno'}
                     {o.paket === 'pro' && o.paket_do && <div className="tiho malo">do {new Date(o.paket_do).toLocaleDateString('bs-BA')}</div>}
-                    <div><button className="dugme obrub malo" style={{ marginTop: 4 }} onClick={() => paket(o, o.paket === 'pro' ? 'besplatno' : 'pro')}>{o.paket === 'pro' ? 'Ukini Pro' : 'Daj Pro'}</button></div>
+                    </div><div><button className="dugme obrub malo" onClick={() => paket(o, o.paket === 'pro' ? 'besplatno' : 'pro')}>{o.paket === 'pro' ? 'Ukini Pro' : 'Daj Pro'}</button></div>
                   </td>
-                  <td className="malo">
+                  <td className="malo ao-sync">
+                    <span className="ao-oznaka">Sinhronizacija</span>
                     {o.stanje_potvrdjeno ? <span style={{ color: Date.now() - new Date(o.stanje_potvrdjeno) < 864e5 ? 'var(--zelena)' : 'var(--crvena)' }}>{prije(o.stanje_potvrdjeno)}</span> : <span className="tiho">nikad (skriven)</span>}
+                    <div className="tiho">{[o.telegram && 'Telegram ✓', o.povezan_program && 'Program ✓'].filter(Boolean).join(' · ')}</div>
                     {o.izvor_greska && <div className="tiho" title={o.izvor_greska}>greška programa</div>}
                   </td>
-                  <td>
+                  <td className="ao-akcije">
                     {!o.odobren && <button className="dugme malo" onClick={() => odobri(o, true)}>{o.ceka_odobrenje ? 'Odobri' : 'Odblokiraj'}</button>}
                     {(o.odobren || o.ceka_odobrenje) &&
                       <button className="dugme opasno malo" onClick={() => confirm(`Blokirati pristup i sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Blokiraj</button>}
