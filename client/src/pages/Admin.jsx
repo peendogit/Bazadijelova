@@ -7,10 +7,12 @@ import AdminUpiti from './AdminUpiti.jsx';
 import AdminVozila from './AdminVozila.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, prije } from '../api.js';
+import { napraviAdminApi } from './adminApi.js';
+import { prije } from '../api.js';
 import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 
 export default function Admin() {
+  const [api] = useState(napraviAdminApi);
   const [sp, postavi] = useSearchParams();
   const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje'];
   const kartica = Math.max(0, tabovi.indexOf(sp.get('tab')));
@@ -47,9 +49,9 @@ export default function Admin() {
     ucitaj();
   }
 
-  if (!otpadi) return <Ucitavanje />;
+
   const upit = normalno(trazi).replace(/\s/g, '');
-  const prikazani = upit ? otpadi.filter(o =>
+  const prikazani = kartica !== 0 || !otpadi ? [] : upit ? otpadi.filter(o =>
     normalno([o.naziv, o.grad, o.email, o.telefon].join(' ')).replace(/\s/g, '').includes(upit)
   ) : otpadi;
 
@@ -59,7 +61,13 @@ export default function Admin() {
       <div className="tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
-      {kartica === 1 ? <AdminUpiti /> : kartica === 2 ? <AdminVozila markaId={markaId} setMarkaId={setMarkaId} /> : kartica === 3 ? <JavniTipovi /> : kartica === 4 ? <TipoviDijelova /> : kartica === 5 ? <Dnevnik /> : kartica === 6 ? <Uparivanje otpadi={otpadi} /> : <>
+      {kartica === 1 ? <AdminUpiti api={api} />
+        : kartica === 2 ? <AdminVozila api={api} markaId={markaId} setMarkaId={setMarkaId} />
+        : kartica === 3 ? <JavniTipovi api={api} />
+        : kartica === 4 ? <TipoviDijelova api={api} />
+        : kartica === 5 ? <Dnevnik api={api} />
+        : !otpadi ? <Ucitavanje />
+        : kartica === 6 ? <Uparivanje api={api} otpadi={otpadi} /> : <>
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
           <div className="brojke">
@@ -119,7 +127,8 @@ export default function Admin() {
 }
 
 // Tipovi dijelova i njihove težine (za obračun poštarine)
-function TipoviDijelova() {
+function TipoviDijelova({ api }) {
+  const [broj, prikazi] = useState(60);
   const [podaci, setPodaci] = useState(null);
   const [kategorije, setKategorije] = useState([]);
   const [filter, setFilter] = useState('');
@@ -181,7 +190,7 @@ function TipoviDijelova() {
           <thead><tr><th>Tip</th><th className="sakrij-mob">Grupa</th><th>Težina</th><th>Dijelova</th><th></th></tr></thead>
           <tbody>
             {!lista.length && <tr><td colSpan={5}>{filter ? 'Nema rezultata.' : 'Nema unesenih težina.'}</td></tr>}
-            {lista.map((t) => (
+            {lista.slice(0, broj).map((t) => (
               <tr key={t.id}>
                 <td><b>{t.naziv}</b><div className="tiho malo">{(t.kljucne || []).join(', ')}</div></td>
                 <td className="malo sakrij-mob">{t.kategorija || "—"}</td>
@@ -196,6 +205,7 @@ function TipoviDijelova() {
           </tbody>
         </table>
       </div>
+      {lista.length > broj && <button className="dugme obrub" onClick={() => prikazi(broj + 60)}>Prikaži još ({lista.length - broj})</button>}
       {uredi && (
         <Modal naslov={uredi.id ? 'Uredi tip' : 'Novi tip dijela'} onZatvori={() => setUredi(null)}>
           <form onSubmit={snimi}>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
 import { Modal, Ucitavanje } from '../components/Zajednicko.jsx';
 import { normalno } from '../components/Izbor.jsx';
 
@@ -12,7 +11,7 @@ const NASLOV = {
 const godine = (g) => `${g.od_god ?? '?'}–${g.do_god ?? 'danas'}`;
 
 // Marke, modeli i generacije. Ručne izmjene ponovni seed liste vozila ne mijenja.
-export default function AdminVozila({ markaId, setMarkaId }) {
+export default function AdminVozila({ api, markaId, setMarkaId }) {
   const [marke, setMarke] = useState(null);
   const [odgovor, setOdgovor] = useState(null);
   const detalji = odgovor?.id === markaId ? odgovor.data : null;

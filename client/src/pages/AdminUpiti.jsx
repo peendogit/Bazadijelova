@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, prije } from '../api.js';
+import { prije } from '../api.js';
 import Kontakt from '../components/Kontakt.jsx';
 import { Modal, Ucitavanje } from '../components/Zajednicko.jsx';
 
@@ -28,7 +28,7 @@ function Ocjena({ o }) {
 
 const STATUS = { novi: 'Čeka odgovor', odgovoren: 'Odgovoren', zatvoren: 'Zatvoren' };
 
-export default function AdminUpiti() {
+export default function AdminUpiti({ api }) {
   const [podaci, setPodaci] = useState(null);
   const [greska, setGreska] = useState('');
   const [samoLosi, setSamoLosi] = useState(false);

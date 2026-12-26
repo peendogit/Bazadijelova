@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
 import { Ucitavanje } from '../components/Zajednicko.jsx';
 
-export default function Dnevnik() {
+export default function Dnevnik({ api }) {
   const [redovi, postavi] = useState(null);
   const [greska, prijavi] = useState('');
   const [krug, osvjezi] = useState(0);
   useEffect(() => {
     const kontroler = new AbortController();
     prijavi('');
-    api('/admin/dnevnik', { signal: kontroler.signal }).then(postavi)
+    api('/admin/dnevnik', { signal: kontroler.signal, osvjezi: krug > 0 }).then(postavi)
       .catch(e => { if (!kontroler.signal.aborted) prijavi(e.message); });
     return () => kontroler.abort();
   }, [krug]);

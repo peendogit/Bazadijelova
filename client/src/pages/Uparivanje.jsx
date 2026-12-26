@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, qs } from '../api.js';
+import { api as osnovniApi, qs } from '../api.js';
 import { Modal, Ucitavanje } from '../components/Zajednicko.jsx';
 
 const prikaz = s => s==='bez' ? 'Bez naziva' : s.replace(/^m:/,'');
@@ -58,7 +58,7 @@ function Ispravka({ red, katalog, zatvori, posalji, gotovo }) {
   </Modal>;
 }
 
-function Pravila({ otpad }) {
+function Pravila({ otpad, api }) {
   const [podaci,set] = useState(null);
   const [izvor,otvori] = useState('');
   const [vozila,V] = useState(null);
@@ -119,13 +119,13 @@ function Pravila({ otpad }) {
   </section>;
 }
 
-export default function Uparivanje({ otpadi }) {
+export default function Uparivanje({ otpadi, api = osnovniApi }) {
   const [id,izaberi] = useState('');
   return <>
     {otpadi && <label>Otpad<select className="unos" value={id} onChange={e=>izaberi(e.target.value)}>
       <option value="">Izaberite otpad</option>
       {otpadi.map(o=><option key={o.id} value={o.id}>{o.naziv} · {o.grad}</option>)}
     </select></label>}
-    {(!otpadi || id) && <Pravila key={id} otpad={id}/>}
+    {(!otpadi || id) && <Pravila api={api} key={id} otpad={id}/>}
   </>;
 }

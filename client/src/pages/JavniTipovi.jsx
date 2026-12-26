@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
 import { Modal, Ucitavanje } from '../components/Zajednicko.jsx';
 import { normalno } from '../components/Izbor.jsx';
 
-export default function JavniTipovi() {
+export default function JavniTipovi({ api }) {
+  const [broj, prikazi] = useState(60);
   const [tipovi, postavi] = useState(null);
   const [filter, filtriraj] = useState('');
   const [forma, otvori] = useState(null);
@@ -53,7 +53,7 @@ export default function JavniTipovi() {
       <input type="search" className="unos" placeholder="Traži po nazivu ili sinonimu" value={filter} onChange={e => filtriraj(e.target.value)} />
       {!forma && upozorenje}
       {!lista.length && <p>Nema odgovarajućih tipova.</p>}
-      {lista.map(t => (
+      {lista.slice(0, broj).map(t => (
         <div key={t.id} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '12px 0', borderBottom: '1px solid var(--linija)' }}>
           <div style={{ flex: '1 1 210px', overflowWrap: 'anywhere' }}>
             <b>{t.naziv}</b>
@@ -64,6 +64,7 @@ export default function JavniTipovi() {
           <button className="dugme malo opasno" onClick={() => otvori({ id: t.id, naziv: t.naziv, obrisi: true })}>Ukloni</button>
         </div>
       ))}
+      {lista.length > broj && <button className="dugme obrub" onClick={() => prikazi(broj + 60)}>Prikaži još ({lista.length - broj})</button>}
       {forma && <Modal naslov={spajanje ? 'Spoji tipove' : forma.obrisi ? 'Ukloni tip' : forma.id ? 'Uredi tip' : 'Novi tip'} onZatvori={zatvori}>
         <form onSubmit={snimi}>
           {spajanje ? <>
