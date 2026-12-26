@@ -1,7 +1,6 @@
 import Tockovi from './pages/Tockovi.jsx';
 import Vozila from './pages/Vozila.jsx';
-import { imaPovratak } from "./povratak.js";
-import { useEffect } from 'react';
+import { usePolozaj } from "./povratak.js";
 import { Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { useApp } from './store.jsx';
 import Zaglavlje from './components/Zaglavlje.jsx';
@@ -34,12 +33,8 @@ function Zasticeno({ uloge, children }) {
 
 export default function App() {
   const { poruka } = useApp();
-  const { pathname, hash, key } = useLocation();
-  useEffect(() => {
-    if (imaPovratak(key)) return;
-    if (hash === '#rezultati-pretrage') document.getElementById('rezultati-pretrage')?.scrollIntoView();
-    else window.scrollTo(0, 0);
-  }, [pathname, hash]);
+  const { pathname } = useLocation();
+  usePolozaj();
 
   return (
     <>

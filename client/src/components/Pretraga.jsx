@@ -100,6 +100,7 @@ export default function Pretraga({ pocetna = false, onPretraga, pocetni = {} }) 
   function trazi(detaljno = false) {
     clearTimeout(timer.current);
     const p = parametri(f);
+    if (pocetna) onPretraga(p);
     if (pocetna) return nav('/dijelovi' + qs(p) + (detaljno ? '' : '#rezultati-pretrage'));
     postavi(p);
     requestAnimationFrame(() => document.getElementById('rezultati-pretrage')?.scrollIntoView());

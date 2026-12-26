@@ -1,17 +1,26 @@
 import { usePovratak } from '../povratak.js';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api, qs } from '../api.js';
 import { DioKartica } from '../components/Zajednicko.jsx';
 import Pretraga from '../components/Pretraga.jsx';
 import { InstalirajBaner } from '../components/Instaliraj.jsx';
 
+// Brza pretraga nema filtere u URL-u.
+const pretrage = new Map();
+
 export default function Pocetna() {
+  const { key } = useLocation();
   const { snimak, mreza, zapamti } = usePovratak();
   const [novi, setNovi] = useState(snimak?.novi || []);
   const [stat, setStat] = useState(snimak?.stat || null);
 
-  const [filteri, pretrazi] = useState(snimak?.filteri || {});
+  const [filteri, postavi] = useState(pretrage.get(key) || snimak?.filteri || {});
+  function pretrazi(p) {
+    pretrage.set(key, p);
+    if (pretrage.size > 300) pretrage.delete(pretrage.keys().next().value);
+    postavi(p);
+  }
   const [greska, setGreska] = useState(false);
   const upit = qs(filteri);
   useEffect(() => {
