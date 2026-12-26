@@ -61,7 +61,7 @@ export default function AdminUpiti() {
           <div className="brojka"><b style={zbir.sporih ? { color: 'var(--crvena)' } : undefined}>{zbir.sporih}</b><span>sporih otpada</span></div>
         </div>
       </div>
-      <div className="kartica kartica-tijelo">
+      <div className="kartica kartica-tijelo admin-otpadi admin-upiti">
         <div className="traka">
           <h2 style={{ margin: 0 }}>Upiti po otpadu</h2>
           <label className="malo" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -85,16 +85,16 @@ export default function AdminUpiti() {
                     <div className="tiho malo">{o.grad}{!o.telegram && ' · bez Telegrama'}</div>
                     <div style={{ marginTop: 4 }}><Ocjena o={o.ocjena} /></div>
                   </td>
-                  <td>{o.upita_7d} / {o.upita_30d}<div className="tiho malo">{o.zadnji_upit ? `zadnji ${prije(o.zadnji_upit)}` : ''}</div></td>
-                  <td>{o.upita_30d ? <>{o.odgovorenih_30d} od {o.upita_30d}<div className="tiho malo">{Math.round(100 * o.odgovorenih_30d / o.upita_30d)}%</div></> : '—'}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td data-naslov="Upiti 7 / 30 dana">{o.upita_7d} / {o.upita_30d}<div className="tiho malo">{o.zadnji_upit ? `zadnji ${prije(o.zadnji_upit)}` : ''}</div></td>
+                  <td data-naslov="Odgovoreno">{o.upita_30d ? <>{o.odgovorenih_30d} od {o.upita_30d}<div className="tiho malo">{Math.round(100 * o.odgovorenih_30d / o.upita_30d)}%</div></> : '—'}</td>
+                  <td data-naslov="Brzina odgovora">
                     {o.prosjek_min != null ? <>prosjek {trajanje(o.prosjek_min)}<div className="tiho malo">pola za {trajanje(o.medijan_min)} · do 2 h: {o.brzih}</div></> : '—'}
                   </td>
-                  <td>
+                  <td data-naslov="Čeka odgovor">
                     {o.neodgovorenih ? <b style={{ color: 'var(--crvena)' }}>{o.neodgovorenih}</b> : 0}
                     {o.najstariji_neodgovoren && <div className="tiho malo">najstariji {prije(o.najstariji_neodgovoren)}</div>}
                   </td>
-                  <td className="malo">
+                  <td className="malo au-kontakt">
                     <Kontakt telefon={o.telefon} grad={o.grad} />
                     {(o.upita_30d > 0 || o.neodgovorenih > 0) && <div><button className="dugme obrub malo" style={{ marginTop: 4 }} onClick={() => setOtvoren(o)}>Upiti</button></div>}
                   </td>

@@ -1,3 +1,4 @@
+import { normalno } from '../components/Izbor.jsx';
 import Uparivanje from './Uparivanje.jsx';
 import Dnevnik from './Dnevnik.jsx';
 import Kontakt from '../components/Kontakt.jsx';
@@ -21,6 +22,7 @@ export default function Admin() {
   function setMarkaId(marka, replace = false) {
     postavi(marka ? { tab: 'vozila', marka } : { tab: 'vozila' }, { replace });
   }
+  const [trazi, setTrazi] = useState('');
   const [otpadi, setOtpadi] = useState(null);
   const [stat, setStat] = useState(null);
   const ucitaj = () => {
@@ -46,6 +48,10 @@ export default function Admin() {
   }
 
   if (!otpadi) return <Ucitavanje />;
+  const upit = normalno(trazi).replace(/\s/g, '');
+  const prikazani = upit ? otpadi.filter(o =>
+    normalno([o.naziv, o.grad, o.email, o.telefon].join(' ')).replace(/\s/g, '').includes(upit)
+  ) : otpadi;
 
   return (
     <>
@@ -69,12 +75,15 @@ export default function Admin() {
         </div>
       )}
       <div className="kartica kartica-tijelo admin-otpadi">
-        <h2>Otpadi</h2>
+        <h2>Otpadi ({prikazani.length})</h2>
+        <input className="unos ao-pretraga" type="search" aria-label="Pretraži otpade"
+          placeholder="Naziv, grad, telefon ili e-mail" value={trazi} onChange={e => setTrazi(e.target.value)} />
+        {!prikazani.length && <p role="status">Nema otpada za prikaz.</p>}
         <div className="tabela-omot">
           <table className="tabela">
             <thead><tr><th>Otpad</th><th>Kontakt</th><th>Dijelova</th><th>Paket</th><th>Sinhronizacija</th><th></th></tr></thead>
             <tbody>
-              {otpadi.map((o) => (
+              {prikazani.map((o) => (
                 <tr key={o.id}>
                   <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div></td>
                   <td className="malo ao-kontakt"><Kontakt telefon={o.telefon} grad={o.grad} /><div>{o.email}</div></td>
@@ -93,7 +102,10 @@ export default function Admin() {
                   <td className="ao-akcije">
                     {!o.odobren && <button className="dugme malo" onClick={() => odobri(o, true)}>{o.ceka_odobrenje ? 'Odobri' : 'Odblokiraj'}</button>}
                     {(o.odobren || o.ceka_odobrenje) &&
-                      <button className="dugme opasno malo" onClick={() => confirm(`Blokirati pristup i sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Blokiraj</button>}
+                      <details className="ao-vise">
+                        <summary>Više opcija</summary>
+                        <button className="dugme opasno malo" onClick={() => confirm(`Blokirati pristup i sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Blokiraj otpad</button>
+                      </details>}
                   </td>
                 </tr>
               ))}

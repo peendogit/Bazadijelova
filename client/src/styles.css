@@ -628,3 +628,19 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 }
 .admin-model[open] summary::before { content:'−' }
 .admin-model[open] summary { color:#064f99 }
+
+.ao-pretraga { width:100%; margin-bottom:10px }
+.ao-vise summary { cursor:pointer; color:var(--siva); padding:10px 0; white-space:nowrap }
+.ao-akcije { align-items:center }
+@media (max-width:960px) {
+  .admin-upiti tr { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .admin-upiti td:first-child { grid-area:auto / 1 / auto / -1 }
+  .admin-upiti td[data-naslov] { grid-column:auto; border-top:1px solid var(--linija); padding-top:8px }
+  .admin-upiti td[data-naslov]::before {
+    content:attr(data-naslov); display:block; font-size:.85rem; color:var(--siva); margin-bottom:4px;
+  }
+  .admin-upiti .au-kontakt { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:space-between }
+  .admin-upiti .au-kontakt:empty { display:none }
+  .ao-akcije { flex-wrap:wrap }
+  .ao-vise { margin-left:auto; text-align:right }
+}

@@ -35,3 +35,9 @@ export function LogoZnak(p) {
     </svg>
   );
 }
+
+export const Tocak = (p) => <S {...p}>
+  <circle cx="12" cy="12" r="10" />
+  <circle cx="12" cy="12" r="6.5" />
+  <path d="M12 5.5V12L6 10M12 12l-3.8 5.2M12 12l3.8 5.2M12 12l6-2" />
+</S>;
