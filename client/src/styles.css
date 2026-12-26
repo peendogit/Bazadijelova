@@ -555,6 +555,7 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 
 .vozila-pretraga,.upari-filter,.upari-red,.upari-forma { display:grid; gap:14px; margin:12px 0; overflow-wrap:anywhere }
 .vozila-pretraga { grid-template-columns:1fr 1.4fr auto; align-items:end }
+.vozila-pretraga .bd-izbor label { margin-bottom:6px }
 .vozila-pretraga label,.upari-forma label { display:grid; gap:6px; font-weight:700; min-width:0 }
 .vozila-pretraga .unos,.upari-forma .unos,.upari-filter .unos { min-width:0; width:100% }
 .upari-filter { grid-template-columns:2fr 1fr }

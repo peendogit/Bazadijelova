@@ -1,3 +1,4 @@
+import Izbor, { lista, normalno } from '../components/Izbor.jsx';
 import Galerija from '../components/Galerija.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -42,6 +43,12 @@ function ProfilVozila({ v }) {
   </article>;
 }
 
+const generacije = ['i','ii','iii','iv','v','vi','vii','viii','ix','x'];
+function oblikModela(tekst) {
+  return normalno(tekst).replace(/ (i{1,3}|iv|vi{0,3}|ix|x)$/, (_, broj) =>
+    ' ' + (generacije.indexOf(broj) + 1)).replace(/\s+/g, '');
+}
+
 function Filteri({ marka, q, postavi, ukupno }) {
   const [opcije,setOpcije] = useState([]);
   const [unos,upisi] = useState(q);
@@ -56,24 +63,29 @@ function Filteri({ marka, q, postavi, ukupno }) {
     postavi(p);
   }
   const marke = [...new Set(opcije.map(x=>x.marka).filter(Boolean))];
-  const modeli = [...new Set(opcije.filter(x=>!marka || x.marka===marka)
-    .flatMap(x=>[x.model,x.generacija]).filter(Boolean))];
+  const modeli = lista(opcije.filter(x=>!marka || x.marka===marka)
+    .flatMap(x=>[x.model,x.generacija]));
+  const prijedlozi = modeli.filter(m => normalno(m).includes(normalno(unos)) ||
+    oblikModela(m).includes(oblikModela(unos)));
+  function trazi() {
+    const tacan = modeli.find(m => normalno(m) === normalno(unos)) ||
+      modeli.find(m => oblikModela(m) === oblikModela(unos));
+    filtriraj(marka, tacan || unos);
+  }
   return <section className="kartica kartica-tijelo">
     <div className="traka"><h1>Vozila za dijelove</h1>
       <strong aria-live="polite">{ukupno != null && 'Vozila ('+ukupno.toLocaleString('bs-BA')+')'}</strong>
     </div>
-    <form className="vozila-pretraga" onSubmit={e=>{e.preventDefault();filtriraj(marka,unos);}}>
+    <form className="vozila-pretraga" onSubmit={e=>{e.preventDefault();trazi();}}>
       <label>Marka<select className="unos" value={marka} onChange={e=>{upisi('');filtriraj(e.target.value,'');}}>
         <option value="">Sve marke</option>
         {marke.map(m=><option key={m}>{m}</option>)}
       </select></label>
-      <label>Model<input className="unos" type="search" list="modeli-donora" autoComplete="off" maxLength={100}
-        placeholder="Kucaj model, npr. Golf" value={unos} onChange={e=>{
-          const x=e.target.value;
-          upisi(x);
-          if (!x || modeli.includes(x)) filtriraj(marka,x);
-        }}/></label>
-      <datalist id="modeli-donora">{modeli.map(m=><option key={m} value={m}/>)}</datalist>
+      <Izbor naziv="Model" primjer="Kucaj model, npr. Golf" value={unos}
+        izbor={prijedlozi} filtrirano ponistiv promjena={(tekst, izabran) => {
+          upisi(tekst);
+          if (izabran || !tekst) filtriraj(marka, tekst);
+        }} />
       <button className="dugme">Traži</button>
     </form>
     {(marka || q || unos) && <Link onClick={()=>upisi('')} to="/vozila">× Poništi izbor</Link>}
