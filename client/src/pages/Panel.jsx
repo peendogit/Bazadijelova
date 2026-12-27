@@ -874,7 +874,7 @@ function TelegramVeza({ telegram, onPromjena }) {
 function PanelProfil({ profil, onSnimljeno }) {
   const { obavijest } = useApp();
   const [f, setF] = useState(() => Object.fromEntries(
-    ['naziv', 'grad', 'adresa', 'telefon', 'viber','whatsapp','ponuda_dana','email', 'lat', 'lng', 'opis', 'dostava_info', 'dostava_cijena_km'].map((k) => [k, profil[k] ?? ''])
+    ['naziv', 'grad', 'adresa', 'telefon', 'viber','whatsapp','jib','ponuda_dana','email', 'lat', 'lng', 'opis', 'dostava_info', 'dostava_cijena_km'].map((k) => [k, profil[k] ?? ''])
   ));
   const [licno, setLicno] = useState(profil.licno_preuzimanje);
   const [greska, setGreska] = useState('');
@@ -906,6 +906,7 @@ function PanelProfil({ profil, onSnimljeno }) {
         <div><label className="oznaka">Adresa</label><input className="unos" value={f.adresa} onChange={p('adresa')} /></div>
       </div>
       <div className="red-polja">
+        <label>JIB / PIB<input className="unos" inputMode="numeric" pattern="[0-9]{9}|[0-9]{13}" title="JIB ima 13 cifara, PIB ima 9" required={!!profil.jib} value={f.jib} onChange={p('jib')}/></label>
         <label>Važenje novih ponuda (broj dana)<input className="unos" type="number" required min="1" max="365" value={f.ponuda_dana} onChange={p("ponuda_dana")}/></label>
         {['viber','whatsapp'].map(k=><label key={k}>{k==='viber'?'Viber':'WhatsApp'}<input className="unos" type="tel" placeholder="Broj s pozivnim" value={f[k]} onChange={p(k)}/></label>)}
         <div><label className="oznaka">Telefon</label><input className="unos" value={f.telefon} onChange={p('telefon')} /></div>

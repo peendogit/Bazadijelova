@@ -54,10 +54,13 @@ export function Registracija() {
   const [tip, setTip] = useState(sp.get('tip') === 'otpad' ? 'otpad' : 'servis');
   const [f, setF] = useState({ ime: '', email: '', telefon: '', lozinka: '', naziv: '', grad: '', adresa: '' });
   const [greska, setGreska] = useState('');
+  const [saljem, setSaljem] = useState(false);
   const p = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   async function posalji(e) {
     e.preventDefault(); setGreska('');
+    if (saljem) return;
+    setSaljem(true);
     try {
       const r = await api('/auth/registracija', {
         metoda: 'POST',
@@ -65,20 +68,20 @@ export function Registracija() {
       });
       prijava(r.korisnik);
       nav(pocetnaZa(r.korisnik));
-    } catch (err) { setGreska(err.message); }
+    } catch (err) { setGreska(err.message); setSaljem(false); }
   }
 
   return (
     <div className="kartica kartica-tijelo" style={{ maxWidth: 520, margin: '20px auto' }}>
       <h1>Registracija</h1>
       <div className="tabovi">
-        <button className={`tab ${tip === 'servis' ? 'aktivan' : ''}`} onClick={() => setTip('servis')}>Imam servis</button>
-        <button className={`tab ${tip === 'otpad' ? 'aktivan' : ''}`} onClick={() => setTip('otpad')}>Imam otpad</button>
+        <button className={`tab ${tip === 'servis' ? 'aktivan' : ''}`} disabled={saljem} onClick={() => setTip('servis')}>Imam servis</button>
+        <button className={`tab ${tip === 'otpad' ? 'aktivan' : ''}`} disabled={saljem} onClick={() => setTip('otpad')}>Imam otpad</button>
       </div>
       <form onSubmit={posalji}>
-        {tip === 'servis' && <>
-          <p className="info">Administrator provjerava servis prije pristupa cijenama i naručivanju.</p>
-          <label>JIB / PIB<input className="unos" required inputMode="numeric" value={f.jib||''} onChange={p('jib')}/></label></>}
+        {tip === 'servis' &&
+          <p className="info">Administrator provjerava servis prije pristupa cijenama i naručivanju.</p>}
+          <label>JIB / PIB<input className="unos" required inputMode="numeric" pattern="[0-9]{9}|[0-9]{13}" title="JIB ima 13 cifara, PIB ima 9" value={f.jib||''} onChange={p('jib')}/></label>
             <label className="oznaka">{tip==='otpad'?'Naziv otpada':'Naziv servisa'}</label>
             <input className="unos" value={f.naziv} onChange={p('naziv')} required />
             <div className="red-polja">
@@ -95,7 +98,9 @@ export function Registracija() {
         <input className="unos" type="password" value={f.lozinka} onChange={p('lozinka')} required minLength={6} autoComplete="new-password" />
         {tip === 'otpad' && <div className="info">Nakon registracije možete odmah unositi dijelove. Javno se prikazuju kad administrator odobri otpad.</div>}
         {greska && <div className="greska">{greska}</div>}
-        <button className="dugme puno" style={{ marginTop: 16 }}>Napravi nalog</button>
+        <button className="dugme puno" style={{ marginTop: 16 }} disabled={saljem} aria-busy={saljem}>
+          <span role="status">{saljem ? 'Kreiramo nalog…' : 'Napravi nalog'}</span>
+        </button>
       </form>
     </div>
   );

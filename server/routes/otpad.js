@@ -277,18 +277,21 @@ r.post('/dijelovi/:id/izdvoji', asyncH(async (req, res) => {
 
 r.put('/profil', asyncH(async (req, res) => {
   const b = req.body || {};
+  const jib = typeof b.jib === 'string' ? b.jib.trim() : '';
+  if (jib && !/^(?:\d{9}|\d{13})$/.test(jib))
+    return res.status(400).json({ greska:'Unesite JIB (13 cifara) ili PIB (9 cifara).' });
   const dana = b.ponuda_dana == null ? null : Number(b.ponuda_dana);
   if (dana !== null && (!Number.isInteger(dana) || dana < 1 || dana > 365))
     return res.status(400).json({greska:"Rok ponude mora biti od 1 do 365 dana."});
   const { rows: [o] } = await q(
     `UPDATE otpadi SET naziv = COALESCE($2, naziv), grad = $3, adresa = $4, telefon = $5, email = $6,
        lat = $7, lng = $8, opis = $9, dostava_info = $10, dostava_cijena_km = COALESCE($11, dostava_cijena_km),
-       licno_preuzimanje = COALESCE($12, licno_preuzimanje), viber=$13, whatsapp=$14, ponuda_dana=COALESCE($15,ponuda_dana)
+       licno_preuzimanje = COALESCE($12, licno_preuzimanje), viber=$13, whatsapp=$14, ponuda_dana=COALESCE($15,ponuda_dana), jib=COALESCE($16,jib)
      WHERE id = $1 RETURNING *`,
     [otpadId(req), b.naziv || null, b.grad || null, b.adresa || null, b.telefon || null, b.email || null,
      b.lat === '' || b.lat == null ? null : Number(b.lat), b.lng === '' || b.lng == null ? null : Number(b.lng),
      b.opis || null, b.dostava_info || null, b.dostava_cijena_km === '' ? null : b.dostava_cijena_km,
-     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null,dana]
+     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null,dana,jib||null]
   );
   res.json(o);
 }));

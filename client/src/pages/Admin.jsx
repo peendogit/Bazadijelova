@@ -54,7 +54,7 @@ export default function Admin() {
 
   const upit = normalno(trazi).replace(/\s/g, '');
   const prikazani = kartica !== 0 || !otpadi ? [] : upit ? otpadi.filter(o =>
-    normalno([o.naziv, o.grad, o.email, o.telefon].join(' ')).replace(/\s/g, '').includes(upit)
+    normalno([o.naziv, o.grad, o.email, o.telefon, o.jib].join(' ')).replace(/\s/g, '').includes(upit)
   ) : otpadi;
 
   return (
@@ -98,7 +98,7 @@ export default function Admin() {
             <tbody>
               {prikazani.map((o) => (
                 <tr key={o.id}>
-                  <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div></td>
+                  <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div><div className="malo">JIB / PIB {o.jib || '—'}</div></td>
                   <td className="malo ao-kontakt"><Kontakt telefon={o.telefon} grad={o.grad} /><div>{o.email}</div><KontaktiAdmin o={o} osvjezi={ucitaj} /></td>
                   <td className="ao-broj"><b>{Number(o.aktivnih).toLocaleString('bs-BA')}</b><span className="ao-oznaka">Dijelova</span></td>
                   <td className="ao-paket"><div>

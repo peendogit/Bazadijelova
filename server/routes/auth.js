@@ -30,6 +30,9 @@ r.post('/registracija', registracije, asyncH(async (req, res) => {
   const { rows: [postoji] } = await q(`SELECT id FROM korisnici WHERE lower(email) = lower($1)`, [email]);
   if (postoji) return res.status(409).json({ greska: 'Nalog sa ovim emailom već postoji.' });
   const servis = tip === 'servis' ? podaciServisa(req.body) : null;
+  const jib = typeof req.body.jib === 'string' ? req.body.jib.trim() : '';
+  if (tip === 'otpad' && !/^(?:\d{9}|\d{13})$/.test(jib))
+    return res.status(400).json({ greska: 'Unesite JIB (13 cifara) ili PIB (9 cifara).' });
   const hash = await bcrypt.hash(lozinka, 10);
 
   const korisnik = await transakcija(async (db) => {
@@ -41,10 +44,10 @@ r.post('/registracija', registracije, asyncH(async (req, res) => {
       const { rows: [zauzet] } = await db.query(`SELECT 1 FROM otpadi WHERE slug = $1`, [slug]);
       if (zauzet) slug = `${slug}-${crypto.randomBytes(2).toString('hex')}`;
       const { rows: [o] } = await db.query(
-        `INSERT INTO otpadi (naziv, slug, grad, adresa, telefon, email, api_kljuc, ceka_odobrenje)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,true) RETURNING id`,
+        `INSERT INTO otpadi (naziv, slug, grad, adresa, telefon, email, api_kljuc, ceka_odobrenje, jib)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8) RETURNING id`,
         [otpad.naziv, slug, otpad.grad, otpad.adresa || null, telefon || null, email,
-         crypto.randomBytes(24).toString('hex')]
+         crypto.randomBytes(24).toString('hex'), jib]
       );
       otpadId = o.id;
       ulogaK = 'otpad';
