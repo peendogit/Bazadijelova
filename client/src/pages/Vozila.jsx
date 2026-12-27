@@ -11,7 +11,7 @@ function Podaci({ v }) {
   return <>
     {v.podaci.slika ? <img src={v.podaci.slika} alt="" loading="lazy" /> : <Auto width="48" />}
     <div>
-      <strong>{v.podaci.naziv}</strong>
+      <strong>{prikazModela(v.podaci.naziv)}</strong>
       <div>{v.podaci.opis}</div>
       <div className="tiho">{v.otpad} · {v.grad}</div>
       <b>Dostupni dijelovi ({v.broj})</b>
@@ -31,22 +31,28 @@ function ProfilVozila({ v }) {
   ].filter(([,x])=>x);
   return <article className="kartica profil-vozila">
     <div>
-      {slike.length ? <Galerija key={v.id} slike={slike} naziv={p.naziv}/> :
+      {slike.length ? <Galerija key={v.id} slike={slike} naziv={prikazModela(p.naziv)}/> :
         <div className="galerija-glavna"><Auto/><span>Bez fotografija</span></div>}
     </div>
     <div>
       <Link to={'/otpad/'+v.slug}>{v.otpad} · {v.grad}</Link>
-      <h1>{p.naziv}</h1>
+      <h1>{prikazModela(p.naziv)}</h1>
       {polja.length ? <dl>{polja.map(([k,x])=><div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl> : <p>{p.opis}</p>}
       <a className="dugme obrub" href="#rezultati-pretrage">Pogledaj dijelove ({v.broj}) ↓</a>
     </div>
   </article>;
 }
 
-const generacije = ['i','ii','iii','iv','v','vi','vii','viii','ix','x'];
+const generacije = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+function prikazModela(tekst) {
+  // X je dio imena modela kao što su Grandland X i Model X.
+  return tekst.replace(/ (XII|XI|IX|VIII|VII|VI|IV|III|II|I|V|X)(?=$|\s|\()/g,
+    (dio, broj, i) => broj === 'X' && /(?:Grandland|Crossland|Mokka|Model|Space Star)$/i.test(tekst.slice(0,i))
+      ? dio : ' ' + (generacije.indexOf(broj) + 1));
+}
+
 function oblikModela(tekst) {
-  return normalno(tekst).replace(/ (i{1,3}|iv|vi{0,3}|ix|x)$/, (_, broj) =>
-    ' ' + (generacije.indexOf(broj) + 1)).replace(/\s+/g, '');
+  return normalno(prikazModela(tekst)).replace(/\s+/g, '');
 }
 
 function oznakeModela(opcije) {
@@ -57,9 +63,9 @@ function oznakeModela(opcije) {
       if (!naziv) continue;
       const raspon = x.od_god && !/\(\d{2,4}\s*[-–]/.test(naziv)
         ? ` (${kratka(x.od_god)}-${x.do_god ? kratka(x.do_god) : ''})` : '';
-      const oznaka = naziv + raspon;
+      const oznaka = prikazModela(naziv) + raspon;
       // Zajedničkom nazivu više generacija ne pripisuj godine jedne od njih.
-      oznake.set(naziv, oznake.has(naziv) && oznake.get(naziv) !== oznaka ? naziv : oznaka);
+      oznake.set(naziv, oznake.has(naziv) && oznake.get(naziv) !== oznaka ? prikazModela(naziv) : oznaka);
     }
   }
   return oznake;
@@ -80,9 +86,9 @@ function Filteri({ marka, q, postavi, ukupno }) {
   }
   const marke = [...new Set(opcije.map(x=>x.marka).filter(Boolean))];
   const oznake = oznakeModela(opcije.filter(x=>!marka || x.marka===marka));
-  const modeli = lista([...oznake.keys()]);
+  const modeli = [...oznake.keys()];
   const nazivi = new Map(modeli.map(m => [oznake.get(m), m]));
-  const prijedlozi = modeli.filter(m => normalno(oznake.get(m)).includes(normalno(unos)) ||
+  const prijedlozi = modeli.filter(m => normalno(m).includes(normalno(unos)) || normalno(oznake.get(m)).includes(normalno(unos)) ||
     oblikModela(m).includes(oblikModela(unos)));
   function trazi() {
     const tacan = modeli.find(m => normalno(m) === normalno(unos)) ||
@@ -99,7 +105,7 @@ function Filteri({ marka, q, postavi, ukupno }) {
         {marke.map(m=><option key={m}>{m}</option>)}
       </select></label>
       <Izbor naziv="Model" primjer="Kucaj model, npr. Golf" value={unos === q ? oznake.get(q) || unos : unos}
-        izbor={prijedlozi.map(m=>oznake.get(m))} filtrirano ponistiv promjena={(tekst, izabran) => {
+        izbor={lista(prijedlozi.map(m=>oznake.get(m)))} filtrirano ponistiv promjena={(tekst, izabran) => {
           const naziv = izabran ? nazivi.get(tekst) || tekst : tekst;
           upisi(naziv);
           if (izabran || !tekst) filtriraj(marka, naziv);
