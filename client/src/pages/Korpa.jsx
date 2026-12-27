@@ -83,7 +83,7 @@ export default function Korpa(){
   const {korpa,setKorpa,korisnik}=useApp();
   const [rez,osvjezi]=useCijene(korpa.map(d=>d.id));
   const [poslano,S]=useState([]);
-  if(!odobren(korisnik)) return <Link to={korisnik?'/moj-nalog':'/prijava'}>Korpa je dostupna odobrenim servisima.</Link>;
+  if(!odobren(korisnik)) return <Link to={korisnik?'/moj-nalog':'/prijava'}>Korpa je dostupna odobrenim servisima i otpadima.</Link>;
   const grupe=new Map();
   for (const d of korpa) {
     if(!grupe.has(d.otpad_id)) grupe.set(d.otpad_id,[]);

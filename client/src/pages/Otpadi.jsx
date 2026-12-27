@@ -61,7 +61,7 @@ export function Otpad() {
             <div className="red-info"><I.Kamion />Dostava {cijena(o.dostava_cijena_km)}{o.licno_preuzimanje ? ' · lično preuzimanje' : ''}</div>
             {o.opis && <p className="tiho" style={{ marginBottom: 0 }}>{o.opis}</p>}
           </div>
-          {korisnik?.provjera==='odobren' && <button className="dugme sekundarno malo" onClick={() => setUpit(true)}><I.Poruka />Pošalji upit</button>}
+          {korisnik?.provjera==='odobren' && korisnik.otpad_id!==o.id && <button className="dugme sekundarno malo" onClick={() => setUpit(true)}><I.Poruka />Pošalji upit</button>}
         </div>
       </div>
       {o.ziv ? <ListaDijelova fiksno={{ otpad: o.slug }} /> : (

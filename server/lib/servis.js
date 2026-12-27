@@ -16,8 +16,13 @@ export function podaciServisa(b) {
 }
 
 export function samoServis(req,res,next) {
+  const k = req.korisnik;
+  if (k?.uloga === 'otpad' && k.otpad_id && k.kupovina) {
+    req.korisnik = { ...k, servis:k.kupovina, telefon:k.kupovina.telefon, ime:k.kupovina.ime };
+    return next();
+  }
   if (req.korisnik?.uloga !== 'kupac' || req.korisnik.provjera !== 'odobren')
-    return res.status(403).json({greska:'Potreban je odobren servis.'});
+    return res.status(403).json({greska:'Potreban je odobren servis ili otpad.'});
   next();
 }
 

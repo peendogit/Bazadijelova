@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { q, transakcija } from '../db/index.js';
 import { asyncH, slugify } from '../lib/util.js';
 import { prijave, registracije } from '../lib/sigurnost.js';
-import { otvoriSesiju, odjavi, opcionalno, prijavljen, demoEmail, demoUkljucen } from '../lib/auth.js';
+import { profilOtpada, otvoriSesiju, odjavi, opcionalno, prijavljen, demoEmail, demoUkljucen } from '../lib/auth.js';
 import { obavijestiAdmina } from '../lib/telegram.js';
 
 const r = Router();
@@ -20,7 +20,7 @@ const vlasnik = k => k.uloga === 'admin' && !demoEmail(k.email)
 const demoDostupan = (k, demoDo) => demoUkljucen()
   && (vlasnik(k) || (demoEmail(k.email) && demoDo > Date.now() / 1000));
 
-const javniKorisnik = (k, demoDo = null) => ({ servis:k.servis, provjera:k.provjera, mozeDemo: demoDostupan(k, demoDo), id: k.id, email: k.email, ime: k.ime, telefon: k.telefon, uloga: k.uloga, otpad_id: k.otpad_id });
+const javniKorisnik = (k, demoDo = null) => ({ servis:k.kupovina || k.servis, provjera:k.uloga==='otpad' ? (k.kupovina ? 'odobren' : null) : k.provjera, mozeDemo: demoDostupan(k, demoDo), id: k.id, email: k.email, ime: k.ime, telefon: k.telefon, uloga: k.uloga, otpad_id: k.otpad_id });
 
 // Registracija kupca ili otpada. Otpad čeka odobrenje admina prije nego što se dijelovi vide javno.
 r.post('/registracija', registracije, asyncH(async (req, res) => {
@@ -65,7 +65,7 @@ r.post('/registracija', registracije, asyncH(async (req, res) => {
 r.post('/prijava', prijave, asyncH(async (req, res) => {
   const { email, lozinka } = req.body || {};
   const adresa = typeof email === 'string' ? email.trim() : '';
-  const { rows: [k] } = await q(`SELECT k.* FROM korisnici k LEFT JOIN otpadi o ON o.id=k.otpad_id
+  const { rows: [k] } = await q(`SELECT k.*, ${profilOtpada} FROM korisnici k LEFT JOIN otpadi o ON o.id=k.otpad_id
     WHERE lower(k.email) = lower($1) AND (k.uloga <> 'otpad' OR o.odobren OR o.ceka_odobrenje)`, [adresa]);
   if (!k || demoEmail(k.email) || typeof lozinka !== 'string' || !(await bcrypt.compare(lozinka, k.lozinka_hash)))
     return res.status(401).json({ greska: 'Pogrešan email ili lozinka.' });

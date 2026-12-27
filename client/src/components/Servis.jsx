@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useApp } from '../store.jsx';
 
-export const odobren = k => k?.uloga==='kupac' && k.provjera==='odobren';
+export const odobren = k => ['kupac','otpad'].includes(k?.uloga) && k.provjera==='odobren';
 
 export function ProfilServisa() {
   const {korisnik:k,prijava}=useApp();

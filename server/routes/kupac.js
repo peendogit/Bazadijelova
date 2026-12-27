@@ -17,6 +17,11 @@ const token = () => crypto.randomBytes(12).toString('base64url');
 const r = Router();
 
 const servis = [prijavljen, samoServis];
+
+function provjeriProdavca(k, otpadId) {
+  if (k.uloga === 'otpad' && Number(k.otpad_id) === Number(otpadId))
+    odbij('Izaberite dio drugog otpada.', 403);
+}
 function stavkeZaPregled(stavke) {
   if (!Array.isArray(stavke) || !stavke.length || stavke.length>200 || stavke.some(i=>!Number.isInteger(i)||i<=0||i>2147483647))
     odbij('Izaberite od 1 do 200 dijelova.',400);
@@ -38,11 +43,12 @@ r.post('/servis/cijena',upiti,servis,asyncH(async(req,res)=>{
   const rezultat=await transakcija(async db=>{
     const {rows:[d]}=await db.query(`SELECT d.* FROM dijelovi d JOIN otpadi o ON d.otpad_id=o.id AND ${VIDLJIV()}
       WHERE d.id=$1 AND d.kolicina>0 AND d.status='aktivan' FOR UPDATE OF d`,[dioId]);
+    if (d) provjeriProdavca(k, d.otpad_id);
     if (!d || d.cijena_km>0) odbij('Osvježite podatke o dijelu.');
     const {rowCount}=await db.query(`SELECT 1 FROM upiti WHERE korisnik_id=$1 AND dio_id=$2 AND otpad_id=$3
       AND za_cijenu AND (status='novi' OR vrijedi_do>now())`,[k.id,d.id,d.otpad_id]);
     if (rowCount) return null;
-    const u={ime:k.servis.naziv+' · '+k.ime,telefon:k.telefon,email:k.email,poruka:'Tražim cijenu za '+internetId(d.id,d.otpad_id)};
+    const u={ime:[...new Set([k.servis.naziv,k.ime].filter(Boolean))].join(' · '),telefon:k.telefon,email:k.email,poruka:'Tražim cijenu za '+internetId(d.id,d.otpad_id)};
     const {rows:[z]}=await db.query(`INSERT INTO upiti(otpad_id,dio_id,korisnik_id,ime,telefon,email,poruka,za_cijenu)
       VALUES($1,$2,$3,$4,$5,$6,$7,true) RETURNING id`,[d.otpad_id,d.id,k.id,u.ime,u.telefon,u.email,u.poruka]);
     return {d,u,id:z.id};
@@ -58,7 +64,7 @@ r.post('/servis/cijena',upiti,servis,asyncH(async(req,res)=>{
 r.put('/moje-narudzbe/:id/otkazi',servis,asyncH(async(req,res)=>{
   const n=await transakcija(db=>obradiNarudzbu(db,int(req.params.id),int(req.body?.otpad_id),
     {status:'otkazana',razlog:req.body?.razlog},req.korisnik.id,req.body?.prethodni));
-  obavijestiOtpad(n.otpad_id,'Servis je otkazao narudžbu #'+n.id+'. Razlog je u panelu.').catch(()=>{});
+  obavijestiOtpad(n.otpad_id,'Kupac je otkazao narudžbu #'+n.id+'. Razlog je u panelu.').catch(()=>{});
   res.json({ok:true});
 }));
 
@@ -73,6 +79,7 @@ r.post('/upiti', upiti, servis, asyncH(async (req, res) => {
     if (!d) return res.status(404).json({ greska: 'Dio ne postoji.' });
     otpadId = d.otpad_id;
   }
+  provjeriProdavca(req.korisnik, otpadId);
   if (!otpadId) return res.status(400).json({ greska: 'Nije izabran otpad.' });
   const { rows: [u] } = await q(
     `INSERT INTO upiti (otpad_id, dio_id, korisnik_id, ime, telefon, email, poruka)
@@ -109,6 +116,7 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
       const nema = ids.filter((id) => !dijelovi.some((d) => d.id === id));
       throw Object.assign(new Error('Neki dijelovi više nisu dostupni. Uklonite ih iz korpe.'), { status: 409, nedostupni: nema });
     }
+    for (const d of dijelovi) provjeriProdavca(req.korisnik, d.otpad_id);
     if (new Set(dijelovi.map(d=>d.otpad_id)).size!==1) odbij('Pošaljite svaku korpu zasebno.',400);
     if (nacinP==='licno' && !dijelovi[0].licno_preuzimanje) odbij('Lično preuzimanje nije dostupno.');
     if (dijelovi.some(d=>!(d.cijena_km>0) || Number(req.body.cijene?.[d.id])!==Number(d.cijena_km)))

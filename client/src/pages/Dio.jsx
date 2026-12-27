@@ -28,7 +28,8 @@ export default function Dio() {
     api(`/dijelovi/${id}`).then(setD).catch((e) => setGreska(e.message));
   }, [id]);
 
-  const servis=odobren(korisnik);
+  const vlastiti = korisnik?.uloga==='otpad' && korisnik.otpad_id===d?.otpad_id;
+  const servis=odobren(korisnik) && !vlastiti;
   const [rez,osvjezi]=useCijene(d && servis && !(d.cijena_km>0) ? [d.id] : []);
   if (greska) return <div className="greska">{greska}</div>;
   if (!d) return <Ucitavanje />;
@@ -64,7 +65,7 @@ export default function Dio() {
             </div>
             {!dostupan && <div className="greska">Dio nije dostupan.</div>}
             <div className="akcije">
-              {servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
+              {vlastiti ? <Link className="dugme" to="/panel">Panel otpada</Link> : servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
                 <button className="dugme" disabled={!dostupan} onClick={()=>dodajUKorpu(d)}><I.Korpa/>Dodaj u korpu</button>
                 : o.telefon || o.whatsapp || o.viber ? <MeniKontakt key={d.id} o={o} poruka={poruka}/> : <span>Kontakt nije dostupan</span>}
               <button className="dugme obrub ikona-samo" onClick={() => prebaciSacuvano(d)} aria-label="Sačuvaj">

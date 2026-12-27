@@ -4,6 +4,13 @@ import { q } from '../db/index.js';
 import { asyncH } from './util.js';
 import { zabiljeziAdmina } from './dnevnik.js';
 
+// Isti profil pri prijavi i pri svakoj provjeri sesije. Pravo kupovine
+// otpada prati odobrenje prodavca, bez zasebnog zahtjeva za servis.
+export const profilOtpada = `CASE WHEN k.uloga='otpad' AND o.odobren THEN
+  json_build_object('naziv',o.naziv,'ime',COALESCE(NULLIF(k.ime,''),o.naziv),
+    'telefon',COALESCE(NULLIF(k.telefon,''),o.telefon),'grad',o.grad,'adresa',o.adresa)
+  END AS kupovina`;
+
 const razvojna = randomBytes(32);
 const produkcija = () => process.env.NODE_ENV === 'production';
 export function provjeriKonfiguraciju() {
@@ -59,7 +66,7 @@ export async function odjavi(req, res) {
 export const opcionalno = asyncH(async (req, res, next) => {
   const t = procitaj(req);
   if (!t) return next();
-  const { rows: [k] } = await q(`SELECT k.id,k.uloga,k.otpad_id,k.email,k.ime,k.telefon,k.servis,k.provjera,
+  const { rows: [k] } = await q(`SELECT k.id,k.uloga,k.otpad_id,k.email,k.ime,k.telefon,k.servis,k.provjera,${profilOtpada},
       (o.odobren OR o.ceka_odobrenje) AS pristup
     FROM sesije s JOIN korisnici k ON k.id=s.korisnik_id
     LEFT JOIN otpadi o ON o.id=k.otpad_id

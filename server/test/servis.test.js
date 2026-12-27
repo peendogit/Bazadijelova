@@ -55,6 +55,10 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   }
   const k=await registruj(1), drugi=await registruj(2);
   await poziv('/narudzbe','',{},'POST',401);
+  const profilOtpada=(await poziv('/auth/ja',o)).data;
+  assert.equal(profilOtpada.provjera,'odobren');
+  assert.equal(profilOtpada.servis.naziv,'A');
+  await poziv('/servis/cijena',o,{dio_id:1},'POST',403);
   await poziv('/servis/cijena',k,{dio_id:1});
   await poziv('/servis/cijena',k,{dio_id:1});
   const upiti=async()=> (await poziv('/moj-otpad/upiti',o)).data;
@@ -67,6 +71,7 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal(Number((await provjeri(k)).cijena),75);
   assert.equal((await provjeri(drugi)).cijena,null);
   const korpa={ime:'Test',telefon:'123',grad:'Grad',adresa:'Ulica',nacin:'dostava',stavke:[1],cijene:{1:75,3:25},dostava:null};
+  await poziv('/narudzbe',o,korpa,'POST',403);
   await poziv('/narudzbe',drugi,korpa,'POST',409);
   await poziv('/narudzbe',k,{...korpa,stavke:[1,3]},'POST',400);
   await db.exec("UPDATE upiti SET vrijedi_do=now()-interval '1 hour'");
@@ -109,4 +114,13 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await tg('123','otkazana',treca.id,'Oštećeno');
   await assert.rejects(tg('123','potvrdjena',treca.id));
   assert.equal((await poziv('/moje-narudzbe',k)).data.find(x=>x.id===treca.id).razlog,'Oštećeno');
+
+  await db.exec("UPDATE dijelovi SET cijena_km=0 WHERE id=3");
+  await poziv('/servis/cijena',o,{dio_id:3});
+  const [upit]=(await poziv('/moji-upiti',o)).data;
+  await tg('456','cijena',upit.id,'25');
+  const kupovina=(await poziv('/narudzbe',o,{...korpa,stavke:[3]})).data.narudzbe[0];
+  assert.equal((await poziv('/moje-narudzbe',o)).data[0].id,kupovina.id);
+  await db.exec("UPDATE otpadi SET odobren=false,ceka_odobrenje=true WHERE id=1");
+  await poziv('/servis/cijene',o,{stavke:[3]},'POST',403);
 });
