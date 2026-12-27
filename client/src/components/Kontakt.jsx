@@ -27,7 +27,7 @@ export default function Kontakt({ telefon, grad, poruka, viber, whatsapp, kratko
         <Telefon width="17" height="17" />{kratko ? "Telefon" : <span>Pozovi <b>{telefon}</b></span>}
       </a>}
       {vb &&
-        <a className="kontakt-viber" aria-label="Viber" title="Viber" href={'viber://chat?number=%2B' + vb + (poruka ? '&text='+encodeURIComponent(poruka) : '')}>
+        <a className="kontakt-viber" aria-label="Viber" title="Viber" href={'viber://chat?number=%2B' + vb + (poruka ? '&draft='+encodeURIComponent(poruka) : '')}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 17.8C3.6 17 2 15 2 10.8 2 4 5.4 2 12 2s10 2 10 8.8c0 6.4-3.1 8.5-10 8.5h-1.5L6 22.5Z"/>
             <path d="M7.2 7.2c-2 2 4.7 9.7 8 8.1l1.1-1.2-3-2-1.1 1C11 12.6 9.4 11 9 9.9l1-1.2-1.9-2.4Z" fill="currentColor" strokeWidth="1"/>
