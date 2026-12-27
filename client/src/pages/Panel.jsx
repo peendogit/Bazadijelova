@@ -4,7 +4,7 @@ import { nazivVozila } from '../../../model.mjs';
 import { internetId } from '../../../internet-id.mjs';
 import { specifikacije, euroNorme } from '../specifikacije.js';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { NavLink, Routes, Route, Link } from 'react-router-dom';
 import { api, qs, prije } from '../api.js';
 import { useApp } from '../store.jsx';
@@ -13,10 +13,36 @@ import * as I from '../components/Ikone.jsx';
 
 const STATUS_NAR = { nova: 'Nova', potvrdjena: 'Potvrđena', poslana: 'Poslana', zavrsena: 'Završena', otkazana: 'Otkazana' };
 
+// Po povratku na telefon odmah provjeri nova stanja, bez čekanja na interval.
+function useOsvjezavanje(ucitaj, ms) {
+  useEffect(() => {
+    const kontroler = new AbortController();
+    const provjeri = () => {
+      if (!document.hidden) ucitaj(kontroler.signal);
+    };
+    provjeri();
+    const timer = setInterval(provjeri, ms);
+    document.addEventListener('visibilitychange', provjeri);
+    return () => {
+      kontroler.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', provjeri);
+    };
+  }, [ucitaj, ms]);
+}
+
 export default function Panel() {
   const [profil, setProfil] = useState(null);
   const osvjezi = useCallback(() => api('/moj-otpad/profil').then(setProfil).catch(() => {}), []);
   useEffect(() => { osvjezi(); }, [osvjezi]);
+  const brojNarudzbi = useCallback(async signal => {
+    try {
+      const { novih_narudzbi } = await api('/moj-otpad/narudzbe/broj', { signal });
+      if (!signal.aborted) setProfil(p => !p || p.statistika.novih_narudzbi === novih_narudzbi
+        ? p : {...p, statistika:{...p.statistika, novih_narudzbi}});
+    } catch { /* Zadrži posljednji uspješan broj. */ }
+  }, []);
+  useOsvjezavanje(brojNarudzbi, 10000);
   if (!profil) return <Ucitavanje />;
   const s = profil.statistika;
 
@@ -329,8 +355,21 @@ function PanelDijelovi({ onPromjena, pro }) {
 function PanelNarudzbe({ onPromjena }) {
   const { cijena } = useApp();
   const [lista, setLista] = useState(null);
-  const ucitaj = () => api('/moj-otpad/narudzbe').then(setLista).catch(() => setLista([]));
-  useEffect(() => { ucitaj(); const t=setInterval(ucitaj,15000);return ()=>clearInterval(t); }, []);
+  const [greska, setGreska] = useState(false);
+  const zahtjev = useRef(0);
+  const ucitaj = useCallback(async signal => {
+    const id = ++zahtjev.current;
+    try {
+      const podaci = await api('/moj-otpad/narudzbe', {signal});
+      if (!Array.isArray(podaci)) throw new Error();
+      if (id !== zahtjev.current || signal?.aborted) return;
+      setLista(podaci);
+      setGreska(false);
+    } catch {
+      if (id === zahtjev.current && !signal?.aborted) setGreska(true);
+    }
+  }, []);
+  useOsvjezavanje(ucitaj, 10000);
   async function status(n, s) {
     const tijelo={status:s, prethodni:n.status};
     if(s==='otkazana'){
@@ -348,12 +387,17 @@ function PanelNarudzbe({ onPromjena }) {
     try { await api(`/moj-otpad/narudzbe/${n.id}`, { metoda: 'PUT', tijelo }); } catch (e) { alert(e.message); return; }
     ucitaj(); onPromjena();
   }
-  if (!lista) return <Ucitavanje />;
+  if (!lista && !greska) return <Ucitavanje />;
   return (
     <div className="kartica kartica-tijelo">
-      {!lista.length && <p className="tiho">Još nema narudžbi.</p>}
+      <div className="traka">
+        <h2>Primljene narudžbe</h2>
+        <button className="dugme obrub malo" onClick={()=>ucitaj()}>Osvježi</button>
+      </div>
+      {greska && <p role="alert" className="greska">Učitavanje narudžbi nije uspjelo. Pokušajte ponovo.</p>}
+      {!greska && !lista?.length && <p className="tiho">Još nema narudžbi.</p>}
       <div className="lista-stavki">
-        {lista.map((n) => (
+        {lista?.map((n) => (
           <div key={n.id}>
             <div className="traka" style={{ marginBottom: 4 }}>
               <b>#{n.id} · {n.ime}</b>

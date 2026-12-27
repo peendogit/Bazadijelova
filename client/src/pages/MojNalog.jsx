@@ -37,7 +37,8 @@ export default function MojNalog() {
       <div className="kartica kartica-tijelo">
         <h1>{korisnik.ime || korisnik.email}</h1>
         <ProfilServisa/>
-        <h2 style={{ marginTop: 16 }}>Narudžbe</h2>
+        {korisnik.uloga==='otpad' && <Link className="dugme obrub malo" to="/panel/narudzbe">Primljene narudžbe</Link>}
+        <h2 style={{ marginTop: 16 }}>{korisnik.uloga==='otpad' ? 'Moje kupovine' : 'Narudžbe'}</h2>
         {!narudzbe.length && <p className="tiho">Još nemate narudžbi.</p>}
         <div className="lista-stavki">
           {narudzbe.map((n) => (

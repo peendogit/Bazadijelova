@@ -86,9 +86,16 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal(Date.parse(ponude.vrijedi_do)-Date.parse(ponude.odgovoreno),7*86400000);
   const n=(await poziv('/narudzbe',k,korpa)).data.narudzbe[0];
   assert.equal(n.dostava_po_dogovoru,true);
+  const brojNovih = async () => (await poziv('/moj-otpad/narudzbe/broj',o)).data.novih_narudzbi;
+  const primljene = async () => (await poziv('/moj-otpad/narudzbe',o)).data;
+  assert.equal(await brojNovih(),1);
+  assert.equal((await primljene())[0].id,n.id);
+  assert.equal((await primljene())[0].stavke[0].dio_id,1);
+  await poziv('/moj-otpad/narudzbe',k,undefined,'GET',403);
   const put=(tijelo,status=200)=>poziv('/moj-otpad/narudzbe/'+n.id,o,tijelo,'PUT',status);
   await put({status:'otkazana'},400);
   await tg('123','potvrdjena',n.id);
+  assert.equal(await brojNovih(),0);
   await put({status:'potvrdjena'},409);
   await put({postarina:12});
   await tg('123','broj',n.id,'ABC');
@@ -121,6 +128,7 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await tg('456','cijena',upit.id,'25');
   const kupovina=(await poziv('/narudzbe',o,{...korpa,stavke:[3]})).data.narudzbe[0];
   assert.equal((await poziv('/moje-narudzbe',o)).data[0].id,kupovina.id);
+  assert.ok(!(await primljene()).some(x=>x.id===kupovina.id));
   await db.exec("UPDATE otpadi SET odobren=false,ceka_odobrenje=true WHERE id=1");
   await poziv('/servis/cijene',o,{stavke:[3]},'POST',403);
 

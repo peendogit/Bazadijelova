@@ -427,12 +427,19 @@ r.put('/upiti/:id', asyncH(async (req, res) => {
 
 // ---------- Narudžbe ----------
 
+r.get('/narudzbe/broj', asyncH(async (req,res) => {
+  const { rows: [broj] } = await q(
+    "SELECT count(*)::int novih_narudzbi FROM narudzbe WHERE otpad_id=$1 AND status='nova'",
+    [otpadId(req)]);
+  res.set('Cache-Control','private, no-store').json(broj);
+}));
+
 r.get('/narudzbe', asyncH(async (req, res) => {
   const { rows } = await q(`
     SELECT n.*, (SELECT json_agg(s ORDER BY s.id) FROM narudzba_stavke s WHERE s.narudzba_id = n.id) stavke
     FROM narudzbe n WHERE n.otpad_id = $1
-    ORDER BY (n.status = 'nova') DESC, n.kreiran DESC LIMIT 200`, [otpadId(req)]);
-  res.json(rows);
+    ORDER BY (n.status = 'nova') DESC, n.kreiran DESC, n.id DESC LIMIT 200`, [otpadId(req)]);
+  res.set('Cache-Control','private, no-store').json(rows);
 }));
 
 // Promjena statusa: potvrđena/poslana/završena → dijelovi prodani; otkazana → dijelovi ponovo aktivni
