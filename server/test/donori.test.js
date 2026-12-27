@@ -59,4 +59,11 @@ test('Galerija se preuzima po vozilu, filteri i redoslijed koriste datum shopa',
   const [opcija] = await opcijeDonora(db);
   assert.deepEqual([opcija.generacija,opcija.od_god,opcija.do_god],['Golf V',2004,2008]);
   assert.equal((await ponudaVozila(db,null,null,opcija.generacija,'VW')).length,2);
+  await db.exec(`INSERT INTO generacije(model_id,naziv,slug,od_god,do_god)
+      SELECT id,'Golf VI','golf-vi',2008,2012 FROM modeli WHERE slug='golf';
+    UPDATE donori SET katalog_gen=(SELECT id FROM generacije WHERE slug='golf-vi') WHERE id=2`);
+  assert.deepEqual((await ponudaVozila(db,null,null,'Golf V','VW')).map(v=>v.id),[1]);
+  assert.deepEqual((await ponudaVozila(db,null,null,'golf vi')).map(v=>v.id),[2]);
+  assert.equal((await ponudaVozila(db,null,null,'Golf'))[0].ukupno,2);
+  assert.equal((await ponudaVozila(db,null,1,'Golf V','VW')).length,0);
 });

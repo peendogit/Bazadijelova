@@ -67,10 +67,17 @@ export async function opcijeDonora(db) {
 }
 
 export async function ponudaVozila(db, id, prije, upit, marka='') {
-  const { rows } = await db.query(`WITH kandidati AS (${ponuda()}),
+  const { rows } = await db.query(`WITH kandidati AS (
+      SELECT * FROM (${ponuda()}) v WHERE ($1::int IS NULL OR id=$1) AND ($4='' OR marka=$4)
+    ),
     izbor AS (SELECT *,count(*) OVER ()::int ukupno FROM kandidati
-      WHERE ($1::int IS NULL OR id=$1) AND ($4='' OR marka=$4)
-      AND strpos(lower(concat_ws(' ',naslov,marka,model,generacija,podaci->>'opis',otpad,grad)),lower($3::text))>0),
+      WHERE CASE
+        WHEN $3::text='' THEN true
+        -- Golf V nije prefiks za pretragu generacija Golf VI i Golf VII.
+        WHEN EXISTS (SELECT 1 FROM kandidati k WHERE lower(k.generacija)=lower($3))
+          THEN lower(generacija)=lower($3)
+        ELSE strpos(lower(concat_ws(' ',naslov,marka,model,generacija,podaci->>'opis',otpad,grad)),lower($3))>0
+      END),
     stranica AS MATERIALIZED (SELECT * FROM izbor WHERE ($2::int IS NULL OR (coalesce(dodano,0),id) <
         (coalesce((SELECT dodano FROM donori WHERE id=$2),0),$2))
       ORDER BY dodano DESC NULLS LAST,id DESC LIMIT 25)
