@@ -15,10 +15,12 @@ function brojZaPoruku(telefon, grad) {
 }
 
 export default function Kontakt({ telefon, grad, poruka, viber, whatsapp, kratko }) {
-  const vb=brojZaPoruku(viber,grad);
-  const wa=brojZaPoruku(whatsapp,grad);
-  if (!telefon && !vb && !wa) return null;
   const broj = brojZaPoruku(telefon, grad);
+  // Stariji profili imaju samo javni mobilni broj.
+  const mobilni = kratko && !viber && !whatsapp && /^38[17]6\d{7,8}$/.test(broj) ? broj : '';
+  const vb = brojZaPoruku(viber, grad) || mobilni;
+  const wa = brojZaPoruku(whatsapp, grad) || mobilni;
+  if (!telefon && !vb && !wa) return null;
   return (
     <span className="kontakt-otpada">
       {telefon && <a className="pozovi" href={'tel:' + (broj ? '+' + broj : telefon)}>

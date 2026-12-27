@@ -190,8 +190,8 @@ function MeniKontakt({ o, poruka }) {
     <button className="dugme" aria-expanded={otvoren} onClick={()=>postavi(!otvoren)}>
       <I.Poruka/>Kontaktiraj otpad
     </button>
-    {otvoren && <div className="kanali" onClick={()=>postavi(false)}>
+    <div className="kanali" aria-hidden={!otvoren} onClick={()=>postavi(false)}>
       <Kontakt kratko telefon={o.telefon} viber={o.viber} whatsapp={o.whatsapp} grad={o.grad} poruka={poruka}/>
-    </div>}
+    </div>
   </div>;
 }

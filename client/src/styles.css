@@ -679,3 +679,15 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 }
 .kanali .kontakt-otpada .pozovi { color: #145da0; background: #eaf4ff; }
 .kanali .pozovi svg { width: 20px; height: 20px; }
+.kanali[aria-hidden="true"] {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(-7px) scale(.98);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meni-kontakt .kanali {
+    transform-origin: top center;
+    transition: opacity .16s ease, transform .22s cubic-bezier(.2,.8,.25,1), visibility .16s;
+  }
+  .kanali .kontakt-otpada a { transition: transform .14s ease, filter .14s ease; }
+  .kanali .kontakt-otpada a:active { transform: scale(.95); }
+}
