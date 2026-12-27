@@ -7,17 +7,17 @@ import { Ucitavanje } from '../components/Zajednicko.jsx';
 const datum = t => t ? new Date(t).toLocaleString('bs-BA') : 'Nikad';
 const ms = n => n == null ? '—' : n + ' ms';
 
-function Podaci({ url, naslov, children }) {
+function Podaci({ url, naslov, children, ucitaj = api }) {
   const [krug, osvjezi] = useState(0);
   const [rez, postavi] = useState(null);
   useEffect(() => {
     const c = new AbortController();
     postavi(null);
-    api(url,{signal:c.signal}).then(data => {
+    ucitaj(url,{signal:c.signal, osvjezi:krug>0}).then(data => {
       if (!c.signal.aborted) postavi({data});
     }).catch(e => { if (!c.signal.aborted) postavi({greska:e.message}); });
     return () => c.abort();
-  }, [url,krug]);
+  }, [url,krug,ucitaj]);
   return <>
     <div className="traka">
       <h2>{naslov}</h2>
@@ -73,7 +73,7 @@ export function Performanse() {
   }}</Podaci></section>;
 }
 
-export function Duplikati({otpadi}) {
+export function Duplikati({otpadi, ucitaj}) {
   const [otpad, izaberi] = useState('');
   const [vrsta, kriterij] = useState('sifra');
   const [strana, listaj] = useState(1);
@@ -81,9 +81,9 @@ export function Duplikati({otpadi}) {
   return <section className="nadzor">
     <div className="kartica kartica-tijelo">
       <h2>Mogući duplikati</h2>
-      <p className="tiho">Porede se aktivni oglasi jednog otpada. Pregled ne mijenja zalihe.</p>
+      <p className="tiho">Oglasi se porede samo unutar istog otpada. Pregled ne mijenja zalihe.</p>
       <label>Otpad<select className="unos" value={otpad} onChange={e=>{izaberi(e.target.value);listaj(1);}}>
-        <option value="">Izaberite otpad</option>
+        <option value="">Svi otpadi</option>
         {otpadi.map(o=><option value={o.id} key={o.id}>{o.naziv} · {o.grad}</option>)}
       </select></label>
       <label>Podudaranje<select className="unos" value={vrsta} onChange={e=>{kriterij(e.target.value);listaj(1);}}>
@@ -91,14 +91,15 @@ export function Duplikati({otpadi}) {
         <option value="slika">Isti naziv i adresa prve slike</option>
       </select></label>
     </div>
-    {otpad && <Podaci key={url} url={url} naslov="Rezultati">{p=><>
+    <Podaci ucitaj={ucitaj} key={url} url={url} naslov="Rezultati">{p=><>
       <p role="status">{p.ukupno ? 'Grupa za provjeru · '+p.ukupno : 'Nema podudaranja po ovom kriteriju.'}</p>
       {p.grupe.map(g=><article className="kartica kartica-tijelo" key={g.oglasi[0].id}>
+        <h3>{g.otpad}</h3>
         <b>Oglasa u grupi · {g.broj}</b>{g.broj>10 && ' (prvih 10)'}
         {g.oglasi.map(d=><Link className="n-oglas" key={d.id} to={dioUrl(d)} target="_blank" rel="noopener">
           {d.slika && <img loading="lazy" src={d.slika} alt="" />}
           <div><b>{d.naziv}</b> · {Number(d.cijena)>0 ? d.cijena+' KM' : 'Na upit'}
-            <div className="tiho malo">{internetId(d.id,Number(otpad))} · Šifra {d.sifra || '—'} · OEM {d.oem || '—'}</div>
+            <div className="tiho malo">{internetId(d.id,g.otpad_id)} · Šifra {d.sifra || '—'} · OEM {d.oem || '—'}</div>
           </div>
         </Link>)}
       </article>)}
@@ -106,6 +107,6 @@ export function Duplikati({otpadi}) {
         <button className="dugme obrub" disabled={strana===1} onClick={()=>listaj(strana-1)}>Prethodna</button>
         <span>{strana}</span><button className="dugme obrub" disabled={strana*20>=p.ukupno} onClick={()=>listaj(strana+1)}>Dalje</button>
       </div>}
-    </>}</Podaci>}
+    </>}</Podaci>
   </section>;
 }

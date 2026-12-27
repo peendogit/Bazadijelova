@@ -69,7 +69,7 @@ export default function Admin() {
         : kartica === 5 ? <Dnevnik api={api} />
         : kartica === 7 ? <Performanse />
         : !otpadi ? <Ucitavanje />
-        : kartica === 8 ? <Duplikati otpadi={otpadi} />
+        : kartica === 8 ? <Duplikati ucitaj={api} otpadi={otpadi} />
         : kartica === 6 ? <Uparivanje api={api} otpadi={otpadi} /> : <>
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>

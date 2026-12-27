@@ -51,16 +51,16 @@ export async function nadzor(q) {
 export async function duplikati(q, otpad, vrsta, strana) {
   const kljuc = vrsta === 'slika' ? "nullif(btrim(slike[1]),'')" : "nullif(lower(btrim(spec->>'interna_sifra')),'')";
   const { rows } = await q(`WITH grupe AS MATERIALIZED (
-    SELECT (array_agg(id ORDER BY id DESC))[1:10] ids, count(*)::int broj, max(id) zadnji
-    FROM dijelovi WHERE otpad_id=$1 AND status='aktivan' AND kolicina>0 AND ${kljuc} IS NOT NULL
-    GROUP BY ${kljuc}${vrsta==='slika' ? ', lower(btrim(naziv))' : ''}
+    SELECT otpad_id, (array_agg(id ORDER BY id DESC))[1:10] ids, count(*)::int broj, max(id) zadnji
+    FROM dijelovi WHERE ($1::int IS NULL OR otpad_id=$1) AND status='aktivan' AND kolicina>0 AND ${kljuc} IS NOT NULL
+    GROUP BY otpad_id, ${kljuc}${vrsta==='slika' ? ', lower(btrim(naziv))' : ''}
     HAVING count(*)>1
   ), stranica AS (SELECT * FROM grupe ORDER BY zadnji DESC LIMIT 20 OFFSET $2)
   SELECT (SELECT count(*)::int FROM grupe) ukupno,
-    coalesce(json_agg(json_build_object('broj',s.broj,'oglasi',(
+    coalesce(json_agg(json_build_object('otpad_id',s.otpad_id,'otpad',o.naziv,'broj',s.broj,'oglasi',(
       SELECT json_agg(json_build_object('id',d.id,'naziv',d.naziv,'slika',d.slike[1],
         'sifra',d.spec->>'interna_sifra','oem',d.oem,'cijena',d.cijena_km) ORDER BY d.id DESC)
         FROM dijelovi d WHERE d.id=ANY(s.ids)
-    )) ORDER BY s.zadnji DESC),'[]'::json) grupe FROM stranica s`, [otpad,(strana-1)*20]);
+    )) ORDER BY s.zadnji DESC),'[]'::json) grupe FROM stranica s JOIN otpadi o ON o.id=s.otpad_id`, [otpad,(strana-1)*20]);
   return rows[0];
 }

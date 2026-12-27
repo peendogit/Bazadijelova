@@ -40,4 +40,13 @@ test('Duplikati se grupišu samo među aktivnim oglasima istog otpada', async t 
     assert.equal((await duplikati(q,2,vrsta,1)).ukupno,0);
     assert.equal((await duplikati(q,1,vrsta,2)).grupe.length,0);
   }
+
+  await db.exec(`INSERT INTO dijelovi(otpad_id,naziv,spec,slike)
+    VALUES (2,'Far','{"interna_sifra":"AB"}','{x}')`);
+  for (const vrsta of ['sifra','slika']) {
+    const svi = await duplikati(q,null,vrsta,1);
+    assert.equal(svi.ukupno,2);
+    assert.deepEqual(svi.grupe.map(g=>[g.otpad_id,g.otpad,g.broj]),[[2,'B',2],[1,'A',2]]);
+    assert.equal((await duplikati(q,1,vrsta,1)).ukupno,1);
+  }
 });

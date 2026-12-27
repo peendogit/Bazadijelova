@@ -17,10 +17,10 @@ r.get('/performanse', asyncH(async (_req, res) => {
 }));
 
 r.get('/duplikati', asyncH(async (req, res) => {
-  const { otpad, vrsta, strana = '1' } = req.query;
-  if (!['sifra','slika'].includes(vrsta) || !/^[1-9]\d{0,8}$/.test(otpad) || !/^[1-9]\d{0,6}$/.test(strana))
+  const { otpad = '', vrsta = 'sifra', strana = '1' } = req.query;
+  if (!['sifra','slika'].includes(vrsta) || (otpad !== '' && !/^[1-9]\d{0,8}$/.test(otpad)) || !/^[1-9]\d{0,6}$/.test(strana))
     return res.status(400).json({ greska: 'Provjerite otpad, kriterij i stranicu.' });
-  res.set('Cache-Control','no-store').json(await duplikati(q, Number(otpad), vrsta, Number(strana)));
+  res.set('Cache-Control','no-store').json(await duplikati(q, otpad ? Number(otpad) : null, vrsta, Number(strana)));
 }));
 
 r.get('/dnevnik', asyncH(async (_req, res) => {
