@@ -5,11 +5,11 @@ import { nazivVozila, litre } from '../../../model.mjs';
 import Galerija from '../components/Galerija.jsx';
 import { internetId } from '../../../internet-id.mjs';
 import { specifikacije } from '../specifikacije.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, km } from '../api.js';
 import { useApp } from '../store.jsx';
-import { DioKartica, Mrvice, Modal, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
+import { DioKartica, Mrvice, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
 
 function mapaUrl(lat, lng) {
@@ -22,7 +22,6 @@ export default function Dio() {
   const { korisnik, cijena, cijenaDijela, uKorpi, dodajUKorpu, jeSacuvan, prebaciSacuvano } = useApp();
   const [d, setD] = useState(null);
   const [greska, setGreska] = useState('');
-  const [upit, setUpit] = useState(false);
 
   useEffect(() => {
     setD(null);
@@ -67,7 +66,7 @@ export default function Dio() {
             <div className="akcije">
               {servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
                 <button className="dugme" disabled={!dostupan} onClick={()=>dodajUKorpu(d)}><I.Korpa/>Dodaj u korpu</button>
-                : o.telefon || o.whatsapp || o.viber ? <button className="dugme" onClick={()=>setUpit(true)}><I.Poruka/>Kontaktiraj otpad</button> : <span>Kontakt nije dostupan</span>}
+                : o.telefon || o.whatsapp || o.viber ? <MeniKontakt key={d.id} o={o} poruka={poruka}/> : <span>Kontakt nije dostupan</span>}
               <button className="dugme obrub ikona-samo" onClick={() => prebaciSacuvano(d)} aria-label="Sačuvaj">
                 {jeSacuvan(d.id) ? <I.ZastavicaPuna style={{ color: 'var(--narandzasta)' }} /> : <I.Zastavica />}
               </button>
@@ -139,13 +138,6 @@ export default function Dio() {
         </div>
       )}
 
-      {upit && (
-        <Modal naslov={o.naziv} onZatvori={() => setUpit(false)}>
-          <p>{poruka}</p>
-          <Kontakt telefon={o.telefon} viber={o.viber} whatsapp={o.whatsapp} grad={o.grad} poruka={poruka}/>
-          <div><button className="dugme obrub malo" onClick={()=>navigator.clipboard.writeText(poruka).then(()=>setUpit(false)).catch(()=>alert('Označite i kopirajte tekst poruke.'))}>Kopiraj poruku</button></div>
-        </Modal>
-      )}
     </>
   );
 }
@@ -168,5 +160,38 @@ function MjereVozila({dio}) {
             {v.marka} {v.naziv} ({v.od}–{v.kraj})</Link>)}</div> : null;
       })}
     </details>}
+  </div>;
+}
+
+function MeniKontakt({ o, poruka }) {
+  const [otvoren, postavi] = useState(false);
+  const meni = useRef(null);
+  useEffect(() => {
+    if (!otvoren) return;
+    const vani = e => {
+      if (!meni.current?.contains(e.target)) postavi(false);
+    };
+    const izlaz = e => {
+      if (e.key === 'Escape') {
+        postavi(false);
+        meni.current?.querySelector('button').focus();
+      }
+    };
+    document.addEventListener('pointerdown', vani);
+    document.addEventListener('focusin', vani);
+    document.addEventListener('keydown', izlaz);
+    return () => {
+      document.removeEventListener('pointerdown', vani);
+      document.removeEventListener('focusin', vani);
+      document.removeEventListener('keydown', izlaz);
+    };
+  }, [otvoren]);
+  return <div ref={meni} className="meni-kontakt">
+    <button className="dugme" aria-expanded={otvoren} onClick={()=>postavi(!otvoren)}>
+      <I.Poruka/>Kontaktiraj otpad
+    </button>
+    {otvoren && <div className="kanali" onClick={()=>postavi(false)}>
+      <Kontakt kratko telefon={o.telefon} viber={o.viber} whatsapp={o.whatsapp} grad={o.grad} poruka={poruka}/>
+    </div>}
   </div>;
 }

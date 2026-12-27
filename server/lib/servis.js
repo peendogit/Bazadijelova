@@ -37,7 +37,7 @@ export const cijena = `CASE WHEN d.cijena_km>0 THEN d.cijena_km
 
 export async function odgovori(db,id,otpad,v) {
   const {rows:[u]}=await db.query(`UPDATE upiti SET ponuda_km=$3, status='odgovoren',
-    odgovoreno=now(), vrijedi_do=now()+interval '72 hours'
+    odgovoreno=now(), vrijedi_do=now()+interval '24 hours' * (SELECT ponuda_dana FROM otpadi WHERE id=$2)
     WHERE id=$1 AND otpad_id=$2 AND za_cijenu AND status='novi' RETURNING id`,[id,otpad,iznos(v)]);
   if (!u) odbij('Upit nije dostupan ili je već obrađen.');
   return u;
@@ -61,3 +61,7 @@ export async function obradiNarudzbu(db,id,otpad,{status,razlog,posiljka,postari
     [id,status==='otkazana'?razlogTekst.slice(0,500):null,status==='poslana'?String(posiljka||'').trim().slice(0,100):null]);
   return promijeniStatus(db,id,otpad,status);
 }
+
+export const prijedlog = `(SELECT p.ponuda_km FROM upiti p
+  WHERE p.otpad_id=u.otpad_id AND p.dio_id=u.dio_id AND p.za_cijenu AND p.ponuda_km IS NOT NULL
+  ORDER BY p.odgovoreno DESC,p.id DESC LIMIT 1)`;

@@ -1,7 +1,7 @@
 import { pregled, izmjena } from '../lib/uparivanje.js';
 import { procitajInternetId } from '../../internet-id.mjs';
 import { specifikacije } from '../lib/specifikacije.js';
-import { obradiNarudzbu, odgovori } from '../lib/servis.js';
+import { obradiNarudzbu, odgovori, prijedlog } from '../lib/servis.js';
 // Panel otpada: dijelovi, upiti, narudžbe, profil, uvoz zaliha
 import { Router } from 'express';
 import multer from 'multer';
@@ -277,15 +277,18 @@ r.post('/dijelovi/:id/izdvoji', asyncH(async (req, res) => {
 
 r.put('/profil', asyncH(async (req, res) => {
   const b = req.body || {};
+  const dana = b.ponuda_dana == null ? null : Number(b.ponuda_dana);
+  if (dana !== null && (!Number.isInteger(dana) || dana < 1 || dana > 365))
+    return res.status(400).json({greska:"Rok ponude mora biti od 1 do 365 dana."});
   const { rows: [o] } = await q(
     `UPDATE otpadi SET naziv = COALESCE($2, naziv), grad = $3, adresa = $4, telefon = $5, email = $6,
        lat = $7, lng = $8, opis = $9, dostava_info = $10, dostava_cijena_km = COALESCE($11, dostava_cijena_km),
-       licno_preuzimanje = COALESCE($12, licno_preuzimanje), viber=$13, whatsapp=$14
+       licno_preuzimanje = COALESCE($12, licno_preuzimanje), viber=$13, whatsapp=$14, ponuda_dana=COALESCE($15,ponuda_dana)
      WHERE id = $1 RETURNING *`,
     [otpadId(req), b.naziv || null, b.grad || null, b.adresa || null, b.telefon || null, b.email || null,
      b.lat === '' || b.lat == null ? null : Number(b.lat), b.lng === '' || b.lng == null ? null : Number(b.lng),
      b.opis || null, b.dostava_info || null, b.dostava_cijena_km === '' ? null : b.dostava_cijena_km,
-     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null]
+     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null,dana]
   );
   res.json(o);
 }));
@@ -399,7 +402,7 @@ r.post('/slike', slikeUpload.array('slike', 10), (req, res) => {
 
 r.get('/upiti', asyncH(async (req, res) => {
   const { rows } = await q(`
-    SELECT u.*, d.naziv dio, d.oem FROM upiti u LEFT JOIN dijelovi d ON d.id = u.dio_id
+    SELECT u.*, d.naziv dio, d.oem, CASE WHEN u.za_cijenu AND u.status='novi' THEN ${prijedlog} END prijedlog FROM upiti u LEFT JOIN dijelovi d ON d.id = u.dio_id
     WHERE u.otpad_id = $1 ORDER BY (u.status = 'novi') DESC, u.kreiran DESC LIMIT 200`, [otpadId(req)]);
   res.json(rows);
 }));

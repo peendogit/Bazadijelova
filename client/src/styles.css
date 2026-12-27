@@ -664,3 +664,18 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .b2b-korpa summary,.admin-otpadi summary { cursor:pointer; padding:8px 0 }
 .b2b-korpa.spremna { border-color:var(--zelena); background:#f6fff9 }
 .b2b-korpa.spremna button[type=submit],.b2b-korpa.spremna .traka button { background:var(--zelena); color:white }
+
+.meni-kontakt { position: relative; flex: 1; min-width: 170px; }
+.meni-kontakt > button { width: 100%; height: 100%; }
+.meni-kontakt .kanali {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 12;
+  width: min(258px, 100vw - 60px); padding: 6px; background: white;
+  border: 1px solid #dde4ea; border-radius: 14px; box-shadow: 0 5px 18px #10264026;
+}
+.kanali .kontakt-otpada { display: flex; margin: 0; }
+.kanali .kontakt-otpada a {
+  flex: 1; min-width: 0; margin: 0; gap: 4px; height: 58px; border-radius: 9px;
+  flex-direction: column; font-size: 12px; font-weight: 600; text-decoration: none;
+}
+.kanali .kontakt-otpada .pozovi { color: #145da0; background: #eaf4ff; }
+.kanali .pozovi svg { width: 20px; height: 20px; }

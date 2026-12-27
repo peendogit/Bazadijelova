@@ -72,7 +72,13 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await db.exec("UPDATE upiti SET vrijedi_do=now()-interval '1 hour'");
   await poziv('/narudzbe',k,korpa,'POST',409);
   await poziv('/servis/cijena',k,{dio_id:1});
+  assert.equal(Number((await upiti()).find(u=>u.id==2).prijedlog),75);
+  assert.match((await tg("123","cijena",2)).text,/75/);
+  await poziv("/moj-otpad/profil",o,{ponuda_dana:0},"PUT",400);
+  await poziv("/moj-otpad/profil",o,{ponuda_dana:7},"PUT");
   await poziv('/moj-otpad/upiti/2',o,{cijena:75},'PUT');
+  const ponude=(await upiti()).find(u=>u.id==2);
+  assert.equal(Date.parse(ponude.vrijedi_do)-Date.parse(ponude.odgovoreno),7*86400000);
   const n=(await poziv('/narudzbe',k,korpa)).data.narudzbe[0];
   assert.equal(n.dostava_po_dogovoru,true);
   const put=(tijelo,status=200)=>poziv('/moj-otpad/narudzbe/'+n.id,o,tijelo,'PUT',status);

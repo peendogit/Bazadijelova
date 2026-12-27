@@ -1,4 +1,4 @@
-import { odgovori, obradiNarudzbu, odbij } from './servis.js';
+import { odgovori, obradiNarudzbu, odbij, prijedlog } from './servis.js';
 
 const dugme = (text, akcija, id) => ({text,callback_data:akcija+':'+id});
 export function dugmad({upit,narudzba,poslati}={}) {
@@ -17,6 +17,10 @@ export async function telegramAkcija(db,chat,akcija,id,tekst) {
   if (pitanja[akcija] && tekst===undefined) {
     const potreban={cijena:'novi',otkazana:'nova',broj:'potvrdjena'};
     if (o.status!==potreban[akcija]) odbij('Već obrađeno. Provjerite panel.');
+    if (akcija==="cijena") {
+      const {rows:[u]}=await db.query(`SELECT ${prijedlog} AS iznos FROM upiti u WHERE u.id=$1 AND u.otpad_id=$2`,[id,o.id]);
+      if (u?.iznos) pitanja.cijena+=" (posljednja ponuda "+u.iznos+" KM)";
+    }
     return {text:pitanja[akcija]+' · #'+id+'\nOdgovorite na ovu poruku.\n['+akcija+':'+id+']',reply_markup:{force_reply:true}};
   }
   if (akcija==='cijena') {
