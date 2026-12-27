@@ -691,3 +691,12 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
   .kanali .kontakt-otpada a { transition: transform .14s ease, filter .14s ease; }
   .kanali .kontakt-otpada a:active { transform: scale(.95); }
 }
+
+.polje-lozinke { position: relative; }
+.polje-lozinke input.unos { padding-right: 48px; min-height: 44px; }
+.polje-lozinke input::-ms-reveal { display: none; }
+.polje-lozinke button {
+  position: absolute; inset: 0 0 0 auto; width: 44px; display: grid; place-items: center;
+  background: transparent; border: 0; color: var(--siva); cursor: pointer; border-radius: 8px;
+}
+.polje-lozinke button:hover, .polje-lozinke button:focus-visible { color: var(--plava); }

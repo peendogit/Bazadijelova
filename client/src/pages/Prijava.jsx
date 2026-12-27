@@ -1,3 +1,4 @@
+import Lozinka from '../components/Lozinka.jsx';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -35,8 +36,7 @@ export function Prijava() {
       <form onSubmit={posalji}>
         <label className="oznaka">Email</label>
         <input className="unos" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-        <label className="oznaka">Lozinka</label>
-        <input className="unos" type="password" value={lozinka} onChange={(e) => setLozinka(e.target.value)} required autoComplete="current-password" />
+        <Lozinka oznaka="Lozinka" value={lozinka} onChange={(e) => setLozinka(e.target.value)} required autoComplete="current-password" />
         {greska && <div className="greska">{greska}</div>}
         <button className="dugme puno" style={{ marginTop: 16 }}>Prijavi se</button>
       </form>
@@ -94,8 +94,7 @@ export function Registracija() {
           <div><label className="oznaka">Email</label><input className="unos" type="email" value={f.email} onChange={p('email')} required /></div>
           <div><label className="oznaka">Telefon</label><input className="unos" type="tel" value={f.telefon} onChange={p('telefon')} required /></div>
         </div>
-        <label className="oznaka">Lozinka (najmanje 6 znakova)</label>
-        <input className="unos" type="password" value={f.lozinka} onChange={p('lozinka')} required minLength={6} autoComplete="new-password" />
+        <Lozinka oznaka="Lozinka (najmanje 6 znakova)" value={f.lozinka} onChange={p('lozinka')} required minLength={6} autoComplete="new-password" />
         {tip === 'otpad' && <div className="info">Nakon registracije možete odmah unositi dijelove. Javno se prikazuju kad administrator odobri otpad.</div>}
         {greska && <div className="greska">{greska}</div>}
         <button className="dugme puno" style={{ marginTop: 16 }} disabled={saljem} aria-busy={saljem}>

@@ -1,3 +1,4 @@
+import Lozinka from '../components/Lozinka.jsx';
 import { Servisi, KontaktiAdmin } from '../components/Servis.jsx';
 import { Performanse, Duplikati } from './Nadzor.jsx';
 import { normalno } from '../components/Izbor.jsx';
@@ -280,12 +281,8 @@ function PristupOtpadu({ o, api, zatvori, osvjezi }) {
           {o.nalozi.map(email=><option key={email}>{email}</option>)}
         </select>}
       </label>
-      <label className="oznaka">Nova lozinka (najmanje 8 znakova)
-        <input className="unos" type="password" name="lozinka" autoComplete="new-password" required minLength={8} disabled={saljem}/>
-      </label>
-      <label className="oznaka">Ponovi novu lozinku
-        <input className="unos" type="password" name="potvrda" autoComplete="new-password" required minLength={8} disabled={saljem}/>
-      </label>
+      <Lozinka oznaka="Nova lozinka (najmanje 8 znakova)" name="lozinka" autoComplete="new-password" required minLength={8} disabled={saljem}/>
+      <Lozinka oznaka="Ponovi novu lozinku" name="potvrda" autoComplete="new-password" required minLength={8} disabled={saljem}/>
       <p className="tiho">{novi ? 'Nalog dobija pristup ovom otpadu i njegovim oglasima. Provjerite adresu prije potvrde.' : 'Ovaj nalog će biti odjavljen na svim uređajima.'}</p>
       {greska && <p role="alert" className="greska">{greska}</p>}
       <button className="dugme puno" disabled={saljem}>{saljem ? 'Čuvamo…' : novi ? 'Kreiraj nalog' : 'Sačuvaj lozinku'}</button>
