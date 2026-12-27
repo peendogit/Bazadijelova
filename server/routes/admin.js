@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { q, transakcija } from '../db/index.js';
 import { asyncH, int } from '../lib/util.js';
 import { dnevnik } from '../lib/dnevnik.js';
-import { uloga } from '../lib/auth.js';
+import { uloga, demoEmail } from '../lib/auth.js';
 import { prepoznajTipove } from '../lib/tipovi.js';
 import { upitaPoOtpadu, upitiOtpada } from '../lib/upiti-admin.js';
 import { izmijeniVozilo, listaMarki, modeliMarke } from '../lib/katalog-admin.js';
@@ -50,14 +50,35 @@ r.get('/dnevnik', asyncH(async (_req, res) => {
   res.json(rows);
 }));
 
-r.put('/otpadi/:id/lozinka', asyncH(async (req, res) => {
+const praviNalog = "k.uloga='otpad' AND lower(trim(k.email)) NOT LIKE '%@demo.ba'";
+
+async function pristupOtpadu(req, res, novi) {
   const { email, lozinka } = req.body || {};
   if (req.korisnik.demoDo) return res.status(403).json({ greska: 'Nije dostupno u demo režimu.' });
   if (typeof email !== 'string' || !email || typeof lozinka !== 'string' ||
       lozinka.trim().length < 8 || Buffer.byteLength(lozinka) > 72)
     return res.status(400).json({ greska: 'Unesite najmanje 8 znakova i najviše 72 bajta.' });
 
+  const adresa = email.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(adresa) || demoEmail(adresa))
+    return res.status(400).json({ greska:'Unesite stvarnu adresu za prijavu.' });
   const hash = await bcrypt.hash(lozinka, 10);
+  if (novi) {
+    const snimljen = await transakcija(async db => {
+      const {rows:[o]} = await db.query('SELECT id,naziv FROM otpadi WHERE id=$1 FOR UPDATE', [int(req.params.id)]);
+      if (!o) return false;
+      // Adresa i postojeće veze se nikad ne preuzimaju s drugog naloga.
+      const {rowCount} = await db.query(
+        `INSERT INTO korisnici(email,lozinka_hash,ime,uloga,otpad_id)
+         SELECT $1,$2,$3,'otpad',$4
+         WHERE NOT EXISTS (SELECT 1 FROM korisnici k WHERE k.otpad_id=$4 AND ${praviNalog})
+           AND NOT EXISTS (SELECT 1 FROM korisnici WHERE lower(trim(email))=$1)
+         ON CONFLICT (email) DO NOTHING`, [adresa,hash,o.naziv,o.id]);
+      return rowCount === 1;
+    });
+    if (!snimljen) return res.status(409).json({greska:'Adresa je zauzeta ili otpad već ima nalog. Provjerite naloge u pregledu otpada.'});
+    return res.json({ok:true});
+  }
   const ok = await transakcija(async db => {
     const { rows: [k] } = await db.query(
       `UPDATE korisnici SET lozinka_hash=$3
@@ -69,12 +90,14 @@ r.put('/otpadi/:id/lozinka', asyncH(async (req, res) => {
   });
   if (!ok) return res.status(404).json({ greska: 'Nalog nije pronađen za ovaj otpad.' });
   res.json({ ok: true });
-}));
+}
+r.put('/otpadi/:id/lozinka', asyncH((req,res)=>pristupOtpadu(req,res,false)));
+r.post('/otpadi/:id/nalog', asyncH((req,res)=>pristupOtpadu(req,res,true)));
 
 r.get('/otpadi', asyncH(async (_req, res) => {
   const { rows } = await q(`
     SELECT o.id, o.naziv, o.slug, o.grad, o.jib, o.telefon, o.viber, o.whatsapp, o.email, o.odobren, o.ceka_odobrenje, o.kreiran, o.paket, o.paket_do,
-      ARRAY(SELECT k.email FROM korisnici k WHERE k.otpad_id=o.id AND k.uloga='otpad' ORDER BY k.email) nalozi,
+      ARRAY(SELECT k.email FROM korisnici k WHERE k.otpad_id=o.id AND ${praviNalog} ORDER BY k.email) nalozi,
       (o.telegram_chat_id IS NOT NULL) telegram, (o.izvor_url IS NOT NULL) povezan_program,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.status = 'aktivan') aktivnih,
       (SELECT MAX(kreiran) FROM uvozi u WHERE u.otpad_id = o.id) zadnji_uvoz, o.stanje_potvrdjeno, o.izvor_greska

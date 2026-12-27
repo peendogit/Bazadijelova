@@ -141,4 +141,21 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await poziv('/auth/prijava','',{email,lozinka},'POST',401);
   await db.exec('UPDATE otpadi SET odobren=true WHERE id=1');
   assert.ok((await poziv('/auth/prijava','',izmjena)).cookie);
+
+  await db.query(`INSERT INTO korisnici(email,lozinka_hash,uloga,otpad_id)
+    VALUES ('a@demo.ba','-','otpad',1),('b@demo.ba','-','otpad',2)`);
+  const nalozi=async id=>(await poziv('/admin/otpadi',a)).data.find(x=>x.id===id).nalozi;
+  assert.deepEqual(await nalozi(1),[email]);
+  assert.deepEqual(await nalozi(2),[]);
+  await poziv('/admin/otpadi/2/lozinka',a,{...izmjena,email:'b@demo.ba'},'PUT',400);
+  const rutaN='/admin/otpadi/2/nalog';
+  const prvi={email:'novi@example.org',lozinka:nova};
+  await poziv(rutaN,k,prvi,'POST',403);
+  await poziv(rutaN,a,{...izmjena,email:email.toUpperCase()},'POST',409);
+  await poziv(rutaN,a,prvi);
+  await poziv(rutaN,a,{...prvi,email:'drugi@example.org'},'POST',409);
+  assert.deepEqual(await nalozi(1),[email]);
+  assert.deepEqual(await nalozi(2),[prvi.email]);
+  assert.equal((await poziv('/auth/prijava','',prvi)).data.korisnik.otpad_id,2);
+  assert.equal((await db.query("SELECT otpad_id FROM dijelovi WHERE id=3")).rows[0].otpad_id,2);
 });
