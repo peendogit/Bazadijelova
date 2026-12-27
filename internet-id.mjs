@@ -21,11 +21,11 @@ export function prefiksOtpada(id) {
 }
 
 export function internetId(id, otpadId) {
-  return prefiksOtpada(otpadId) + '-' + String(provjeri(id)).padStart(5, '0');
+  return prefiksOtpada(otpadId) + String(provjeri(id)).padStart(5, '0');
 }
 
 export function procitajInternetId(unos) {
-  const spoj = /^([a-z]{2,7})\s*[-–—]\s*(\d{5}|[1-9]\d{5,9})$/i.exec(String(unos).trim());
+  const spoj = /^([a-z]{2,7})(\d{5}|[1-9]\d{5,9})$/i.exec(String(unos).trim());
   if (!spoj) return null;
   const id = Number(spoj[2]);
   let n = 0;

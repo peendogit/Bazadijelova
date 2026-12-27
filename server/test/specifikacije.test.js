@@ -44,6 +44,8 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   });
   const lista = query => api('/dijelovi',query);
   const puni = internetId(1, 1);
+  assert.equal((await lista({internet_id:'AA-00001'})).ukupno, 0);
+  assert.equal((await lista({oznaka:'AA-00001'})).ukupno, 0);
   assert.deepEqual((await lista({oznaka:puni.toLowerCase()})).dijelovi.map(d => d.id), [1]);
   assert.equal((await lista({internet_id:internetId(2, 2)})).ukupno, 1);
   assert.equal((await lista({oznaka:internetId(1, 2)})).ukupno, 0);
@@ -115,9 +117,9 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
 });
 
 test('Prefiks je jedinstven po otpadu i ne zavisi od dijela', () => {
-  assert.equal(internetId(12345, 12), 'AL-12345');
-  assert.equal(internetId(45678, 12), 'AL-45678');
-  assert.equal(internetId(1, 1), 'AA-00001');
+  assert.equal(internetId(12345, 12), 'AL12345');
+  assert.equal(internetId(45678, 12), 'AL45678');
+  assert.equal(internetId(1, 1), 'AA00001');
   assert.equal(prefiksOtpada(676), 'ZZ');
   assert.equal(prefiksOtpada(677), 'AAA');
   for (const otpadId of [1, 2, 676, 677, 18252, 18253, 2147483647]) {
@@ -126,7 +128,7 @@ test('Prefiks je jedinstven po otpadu i ne zavisi od dijela', () => {
       assert.deepEqual(procitajInternetId(kod.toLowerCase()), { id, otpadId });
     }
   }
-  for (const kod of ['C4JG', 'ABC23', '12345', 'AA-00000', 'AA-000001', 'ZZZZZZZ-12345', 'AA-2147483648'])
+  for (const kod of ['AL-12345', 'AL–12345', 'AL—12345', 'AL 12345', 'C4JG', 'ABC23', '12345', 'AA00000', 'AA000001', 'ZZZZZZZ12345', 'AA2147483648'])
     assert.equal(procitajInternetId(kod), null);
 });
 
