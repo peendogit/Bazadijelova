@@ -20,7 +20,14 @@ export function Provider({ children }) {
   const setValuta = (v) => setValutaS(VALUTE.includes(v) ? v : VALUTE[0]);
   const sljedecaValuta = () => setValutaS((v) => VALUTE[(VALUTE.indexOf(v) + 1) % VALUTE.length]);
   const [postavke, setPostavke] = useState({ kurs_rsd_eur: 117.2, paketi: null, telegram: false });
-  const [korpa, setKorpa] = useState(() => citaj('bd_korpa', []));       // [{id, naziv, cijena_km, otpad_id, otpad, slika}]
+  const kljucKorpe = korisnik?.provjera==='odobren' ? 'bd_korpa_'+korisnik.id : null;
+  const [stanjeKorpe, postaviKorpu] = useState(null);
+  const korpa = kljucKorpe ? (stanjeKorpe?.kljuc===kljucKorpe ? stanjeKorpe.lista : citaj(kljucKorpe,[])) : [];
+  function setKorpa(fn) {
+    if (!kljucKorpe) return;
+    postaviKorpu(staro=>({kljuc:kljucKorpe, lista: typeof fn==='function' ?
+      fn(staro?.kljuc===kljucKorpe ? staro.lista : korpa) : fn}));
+  }
   const [sacuvano, setSacuvano] = useState(() => citaj('bd_sacuvano', [])); // isti oblik
   const [poruka, setPoruka] = useState(null);
 
@@ -38,7 +45,7 @@ export function Provider({ children }) {
   }, []);
 
   useEffect(() => pisi('bd_valuta', valuta), [valuta]);
-  useEffect(() => pisi('bd_korpa', korpa), [korpa]);
+  useEffect(() => { if(stanjeKorpe) pisi(stanjeKorpe.kljuc,stanjeKorpe.lista); }, [stanjeKorpe]);
   useEffect(() => pisi('bd_sacuvano', sacuvano), [sacuvano]);
 
   useEffect(() => { api('/postavke').then(setPostavke).catch(() => {}); }, []);
@@ -76,7 +83,8 @@ export function Provider({ children }) {
 
   const uKorpi = (id) => korpa.some((k) => k.id === id);
   const dodajUKorpu = (d) => {
-    if (uKorpi(d.id)) return;
+    if (!kljucKorpe || uKorpi(d.id)) return;
+    if (korpa.length>=200) return obavijest('U korpi može biti do 200 dijelova.');
     setKorpa((k) => [...k, snimak(d)]);
     obavijest('Dodano u korpu');
   };

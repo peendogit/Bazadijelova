@@ -4,7 +4,9 @@
 // Koristi "long polling", pa ne treba webhook ni posebno podešavanje na serveru.
 // Važno: za ovaj sajt napravi poseban bot (ne isti kao za webshop), jer jedan bot ne može imati dva pollera.
 import crypto from 'crypto';
-import { q } from '../db/index.js';
+import { internetId } from '../../internet-id.mjs';
+import { dugmad, telegramAkcija } from './telegram-akcije.js';
+import { q, transakcija } from '../db/index.js';
 
 const TOKEN = () => process.env.TELEGRAM_BOT_TOKEN || '';
 export const BOT_IME = () => process.env.TELEGRAM_BOT_IME || '';
@@ -19,10 +21,10 @@ async function tg(metoda, tijelo) {
   return res.json();
 }
 
-export async function posalji(chatId, html) {
+export async function posalji(chatId, html, reply_markup) {
   if (!ukljucen() || !chatId) return false;
   try {
-    const r = await tg('sendMessage', { chat_id: chatId, text: html, parse_mode: 'HTML', disable_web_page_preview: true });
+    const r = await tg('sendMessage', { chat_id: chatId, text: html, parse_mode: 'HTML', reply_markup, disable_web_page_preview: true });
     return r.ok;
   } catch (e) {
     console.error('Telegram:', e.message);
@@ -30,9 +32,9 @@ export async function posalji(chatId, html) {
   }
 }
 
-export async function obavijestiOtpad(otpadId, html) {
+export async function obavijestiOtpad(otpadId, html, akcije) {
   const { rows: [o] } = await q(`SELECT telegram_chat_id FROM otpadi WHERE id = $1`, [otpadId]);
-  return posalji(o?.telegram_chat_id, html);
+  return posalji(o?.telegram_chat_id, html, dugmad(akcije));
 }
 
 export async function obavijestiAdmina(html) {
@@ -50,7 +52,7 @@ const SAJT = () => (process.env.SITE_URL || 'https://bazadijelova.com').replace(
 export const poruke = {
   narudzba: (n, stavke) =>
     `🛒 <b>Nova narudžba #${n.id}</b>\n` +
-    stavke.map((s) => `• ${esc(s.naziv)}${s.oem ? ` (${esc(s.oem)})` : ''} — ${s.cijena_km} KM`).join('\n') +
+    stavke.map((s) => `• ${internetId(s.id,n.otpad_id)} ${esc(s.naziv)}${s.oem ? ` (${esc(s.oem)})` : ''} — ${s.cijena_km} KM`).join('\n') +
     `\n\n👤 ${esc(n.ime)}, 📞 ${esc(n.telefon)}\n` +
     (n.nacin === 'licno' ? '🏁 Lično preuzimanje' : `🚚 ${n.kurir ? `${esc(n.kurir)}: ` : 'Dostava: '}${esc(n.adresa)}, ${esc(n.grad)}` +
       (n.tezina_kg ? ` (${n.tezina_kg} kg, ${n.dostava_po_dogovoru ? 'poštarina po dogovoru' : `${n.dostava_km} KM`})` : n.dostava_po_dogovoru ? ' (poštarina po dogovoru)' : '')) +
@@ -76,11 +78,30 @@ let pomak = 0;
 let radi = false;
 
 async function obradi(upd) {
-  const m = upd.message;
+  const cb = upd.callback_query;
+  const m = cb?.message || upd.message;
+  if (cb) await tg('answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>{});
+  const odgovor = m?.reply_to_message;
+  const oznaka = cb?.data?.match(/^(cijena|otkazana|potvrdjena|poslana|broj):(\d+)$/)
+    || (m?.text && String(odgovor?.from?.id)===TOKEN().split(':')[0] &&
+      odgovor?.text?.match(/\[(cijena|otkazana|broj):(\d+)\]$/));
+  if (oznaka) {
+    if (m?.chat?.type!=='private' || m.chat.id!==(cb?.from || m.from)?.id) return;
+    const chat_id=String(m.chat.id);
+    let poruka;
+    try {
+      poruka=await transakcija(db=>telegramAkcija(db,chat_id,oznaka[1],Number(oznaka[2]),cb?undefined:m.text));
+    } catch(e) {
+      return posalji(chat_id,e.status?esc(e.message):'Radnja nije uspjela. Provjerite panel.');
+    }
+    return tg('sendMessage',{chat_id,...poruka});
+  }
+  if (cb) return;
   if (!m?.text) return;
   const chatId = String(m.chat.id);
   const [komanda, kod] = m.text.trim().split(/\s+/);
   if (komanda === '/start' && kod) {
+    if (m.chat.type !== 'private') return posalji(chatId,'Za povezivanje otvorite privatni razgovor s botom.');
     const { rows: [o] } = await q(
       `UPDATE otpadi SET telegram_chat_id = $2, telegram_kod = NULL WHERE telegram_kod = $1 RETURNING naziv`, [kod, chatId]);
     if (o) return posalji(chatId, `✅ Povezano s otpadom <b>${esc(o.naziv)}</b>.\nOvdje stižu nove narudžbe, upiti i zahtjevi kupaca.`);
@@ -98,7 +119,7 @@ export function pokreniPolling() {
   radi = true;
   const krug = async () => {
     try {
-      const r = await tg('getUpdates', { offset: pomak, timeout: 50, allowed_updates: ['message'] });
+      const r = await tg('getUpdates', { offset: pomak, timeout: 50, allowed_updates: ['message','callback_query'] });
       if (r.ok) {
         for (const u of r.result) {
           pomak = u.update_id + 1;

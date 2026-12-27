@@ -1,3 +1,4 @@
+import { Servisi, KontaktiAdmin } from '../components/Servis.jsx';
 import { Performanse, Duplikati } from './Nadzor.jsx';
 import { normalno } from '../components/Izbor.jsx';
 import Uparivanje from './Uparivanje.jsx';
@@ -15,7 +16,7 @@ import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 export default function Admin() {
   const [api] = useState(napraviAdminApi);
   const [sp, postavi] = useSearchParams();
-  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje', 'performanse', 'duplikati'];
+  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje', 'performanse', 'duplikati', 'servisi'];
   const kartica = Math.max(0, tabovi.indexOf(sp.get('tab')));
   const id = sp.get('marka') || '';
   const markaId = /^[1-9]\d*$/.test(id) ? id : '';
@@ -59,7 +60,7 @@ export default function Admin() {
   return (
     <>
       <h1>Administracija</h1>
-      <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati'].map((naziv, i) => (
+      <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati','Servisi'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
       {kartica === 1 ? <AdminUpiti api={api} />
@@ -67,6 +68,7 @@ export default function Admin() {
         : kartica === 3 ? <JavniTipovi api={api} />
         : kartica === 4 ? <TipoviDijelova api={api} />
         : kartica === 5 ? <Dnevnik api={api} />
+        : kartica === 9 ? <Servisi />
         : kartica === 7 ? <Performanse />
         : !otpadi ? <Ucitavanje />
         : kartica === 8 ? <Duplikati ucitaj={api} otpadi={otpadi} />
@@ -97,7 +99,7 @@ export default function Admin() {
               {prikazani.map((o) => (
                 <tr key={o.id}>
                   <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div></td>
-                  <td className="malo ao-kontakt"><Kontakt telefon={o.telefon} grad={o.grad} /><div>{o.email}</div></td>
+                  <td className="malo ao-kontakt"><Kontakt telefon={o.telefon} grad={o.grad} /><div>{o.email}</div><KontaktiAdmin o={o} osvjezi={ucitaj} /></td>
                   <td className="ao-broj"><b>{Number(o.aktivnih).toLocaleString('bs-BA')}</b><span className="ao-oznaka">Dijelova</span></td>
                   <td className="ao-paket"><div>
                     {o.paket === 'pro' ? <b>Pro</b> : 'Besplatno'}

@@ -1,3 +1,4 @@
+import { podaciServisa } from '../lib/servis.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
@@ -19,7 +20,7 @@ const vlasnik = k => k.uloga === 'admin' && !demoEmail(k.email)
 const demoDostupan = (k, demoDo) => demoUkljucen()
   && (vlasnik(k) || (demoEmail(k.email) && demoDo > Date.now() / 1000));
 
-const javniKorisnik = (k, demoDo = null) => ({ mozeDemo: demoDostupan(k, demoDo), id: k.id, email: k.email, ime: k.ime, telefon: k.telefon, uloga: k.uloga, otpad_id: k.otpad_id });
+const javniKorisnik = (k, demoDo = null) => ({ servis:k.servis, provjera:k.provjera, mozeDemo: demoDostupan(k, demoDo), id: k.id, email: k.email, ime: k.ime, telefon: k.telefon, uloga: k.uloga, otpad_id: k.otpad_id });
 
 // Registracija kupca ili otpada. Otpad čeka odobrenje admina prije nego što se dijelovi vide javno.
 r.post('/registracija', registracije, asyncH(async (req, res) => {
@@ -28,6 +29,7 @@ r.post('/registracija', registracije, asyncH(async (req, res) => {
   if (typeof lozinka !== 'string' || lozinka.length < 6) return res.status(400).json({ greska: 'Lozinka mora imati bar 6 znakova.' });
   const { rows: [postoji] } = await q(`SELECT id FROM korisnici WHERE lower(email) = lower($1)`, [email]);
   if (postoji) return res.status(409).json({ greska: 'Nalog sa ovim emailom već postoji.' });
+  const servis = tip === 'servis' ? podaciServisa(req.body) : null;
   const hash = await bcrypt.hash(lozinka, 10);
 
   const korisnik = await transakcija(async (db) => {
@@ -48,9 +50,9 @@ r.post('/registracija', registracije, asyncH(async (req, res) => {
       ulogaK = 'otpad';
     }
     const { rows: [k] } = await db.query(
-      `INSERT INTO korisnici (email, lozinka_hash, ime, telefon, uloga, otpad_id)
-       VALUES (lower($1),$2,$3,$4,$5,$6) RETURNING *`,
-      [email, hash, ime || null, telefon || null, ulogaK, otpadId]
+      `INSERT INTO korisnici (email, lozinka_hash, ime, telefon, uloga, otpad_id, servis, provjera)
+       VALUES (lower($1),$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [email, hash, ime || null, telefon || null, ulogaK, otpadId, servis, servis ? 'ceka' : null]
     );
     return k;
   });
@@ -105,4 +107,12 @@ r.get('/ja', prijavljen, (req, res) => {
   res.json(javniKorisnik(req.korisnik, req.korisnik.demoDo));
 });
 
+r.put('/servis', prijavljen, asyncH(async (req,res)=>{
+  const profil=podaciServisa(req.body || {});
+  const {rows:[k]}=await q(`UPDATE korisnici SET servis=$2, provjera='ceka', ime=$3, telefon=$4
+    WHERE id=$1 AND uloga='kupac' AND provjera IS DISTINCT FROM 'odobren' RETURNING *`,
+    [req.korisnik.id,profil,profil.ime,profil.telefon]);
+  if (!k) return res.status(403).json({greska:'Nije moguće poslati zahtjev.'});
+  res.json(javniKorisnik(k));
+}));
 export default r;

@@ -1,7 +1,7 @@
 import { pregled, izmjena } from '../lib/uparivanje.js';
 import { procitajInternetId } from '../../internet-id.mjs';
 import { specifikacije } from '../lib/specifikacije.js';
-import { promijeniStatus } from '../lib/prodaja.js';
+import { obradiNarudzbu, odgovori } from '../lib/servis.js';
 // Panel otpada: dijelovi, upiti, narudžbe, profil, uvoz zaliha
 import { Router } from 'express';
 import multer from 'multer';
@@ -14,7 +14,7 @@ import { dnevnik } from '../lib/dnevnik.js';
 import { uloga } from '../lib/auth.js';
 import { parsirajCsv, uveziDijelove } from '../lib/uvoz.js';
 import { stanjePaketa, POSTAVKE } from '../lib/paket.js';
-import { BOT_IME, ukljucen as tgUkljucen, noviKod, posalji, poruke } from '../lib/telegram.js';
+import { BOT_IME, ukljucen as tgUkljucen, noviKod, posalji, poruke, obavijestiOtpad } from '../lib/telegram.js';
 import { sinhronizujUPozadini, uToku } from '../lib/izvor.js';
 import { cjenovnik, TEZINA } from '../lib/postarina.js';
 import { ucitajTipove, nadjiTip } from '../lib/tipovi.js';
@@ -280,12 +280,12 @@ r.put('/profil', asyncH(async (req, res) => {
   const { rows: [o] } = await q(
     `UPDATE otpadi SET naziv = COALESCE($2, naziv), grad = $3, adresa = $4, telefon = $5, email = $6,
        lat = $7, lng = $8, opis = $9, dostava_info = $10, dostava_cijena_km = COALESCE($11, dostava_cijena_km),
-       licno_preuzimanje = COALESCE($12, licno_preuzimanje)
+       licno_preuzimanje = COALESCE($12, licno_preuzimanje), viber=$13, whatsapp=$14
      WHERE id = $1 RETURNING *`,
     [otpadId(req), b.naziv || null, b.grad || null, b.adresa || null, b.telefon || null, b.email || null,
      b.lat === '' || b.lat == null ? null : Number(b.lat), b.lng === '' || b.lng == null ? null : Number(b.lng),
      b.opis || null, b.dostava_info || null, b.dostava_cijena_km === '' ? null : b.dostava_cijena_km,
-     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null]
+     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null]
   );
   res.json(o);
 }));
@@ -405,13 +405,15 @@ r.get('/upiti', asyncH(async (req, res) => {
 }));
 
 r.put('/upiti/:id', asyncH(async (req, res) => {
+  if (req.body?.cijena !== undefined)
+    return res.json(await odgovori({query:q},int(req.params.id),otpadId(req),req.body.cijena));
   const { odgovor, status } = req.body || {};
   const s = ['novi', 'odgovoren', 'zatvoren'].includes(status) ? status : odgovor ? 'odgovoren' : 'zatvoren';
   const { rows: [u] } = await q(
     // odgovoreno: prva reakcija otpada (odgovor ili zatvaranje), za brzinu odgovora u adminu
     `UPDATE upiti SET odgovor = COALESCE($3, odgovor), status = $4,
        odgovoreno = CASE WHEN $4 <> 'novi' THEN COALESCE(odgovoreno, NOW()) ELSE odgovoreno END
-     WHERE id = $1 AND otpad_id = $2 RETURNING *`,
+     WHERE id = $1 AND otpad_id = $2 AND NOT za_cijenu RETURNING *`,
     [int(req.params.id), otpadId(req), odgovor || null, s]
   );
   res.json(u || {});
@@ -429,11 +431,10 @@ r.get('/narudzbe', asyncH(async (req, res) => {
 
 // Promjena statusa: potvrđena/poslana/završena → dijelovi prodani; otkazana → dijelovi ponovo aktivni
 r.put('/narudzbe/:id', asyncH(async (req, res) => {
-  const { status } = req.body || {};
-  if (!['nova', 'potvrdjena', 'poslana', 'zavrsena', 'otkazana'].includes(status))
-    return res.status(400).json({ greska: 'Nepoznat status.' });
-  const n = await transakcija(db => promijeniStatus(db, int(req.params.id), otpadId(req), status));
-  if (!n) return res.status(404).json({ greska: 'Narudžba nije pronađena.' });
+  const podaci = req.body || {};
+  const n = await transakcija(db => obradiNarudzbu(db, int(req.params.id), otpadId(req), podaci, null, podaci.prethodni));
+  if (n.status === 'potvrdjena' && podaci.postarina === undefined)
+    obavijestiOtpad(n.otpad_id, 'Narudžba #'+n.id+' je potvrđena u panelu.', {poslati:n.id}).catch(()=>{});
   res.json(n);
 }));
 

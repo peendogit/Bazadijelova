@@ -8,7 +8,7 @@ import { ListaDijelova } from './Dijelovi.jsx';
 import * as I from '../components/Ikone.jsx';
 
 export function Otpadi() {
-  const { cijena } = useApp();
+  const { cijena, korisnik } = useApp();
   const [lista, setLista] = useState(null);
   useEffect(() => { api('/otpadi').then(setLista).catch(() => setLista([])); }, []);
   if (!lista) return <Ucitavanje />;
@@ -28,7 +28,7 @@ export function Otpadi() {
                   <Provjereno ts={o.stanje_potvrdjeno} />
                 </div>
               </Link>
-              <Kontakt telefon={o.telefon} grad={o.grad} />
+              <Kontakt viber={o.viber} whatsapp={o.whatsapp} telefon={o.telefon} grad={o.grad} />
             </div>
           ))}
         </div>
@@ -39,7 +39,7 @@ export function Otpadi() {
 
 export function Otpad() {
   const { slug } = useParams();
-  const { cijena } = useApp();
+  const { cijena, korisnik } = useApp();
   const [o, setO] = useState(null);
   const [greska, setGreska] = useState('');
   const [upit, setUpit] = useState(false);
@@ -57,15 +57,15 @@ export function Otpad() {
             <Zvjezdice ocjene={o.ocjene} />
             {o.ziv && o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
             <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
-            <Kontakt telefon={o.telefon} grad={o.grad} />
+            <Kontakt viber={o.viber} whatsapp={o.whatsapp} telefon={o.telefon} grad={o.grad} />
             <div className="red-info"><I.Kamion />Dostava {cijena(o.dostava_cijena_km)}{o.licno_preuzimanje ? ' · lično preuzimanje' : ''}</div>
             {o.opis && <p className="tiho" style={{ marginBottom: 0 }}>{o.opis}</p>}
           </div>
-          <button className="dugme sekundarno malo" onClick={() => setUpit(true)}><I.Poruka />Pošalji upit</button>
+          {korisnik?.provjera==='odobren' && <button className="dugme sekundarno malo" onClick={() => setUpit(true)}><I.Poruka />Pošalji upit</button>}
         </div>
       </div>
       {o.ziv ? <ListaDijelova fiksno={{ otpad: o.slug }} /> : (
-        <div className="info">Stanje ovog otpada trenutno nije provjereno, pa su dijelovi privremeno skriveni. Čim program otpada ponovo potvrdi stanje, dijelovi se vraćaju. Možete im poslati upit.</div>
+        <div className="info">Stanje ovog otpada trenutno nije provjereno, pa su dijelovi privremeno skriveni. Čim program otpada ponovo potvrdi stanje, dijelovi se vraćaju. Možete ih kontaktirati direktno.</div>
       )}
       {o.recenzije?.length > 0 && (
         <div className="kartica kartica-tijelo odjeljak">

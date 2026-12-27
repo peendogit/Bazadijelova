@@ -1,3 +1,4 @@
+import { odobren, useCijene, CijenaServisa } from '../components/Servis.jsx';
 import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
 import Kontakt from '../components/Kontakt.jsx';
 import { nazivVozila, litre } from '../../../model.mjs';
@@ -8,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, km } from '../api.js';
 import { useApp } from '../store.jsx';
-import { DioKartica, Mrvice, Modal, UpitForma, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
+import { DioKartica, Mrvice, Modal, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
 
 function mapaUrl(lat, lng) {
@@ -18,7 +19,7 @@ function mapaUrl(lat, lng) {
 
 export default function Dio() {
   const { id } = useParams();
-  const { cijena, cijenaDijela, uKorpi, dodajUKorpu, jeSacuvan, prebaciSacuvano } = useApp();
+  const { korisnik, cijena, cijenaDijela, uKorpi, dodajUKorpu, jeSacuvan, prebaciSacuvano } = useApp();
   const [d, setD] = useState(null);
   const [greska, setGreska] = useState('');
   const [upit, setUpit] = useState(false);
@@ -28,6 +29,8 @@ export default function Dio() {
     api(`/dijelovi/${id}`).then(setD).catch((e) => setGreska(e.message));
   }, [id]);
 
+  const servis=odobren(korisnik);
+  const [rez,osvjezi]=useCijene(d && servis && !(d.cijena_km>0) ? [d.id] : []);
   if (greska) return <div className="greska">{greska}</div>;
   if (!d) return <Ucitavanje />;
   const o = d.otpad_info;
@@ -57,17 +60,14 @@ export default function Dio() {
             <div className="tiho" style={{ textAlign: "right" }}>Internet ID <b style={{ color: "var(--plava-tamna)" }}>{internetId(d.id, d.otpad_id)}</b></div>
             <h1 style={{ marginTop: 8, marginBottom: 2 }}>{d.naziv}</h1>
             <div className="tiho">{[vozilo, d.godiste].filter(Boolean).join(' · ')}</div>
-            <div className={`velika-cijena ${d.cijena_km > 0 ? '' : 'na-upit'}`} style={{ marginTop: 12 }}>{cijenaDijela(d.cijena_km)}</div>
+            <div className={`velika-cijena ${d.cijena_km>0?'':'na-upit'}`} style={{marginTop:12}}>
+              {servis && dostupan && !(d.cijena_km>0) ? <CijenaServisa id={d.id} rez={rez} osvjezi={osvjezi}/> : cijenaDijela(d.cijena_km)}
+            </div>
             {!dostupan && <div className="greska">Dio nije dostupan.</div>}
             <div className="akcije">
-              {d.cijena_km > 0 ? (
-                <button className="dugme" disabled={!dostupan || uKorpi(d.id)} onClick={() => dodajUKorpu(d)}>
-                  <I.Korpa />{uKorpi(d.id) ? 'U korpi' : 'Dodaj u korpu'}
-                </button>
-              ) : (
-                <button className="dugme" disabled={!dostupan} onClick={() => setUpit(true)}><I.Poruka />Pitaj za cijenu</button>
-              )}
-              <button className="dugme sekundarno" onClick={() => setUpit(true)}><I.Poruka />Pitaj otpad</button>
+              {servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
+                <button className="dugme" disabled={!dostupan} onClick={()=>dodajUKorpu(d)}><I.Korpa/>Dodaj u korpu</button>
+                : o.telefon || o.whatsapp || o.viber ? <button className="dugme" onClick={()=>setUpit(true)}><I.Poruka/>Kontaktiraj otpad</button> : <span>Kontakt nije dostupan</span>}
               <button className="dugme obrub ikona-samo" onClick={() => prebaciSacuvano(d)} aria-label="Sačuvaj">
                 {jeSacuvan(d.id) ? <I.ZastavicaPuna style={{ color: 'var(--narandzasta)' }} /> : <I.Zastavica />}
               </button>
@@ -100,9 +100,9 @@ export default function Dio() {
                 <Zvjezdice ocjene={o.ocjene} malo />
                 {o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
                 <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
-                <Kontakt telefon={o.telefon} grad={o.grad} poruka={poruka} />
+
                 {d.dostava_na_upit ? (
-                  <div className="red-info"><I.Kamion /><span>Kontaktirajte nas za cijenu dostave.{o.licno_preuzimanje ? ' Moguće lično preuzimanje.' : ''}</span></div>
+                  <div className="red-info"><I.Kamion /><span>Dostava po dogovoru.{o.licno_preuzimanje ? ' Moguće lično preuzimanje.' : ''}</span></div>
                 ) : d.postarina?.length > 0 ? (
                   <div className="red-info" style={{ alignItems: 'flex-start' }}><I.Kamion />
                     <div style={{ flex: 1 }}>
@@ -140,8 +140,10 @@ export default function Dio() {
       )}
 
       {upit && (
-        <Modal naslov={`Upit: ${o.naziv}`} onZatvori={() => setUpit(false)}>
-          <UpitForma dio={d} onGotovo={() => setUpit(false)} />
+        <Modal naslov={o.naziv} onZatvori={() => setUpit(false)}>
+          <p>{poruka}</p>
+          <Kontakt telefon={o.telefon} viber={o.viber} whatsapp={o.whatsapp} grad={o.grad} poruka={poruka}/>
+          <div><button className="dugme obrub malo" onClick={()=>navigator.clipboard.writeText(poruka).then(()=>setUpit(false)).catch(()=>alert('Označite i kopirajte tekst poruke.'))}>Kopiraj poruku</button></div>
         </Modal>
       )}
     </>

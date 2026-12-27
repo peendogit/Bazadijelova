@@ -15,6 +15,8 @@ function opis(req) {
   const put = req.path.toLowerCase().replace(/\/$/, '');
   const b = req.body || {};
   const otpad = req.baseUrl.toLowerCase().endsWith('/moj-otpad');
+  if (!otpad && /^\/servisi\/\d+$/.test(put))
+    return (b.provjera==='odobren'?'Odobri servis':'Odbij servis')+broj(put.split('/')[2]);
   if (!otpad && /^\/otpadi\/\d+$/.test(put)) {
     const radnja = typeof b.odobren === 'boolean' ? (b.odobren ? 'Odobri' : 'Blokiraj')
       : b.paket === 'pro' ? 'Uključi Pro za' : 'Promijeni paket za';

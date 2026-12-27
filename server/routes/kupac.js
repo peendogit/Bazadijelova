@@ -1,4 +1,6 @@
-// Upiti i narudžbe od kupaca (gost ili prijavljen)
+import { internetId } from '../../internet-id.mjs';
+import { samoServis, cijena, ponuda, odbij, obradiNarudzbu } from '../lib/servis.js';
+// Upiti i narudžbe odobrenih servisa
 import { Router } from 'express';
 import { q, transakcija } from '../db/index.js';
 import { asyncH, int, normOem } from '../lib/util.js';
@@ -14,8 +16,54 @@ const token = () => crypto.randomBytes(12).toString('base64url');
 
 const r = Router();
 
+const servis = [prijavljen, samoServis];
+function stavkeZaPregled(stavke) {
+  if (!Array.isArray(stavke) || !stavke.length || stavke.length>200 || stavke.some(i=>!Number.isInteger(i)||i<=0||i>2147483647))
+    odbij('Izaberite od 1 do 200 dijelova.',400);
+  return [...new Set(stavke)];
+}
+
+r.post('/servis/cijene',servis,asyncH(async(req,res)=>{
+  const ids=stavkeZaPregled(req.body?.stavke);
+  const {rows}=await q(`SELECT d.id,d.otpad_id,o.licno_preuzimanje,${cijena} cijena,
+    CASE WHEN COALESCE(d.cijena_km,0)<=0 THEN u.vrijedi_do END vrijedi_do,
+    u.status='novi' ceka FROM dijelovi d JOIN otpadi o ON d.otpad_id=o.id AND ${VIDLJIV()}
+    ${ponuda} WHERE d.id=ANY($1) AND d.kolicina>0 AND d.status='aktivan'`,[ids,req.korisnik.id]);
+  res.json(rows);
+}));
+
+r.post('/servis/cijena',upiti,servis,asyncH(async(req,res)=>{
+  const k=req.korisnik;
+  const dioId=int(req.body?.dio_id);
+  const rezultat=await transakcija(async db=>{
+    const {rows:[d]}=await db.query(`SELECT d.* FROM dijelovi d JOIN otpadi o ON d.otpad_id=o.id AND ${VIDLJIV()}
+      WHERE d.id=$1 AND d.kolicina>0 AND d.status='aktivan' FOR UPDATE OF d`,[dioId]);
+    if (!d || d.cijena_km>0) odbij('Osvježite podatke o dijelu.');
+    const {rowCount}=await db.query(`SELECT 1 FROM upiti WHERE korisnik_id=$1 AND dio_id=$2 AND otpad_id=$3
+      AND za_cijenu AND (status='novi' OR vrijedi_do>now())`,[k.id,d.id,d.otpad_id]);
+    if (rowCount) return null;
+    const u={ime:k.servis.naziv+' · '+k.ime,telefon:k.telefon,email:k.email,poruka:'Tražim cijenu za '+internetId(d.id,d.otpad_id)};
+    const {rows:[z]}=await db.query(`INSERT INTO upiti(otpad_id,dio_id,korisnik_id,ime,telefon,email,poruka,za_cijenu)
+      VALUES($1,$2,$3,$4,$5,$6,$7,true) RETURNING id`,[d.otpad_id,d.id,k.id,u.ime,u.telefon,u.email,u.poruka]);
+    return {d,u,id:z.id};
+  });
+  if (rezultat) {
+    const {d,u,id}=rezultat;
+    obavijestiOtpad(d.otpad_id,poruke.upit(u,d),{upit:id}).catch(()=>{});
+    zabiljezi(req,{vrsta:'upit',otpad_id:d.otpad_id,dio_id:d.id,marka_id:d.marka_id,generacija_id:d.generacija_id,tip_id:d.tip_id});
+  }
+  res.json({ok:true});
+}));
+
+r.put('/moje-narudzbe/:id/otkazi',servis,asyncH(async(req,res)=>{
+  const n=await transakcija(db=>obradiNarudzbu(db,int(req.params.id),int(req.body?.otpad_id),
+    {status:'otkazana',razlog:req.body?.razlog},req.korisnik.id,req.body?.prethodni));
+  obavijestiOtpad(n.otpad_id,'Servis je otkazao narudžbu #'+n.id+'. Razlog je u panelu.').catch(()=>{});
+  res.json({ok:true});
+}));
+
 // Pitanje otpadu o konkretnom dijelu (ili općenito otpadu)
-r.post('/upiti', upiti, opcionalno, asyncH(async (req, res) => {
+r.post('/upiti', upiti, servis, asyncH(async (req, res) => {
   const { dio_id, otpad_id, ime, telefon, email, poruka } = req.body || {};
   if (!ime || !poruka) return res.status(400).json({ greska: 'Unesite ime i poruku.' });
   if (!telefon && !email) return res.status(400).json({ greska: 'Ostavite telefon ili email da vam otpad može odgovoriti.' });
@@ -40,24 +88,31 @@ r.post('/upiti', upiti, opcionalno, asyncH(async (req, res) => {
 }));
 
 // Narudžba iz korpe: stavke se razdvoje po otpadu, svaki otpad dobije svoju narudžbu.
-r.post('/narudzbe', narudzbe, opcionalno, asyncH(async (req, res) => {
+r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
   const { stavke, ime, telefon, email, adresa, grad, nacin, napomena, kuriri } = req.body || {};
-  const ids = [...new Set((stavke || []).map((s) => int(s)).filter(Boolean))];
+  if ([ime,telefon,email,adresa,grad,napomena].some(v=>v!=null && (typeof v!=='string'||v.length>500)))
+    odbij('Provjerite podatke za isporuku.',400);
+  const ids = stavkeZaPregled(stavke);
   if (!ids.length) return res.status(400).json({ greska: 'Korpa je prazna.' });
-  if (!ime || !telefon) return res.status(400).json({ greska: 'Unesite ime i telefon.' });
+  if (!ime?.trim() || !telefon?.trim()) return res.status(400).json({ greska: 'Unesite ime i telefon.' });
   const nacinP = nacin === 'licno' ? 'licno' : 'dostava';
-  if (nacinP === 'dostava' && (!adresa || !grad)) return res.status(400).json({ greska: 'Unesite adresu i grad za dostavu.' });
+  if (nacinP === 'dostava' && (!adresa?.trim() || !grad?.trim())) return res.status(400).json({ greska: 'Unesite adresu i grad za dostavu.' });
 
   const rezultat = await transakcija(async (db) => {
     const { rows: dijelovi } = await db.query(
-      `SELECT d.id, d.naziv, d.oem, d.cijena_km, d.otpad_id, o.naziv otpad, o.dostava_cijena_km,
+      `SELECT d.id, d.naziv, d.oem, ${cijena} cijena_km, d.otpad_id, o.naziv otpad, o.dostava_cijena_km,o.licno_preuzimanje,
               d.marka_id, d.generacija_id, d.kategorija_id, d.tip_id, d.oem_norm
        FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
-       WHERE d.id = ANY($1) AND d.status = 'aktivan' AND d.kolicina > 0 AND d.cijena_km > 0 FOR UPDATE OF d`, [ids]);
+       ${ponuda}
+       WHERE d.id = ANY($1) AND d.status = 'aktivan' AND d.kolicina > 0 ORDER BY d.id FOR UPDATE OF d`, [ids,req.korisnik.id]);
     if (dijelovi.length !== ids.length) {
       const nema = ids.filter((id) => !dijelovi.some((d) => d.id === id));
       throw Object.assign(new Error('Neki dijelovi više nisu dostupni. Uklonite ih iz korpe.'), { status: 409, nedostupni: nema });
     }
+    if (new Set(dijelovi.map(d=>d.otpad_id)).size!==1) odbij('Pošaljite svaku korpu zasebno.',400);
+    if (nacinP==='licno' && !dijelovi[0].licno_preuzimanje) odbij('Lično preuzimanje nije dostupno.');
+    if (dijelovi.some(d=>!(d.cijena_km>0) || Number(req.body.cijene?.[d.id])!==Number(d.cijena_km)))
+      odbij('Cijena je promijenjena ili istekla. Provjerite korpu.');
     const poOtpadu = new Map();
     for (const d of dijelovi) {
       if (!poOtpadu.has(d.otpad_id)) poOtpadu.set(d.otpad_id, []);
@@ -66,18 +121,20 @@ r.post('/narudzbe', narudzbe, opcionalno, asyncH(async (req, res) => {
     const postarine = nacinP === 'dostava' ? await izracunaj(ids, db) : [];
     const narudzbe = [];
     for (const [otpadId, lista] of poOtpadu) {
-      const ukupno = lista.reduce((s, d) => s + d.cijena_km, 0);
+      const ukupno = lista.reduce((s, d) => s + Math.round(Number(d.cijena_km)*100), 0)/100;
       // Poštarina: izabrana pošta iz cjenovnika otpada; bez cjenovnika paušal otpada
       let dostava = 0, kurir = null, poDogovoru = false;
       const p = postarine.find((x) => x.otpad_id === otpadId);
       if (nacinP === 'dostava') {
         if (p?.nepoznato) poDogovoru = true;
         else if (p?.opcije.length) {
-          const izbor = p.opcije.find((o) => o.id === int(kuriri?.[otpadId])) || p.opcije[0];
+          const izbor = p.opcije.find((o) => o.id === int(kuriri?.[otpadId]));
+          if (!izbor) odbij('Izabrana pošta više nije dostupna. Osvježite korpu.');
           kurir = izbor.naziv;
           if (izbor.cijena_km === null) poDogovoru = true; else dostava = izbor.cijena_km;
         } else dostava = lista[0].dostava_cijena_km || 0;
       }
+      if (req.body.dostava !== (poDogovoru ? null : Number(dostava))) odbij('Poštarina se promijenila. Osvježite korpu.');
       const { rows: [n] } = await db.query(
         `INSERT INTO narudzbe (otpad_id, korisnik_id, ime, telefon, email, adresa, grad, nacin, napomena, ukupno_km, dostava_km, token,
            kurir, tezina_kg, dostava_po_dogovoru)
@@ -96,7 +153,10 @@ r.post('/narudzbe', narudzbe, opcionalno, asyncH(async (req, res) => {
     return narudzbe;
   });
   for (const n of rezultat) {
-    obavijestiOtpad(n.otpad_id, poruke.narudzba(n._n, n._stavke));
+    const tekst = poruke.narudzba(n._n, n._stavke);
+    obavijestiOtpad(n.otpad_id, tekst.length>3900
+      ? 'Nova narudžba #'+n.id+' · '+n._stavke.length+' dijelova. Provjerite stavke u panelu.'
+      : tekst,{narudzba:n.id}).catch(()=>{});
     for (const d of n._stavke) zabiljezi(req, { vrsta: 'narudzba', dio_id: d.id, otpad_id: d.otpad_id, marka_id: d.marka_id,
       generacija_id: d.generacija_id, kategorija_id: d.kategorija_id, tip_id: d.tip_id, oem_norm: d.oem_norm });
   }

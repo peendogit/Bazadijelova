@@ -420,3 +420,16 @@ CREATE TABLE IF NOT EXISTS verzije_vozila (verzija TEXT PRIMARY KEY, vrijeme TIM
 
 CREATE INDEX IF NOT EXISTS idx_tockovi_ponuda ON dijelovi ((spec->>'tocak'),kreiran DESC,id DESC)
   WHERE status='aktivan' AND kolicina>0 AND spec ? 'tocak';
+
+-- Servis je kupac sa zasebnom provjerom centralnog administratora.
+ALTER TABLE korisnici ADD COLUMN IF NOT EXISTS servis JSONB;
+ALTER TABLE korisnici ADD COLUMN IF NOT EXISTS provjera TEXT CHECK (provjera IN ('ceka','odobren','odbijen'));
+ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS viber TEXT;
+ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS whatsapp TEXT;
+ALTER TABLE upiti ADD COLUMN IF NOT EXISTS za_cijenu BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE upiti ADD COLUMN IF NOT EXISTS ponuda_km NUMERIC(10,2);
+ALTER TABLE upiti ADD COLUMN IF NOT EXISTS vrijedi_do TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_servis_cijena ON upiti(korisnik_id,dio_id,id DESC) WHERE za_cijenu;
+ALTER TABLE narudzbe ADD COLUMN IF NOT EXISTS razlog TEXT;
+ALTER TABLE narudzbe ADD COLUMN IF NOT EXISTS posiljka TEXT;
+ALTER TABLE narudzbe ADD COLUMN IF NOT EXISTS naknadna_dostava NUMERIC(10,2);

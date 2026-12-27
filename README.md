@@ -10,7 +10,11 @@ Tržište polovnih auto dijelova iz više otpada (BiH i region). Raspored po uzo
 - **Pretraga po OEM broju** (s razmacima i bez njih) i nazivu, filteri po vozilu i specifikacijama. Na dijelu piše „isti OEM kod drugih otpada”.
 - Kilometraža vozila, dio bez cijene = „cijena na upit”.
 - **Otpad uz svaki dio:** grad, adresa, telefon, mapa, cijena dostave, lično preuzimanje, **ocjene kupaca**.
-- **Upit otpadu** i **narudžba iz korpe** (dijeli se po otpadu).
+- **Kontaktiraj otpad** posjetiocu prikazuje samo kanale koje su otpad ili administrator unijeli (Viber, WhatsApp i poziv).
+- **Servisi** se prijavljuju preko „Imam servis” ili iz postojećeg naloga preko „Moj nalog”. Centralni administrator provjerava podatke i JIB odnosno PIB u Admin → Servisi.
+- **Privatna ponuda** važi 72 sata od odgovora otpada. Nakon isteka servis može ponovo tražiti cijenu. Odobreni servis ima zasebnu korpu za svaki otpad i može poručiti tek kada sve stavke imaju važeću cijenu.
+- **Dostava po dogovoru** omogućava narudžbu i kada nedostaje težina. Otpad naknadno upisuje informativni trošak bez nove potvrde servisa.
+- **Panel i privatni Telegram razgovor** koriste isti status narudžbe. Otpad može potvrditi, odbiti uz razlog ili označiti kao poslato. Broj pošiljke je opcioni. Za izmjenu stavki servis otkazuje narudžbu uz razlog prije otpreme i šalje novu.
 - Nova narudžba ne mijenja dostupnost. Potvrda prodaje skida dio iz ponude. Otkazivanje nepotvrđene narudžbe ne mijenja zalihe.
 - **Tražim dio:** kupac objavi šta traži, otpadi šalju ponude, kupac ih vidi na svom linku.
 - **Telegram obavještenja** otpadima za narudžbe, upite i zahtjeve; adminu za nove otpade.

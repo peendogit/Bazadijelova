@@ -12,6 +12,26 @@ import { izmijeniVozilo, listaMarki, modeliMarke } from '../lib/katalog-admin.js
 const r = Router();
 r.use(uloga('admin'), dnevnik);
 
+r.get('/servisi', asyncH(async (_req,res)=>{
+  const { rows }=await q(`SELECT id,email,servis,provjera FROM korisnici
+    WHERE uloga='kupac' AND servis IS NOT NULL ORDER BY (provjera='ceka') DESC,id DESC`);
+  res.set('Cache-Control','private, no-store').json(rows);
+}));
+r.put('/servisi/:id', asyncH(async (req,res)=>{
+  const { provjera, jib }=req.body || {};
+  if (!['odobren','odbijen'].includes(provjera)) return res.sendStatus(400);
+  const r=await q(`UPDATE korisnici SET provjera=$2 WHERE id=$1 AND uloga='kupac'
+    AND servis->>'jib'=$3 AND servis=$4::jsonb`,[int(req.params.id),provjera,jib,req.body.servis]);
+  if (!r.rowCount) return res.status(409).json({greska:'Zahtjev je izmijenjen. Osvježite prikaz.'});
+  res.json({ok:true});
+}));
+r.put('/otpadi/:id/kontakt', asyncH(async (req,res)=>{
+  const {telefon,viber,whatsapp}=req.body;
+  await q('UPDATE otpadi SET telefon=$2,viber=$3,whatsapp=$4 WHERE id=$1',
+    [int(req.params.id),telefon||null,viber||null,whatsapp||null]);
+  res.json({ok:true});
+}));
+
 r.get('/performanse', asyncH(async (_req, res) => {
   res.set('Cache-Control','no-store').json(await nadzor(q));
 }));
@@ -31,7 +51,7 @@ r.get('/dnevnik', asyncH(async (_req, res) => {
 
 r.get('/otpadi', asyncH(async (_req, res) => {
   const { rows } = await q(`
-    SELECT o.id, o.naziv, o.slug, o.grad, o.telefon, o.email, o.odobren, o.ceka_odobrenje, o.kreiran, o.paket, o.paket_do,
+    SELECT o.id, o.naziv, o.slug, o.grad, o.telefon, o.viber, o.whatsapp, o.email, o.odobren, o.ceka_odobrenje, o.kreiran, o.paket, o.paket_do,
       (o.telegram_chat_id IS NOT NULL) telegram, (o.izvor_url IS NOT NULL) povezan_program,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.status = 'aktivan') aktivnih,
       (SELECT MAX(kreiran) FROM uvozi u WHERE u.otpad_id = o.id) zadnji_uvoz, o.stanje_potvrdjeno, o.izvor_greska

@@ -51,7 +51,7 @@ export function Registracija() {
   const { prijava } = useApp();
   const nav = useNavigate();
   const [sp] = useSearchParams();
-  const [tip, setTip] = useState(sp.get('tip') === 'otpad' ? 'otpad' : 'kupac');
+  const [tip, setTip] = useState(sp.get('tip') === 'otpad' ? 'otpad' : 'servis');
   const [f, setF] = useState({ ime: '', email: '', telefon: '', lozinka: '', naziv: '', grad: '', adresa: '' });
   const [greska, setGreska] = useState('');
   const p = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -72,25 +72,24 @@ export function Registracija() {
     <div className="kartica kartica-tijelo" style={{ maxWidth: 520, margin: '20px auto' }}>
       <h1>Registracija</h1>
       <div className="tabovi">
-        <button className={`tab ${tip === 'kupac' ? 'aktivan' : ''}`} onClick={() => setTip('kupac')}>Kupujem dijelove</button>
+        <button className={`tab ${tip === 'servis' ? 'aktivan' : ''}`} onClick={() => setTip('servis')}>Imam servis</button>
         <button className={`tab ${tip === 'otpad' ? 'aktivan' : ''}`} onClick={() => setTip('otpad')}>Imam otpad</button>
       </div>
       <form onSubmit={posalji}>
-        {tip === 'otpad' && (
-          <>
-            <label className="oznaka">Naziv otpada</label>
+        {tip === 'servis' && <>
+          <p className="info">Administrator provjerava servis prije pristupa cijenama i naručivanju.</p>
+          <label>JIB / PIB<input className="unos" required inputMode="numeric" value={f.jib||''} onChange={p('jib')}/></label></>}
+            <label className="oznaka">{tip==='otpad'?'Naziv otpada':'Naziv servisa'}</label>
             <input className="unos" value={f.naziv} onChange={p('naziv')} required />
             <div className="red-polja">
               <div><label className="oznaka">Grad</label><input className="unos" value={f.grad} onChange={p('grad')} required /></div>
-              <div><label className="oznaka">Adresa</label><input className="unos" value={f.adresa} onChange={p('adresa')} /></div>
+              <div><label className="oznaka">Adresa</label><input className="unos" value={f.adresa} onChange={p('adresa')} required={tip==='servis'} /></div>
             </div>
-          </>
-        )}
-        <label className="oznaka">{tip === 'otpad' ? 'Kontakt osoba' : 'Ime i prezime'}</label>
+        <label className="oznaka">Kontakt osoba</label>
         <input className="unos" value={f.ime} onChange={p('ime')} required />
         <div className="red-polja">
           <div><label className="oznaka">Email</label><input className="unos" type="email" value={f.email} onChange={p('email')} required /></div>
-          <div><label className="oznaka">Telefon</label><input className="unos" type="tel" value={f.telefon} onChange={p('telefon')} required={tip === 'otpad'} /></div>
+          <div><label className="oznaka">Telefon</label><input className="unos" type="tel" value={f.telefon} onChange={p('telefon')} required /></div>
         </div>
         <label className="oznaka">Lozinka (najmanje 6 znakova)</label>
         <input className="unos" type="password" value={f.lozinka} onChange={p('lozinka')} required minLength={6} autoComplete="new-password" />

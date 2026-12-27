@@ -59,7 +59,7 @@ export async function odjavi(req, res) {
 export const opcionalno = asyncH(async (req, res, next) => {
   const t = procitaj(req);
   if (!t) return next();
-  const { rows: [k] } = await q(`SELECT k.id,k.uloga,k.otpad_id,k.email,k.ime,k.telefon,
+  const { rows: [k] } = await q(`SELECT k.id,k.uloga,k.otpad_id,k.email,k.ime,k.telefon,k.servis,k.provjera,
       (o.odobren OR o.ceka_odobrenje) AS pristup
     FROM sesije s JOIN korisnici k ON k.id=s.korisnik_id
     LEFT JOIN otpadi o ON o.id=k.otpad_id

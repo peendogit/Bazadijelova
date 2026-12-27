@@ -330,9 +330,22 @@ function PanelNarudzbe({ onPromjena }) {
   const { cijena } = useApp();
   const [lista, setLista] = useState(null);
   const ucitaj = () => api('/moj-otpad/narudzbe').then(setLista).catch(() => setLista([]));
-  useEffect(() => { ucitaj(); }, []);
+  useEffect(() => { ucitaj(); const t=setInterval(ucitaj,15000);return ()=>clearInterval(t); }, []);
   async function status(n, s) {
-    try { await api(`/moj-otpad/narudzbe/${n.id}`, { metoda: 'PUT', tijelo: { status: s } }); } catch (e) { alert(e.message); return; }
+    const tijelo={status:s, prethodni:n.status};
+    if(s==='otkazana'){
+      tijelo.razlog=prompt('Razlog otkazivanja (obavezno)');
+      if(!tijelo.razlog?.trim()) return;
+    }
+    if(s==='poslana'){
+      tijelo.posiljka=prompt('Broj pošiljke (nije obavezno)','');
+      if(tijelo.posiljka===null) return;
+    }
+    if(s==='postarina'){
+      tijelo.postarina=prompt('Informativna poštarina u KM',n.naknadna_dostava??'');
+      if(tijelo.postarina===null) return;
+    }
+    try { await api(`/moj-otpad/narudzbe/${n.id}`, { metoda: 'PUT', tijelo }); } catch (e) { alert(e.message); return; }
     ucitaj(); onPromjena();
   }
   if (!lista) return <Ucitavanje />;
@@ -350,13 +363,15 @@ function PanelNarudzbe({ onPromjena }) {
               <a href={`tel:${n.telefon}`}>{n.telefon}</a>{n.email ? ` · ${n.email}` : ''} · {n.nacin === 'licno' ? 'lično preuzimanje' : `dostava: ${n.adresa}, ${n.grad}`}
             </div>
             {(n.stavke || []).map((s) => <div key={s.id} className="malo">• {s.naziv}{s.oem ? ` (${s.oem})` : ''} · {cijena(s.cijena_km)}</div>)}
+            {n.kurir && <div>{n.kurir} · {n.dostava_po_dogovoru?'po dogovoru':cijena(n.dostava_km)}</div>}
             {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
             <div className="malo"><b>Ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + poštarina po dogovoru' : ''}</b> <span className="tiho">· {new Date(n.kreiran).toLocaleString('bs-BA')}</span></div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
-              {n.status === 'potvrdjena' && n.nacin === 'dostava' && <button className="dugme malo" onClick={() => status(n, 'poslana')}>Poslano</button>}
-              {['potvrdjena', 'poslana'].includes(n.status) && <button className="dugme sekundarno malo" onClick={() => status(n, 'zavrsena')}>Završeno</button>}
-              {!['zavrsena', 'otkazana'].includes(n.status) && <button className="dugme opasno malo" onClick={() => confirm('Otkazati narudžbu?') && status(n, 'otkazana')}>Otkaži</button>}
+              {n.status==='potvrdjena' && <button className="dugme malo" onClick={()=>status(n,'poslana')}>Označi kao poslato</button>}
+              {['nova','potvrdjena'].includes(n.status) && <button className="dugme opasno malo" onClick={()=>status(n,'otkazana')}>{n.status==='nova'?'Odbij':'Otkaži'}</button>}
+              {n.dostava_po_dogovoru && n.status!=='otkazana' && <button className="dugme obrub malo" onClick={()=>status(n,'postarina')}>Poštarina {n.naknadna_dostava!=null && cijena(n.naknadna_dostava)}</button>}
+              {n.razlog && <p>{n.razlog}</p>}{n.posiljka && <p>Pošiljka {n.posiljka}</p>}
             </div>
           </div>
         ))}
@@ -371,9 +386,9 @@ function PanelUpiti({ onPromjena }) {
   const [lista, setLista] = useState(null);
   const [odgovori, setOdgovori] = useState({});
   const ucitaj = () => api('/moj-otpad/upiti').then(setLista).catch(() => setLista([]));
-  useEffect(() => { ucitaj(); }, []);
+  useEffect(() => { ucitaj(); const t=setInterval(ucitaj,15000);return ()=>clearInterval(t); }, []);
   async function snimi(u, status) {
-    await api(`/moj-otpad/upiti/${u.id}`, { metoda: 'PUT', tijelo: { odgovor: odgovori[u.id] || null, status } });
+    try {await api(`/moj-otpad/upiti/${u.id}`, { metoda: 'PUT', tijelo: u.za_cijenu ? {cijena:odgovori[u.id]} : { odgovor: odgovori[u.id] || null, status } });} catch(e){alert(e.message);}
     ucitaj(); onPromjena();
   }
   if (!lista) return <Ucitavanje />;
@@ -394,7 +409,12 @@ function PanelUpiti({ onPromjena }) {
             </div>
             <p style={{ margin: '6px 0' }}>{u.poruka}</p>
             {u.odgovor && <div className="info"><b>Vaš odgovor:</b> {u.odgovor}</div>}
-            {u.status === 'novi' && (
+            {u.ponuda_km && <b>{u.ponuda_km} KM · do {new Date(u.vrijedi_do).toLocaleString('bs-BA')}</b>}
+            {u.za_cijenu && u.status==='novi' && <div className="akcije">
+              <input className="unos" inputMode="decimal" placeholder="Cijena u KM" value={odgovori[u.id]||''} onChange={e=>setOdgovori({...odgovori,[u.id]:e.target.value})}/>
+              <button className="dugme malo" disabled={!odgovori[u.id]} onClick={()=>snimi(u)}>Pošalji cijenu</button>
+            </div>}
+            {!u.za_cijenu && u.status === 'novi' && (
               <>
                 <textarea className="unos" rows="2" placeholder="Odgovor (kupac ga vidi u svom nalogu; ili ga nazovite)"
                   value={odgovori[u.id] || ''} onChange={(e) => setOdgovori({ ...odgovori, [u.id]: e.target.value })} />
@@ -744,7 +764,7 @@ function StranicaPosta({ pausal }) {
       <CjenovnikPoste />
       <TezineTipova />
       <div className="info">
-        Za dijelove bez poznate težine kupac vas kontaktira za cijenu dostave. Bez cjenovnika za dijelove poznate težine važi paušal od <b>{cijena(pausal || 0)}</b>. Paušal mijenjate u <Link to="/panel/profil">Profil i dostava</Link>.
+        Bez težine je dostava po dogovoru. Poštarinu možete naknadno upisati na narudžbi. Bez cjenovnika za dijelove poznate težine važi paušal od <b>{cijena(pausal || 0)}</b>. Paušal mijenjate u <Link to="/panel/profil">Profil i dostava</Link>.
       </div>
     </>
   );
@@ -853,7 +873,7 @@ function TelegramVeza({ telegram, onPromjena }) {
 function PanelProfil({ profil, onSnimljeno }) {
   const { obavijest } = useApp();
   const [f, setF] = useState(() => Object.fromEntries(
-    ['naziv', 'grad', 'adresa', 'telefon', 'email', 'lat', 'lng', 'opis', 'dostava_info', 'dostava_cijena_km'].map((k) => [k, profil[k] ?? ''])
+    ['naziv', 'grad', 'adresa', 'telefon', 'viber','whatsapp','email', 'lat', 'lng', 'opis', 'dostava_info', 'dostava_cijena_km'].map((k) => [k, profil[k] ?? ''])
   ));
   const [licno, setLicno] = useState(profil.licno_preuzimanje);
   const [greska, setGreska] = useState('');
@@ -885,6 +905,7 @@ function PanelProfil({ profil, onSnimljeno }) {
         <div><label className="oznaka">Adresa</label><input className="unos" value={f.adresa} onChange={p('adresa')} /></div>
       </div>
       <div className="red-polja">
+        {['viber','whatsapp'].map(k=><label key={k}>{k==='viber'?'Viber':'WhatsApp'}<input className="unos" type="tel" placeholder="Broj s pozivnim" value={f[k]} onChange={p(k)}/></label>)}
         <div><label className="oznaka">Telefon</label><input className="unos" value={f.telefon} onChange={p('telefon')} /></div>
         <div><label className="oznaka">Email</label><input className="unos" value={f.email} onChange={p('email')} /></div>
       </div>
@@ -898,7 +919,7 @@ function PanelProfil({ profil, onSnimljeno }) {
       <textarea className="unos" rows="3" value={f.opis} onChange={p('opis')} />
       <h3 style={{ marginTop: 20 }}>Dostava</h3>
       <div className="red-polja">
-        <div><label className="oznaka">Poštarina kad težina nije poznata (KM)</label><input className="unos" inputMode="decimal" value={f.dostava_cijena_km} onChange={p('dostava_cijena_km')} /></div>
+        <div><label className="oznaka">Paušal za poznatu težinu bez cjenovnika (KM)</label><input className="unos" inputMode="decimal" value={f.dostava_cijena_km} onChange={p('dostava_cijena_km')} /></div>
       </div>
       <label className="oznaka">Informacije o dostavi</label>
       <textarea className="unos" rows="2" value={f.dostava_info} onChange={p('dostava_info')} placeholder="npr. Šaljemo brzom poštom, isporuka 1-2 dana. Krupni dijelovi po dogovoru." />

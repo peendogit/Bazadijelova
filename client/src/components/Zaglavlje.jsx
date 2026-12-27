@@ -27,9 +27,9 @@ export default function Zaglavlje() {
           <Link to="/sacuvano" className="ikona-dugme sakrij-mob" aria-label="Sačuvano">
             <I.Zastavica />{sacuvano.length > 0 && <span className="znacka">{sacuvano.length}</span>}
           </Link>
-          <Link to="/korpa" className="ikona-dugme" aria-label="Korpa">
+          {korisnik?.provjera==='odobren' && <Link to="/korpa" className="ikona-dugme" aria-label="Korpa">
             <I.Korpa />{korpa.length > 0 && <span className="znacka">{korpa.length}</span>}
-          </Link>
+          </Link>}
           <button className="valuta" onClick={sljedecaValuta} title="Promijeni valutu">
             {valuta}
           </button>
@@ -58,7 +58,7 @@ export default function Zaglavlje() {
             <Link replace to="/trazim"><I.Poruka width="20" />Tražim dio</Link>
             <Link replace to="/otpadi"><I.Lokacija width="20" />Otpadi</Link>
             <Link replace to="/sacuvano"><I.Zastavica width="20" />Sačuvano ({sacuvano.length})</Link>
-            <Link replace to="/korpa"><I.Korpa width="20" />Korpa ({korpa.length})</Link>
+            {korisnik?.provjera==='odobren' && <Link replace to="/korpa"><I.Korpa width="20" />Korpa ({korpa.length})</Link>}
             <InstalirajStavka onKlik={() => setTimeout(zatvori, 0)} />
             <hr />
             {korisnik ? (

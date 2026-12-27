@@ -657,3 +657,10 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .n-oglas img { width:62px; height:62px; object-fit:contain; border-radius:6px }
 .n-oprez { color:var(--crvena) }
 .n-ok { color:var(--zelena) }
+
+.b2b-polja { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px; margin:12px 0 }
+.b2b-polja .unos { display:block; width:100%; margin-top:4px }
+.b2b-korpa { margin-bottom:16px; overflow-wrap:anywhere; border:2px solid var(--linija) }
+.b2b-korpa summary,.admin-otpadi summary { cursor:pointer; padding:8px 0 }
+.b2b-korpa.spremna { border-color:var(--zelena); background:#f6fff9 }
+.b2b-korpa.spremna button[type=submit],.b2b-korpa.spremna .traka button { background:var(--zelena); color:white }
