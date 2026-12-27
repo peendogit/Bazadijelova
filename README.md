@@ -198,3 +198,15 @@ a qty za gume označava broj komada u njemu. Baza razdvaja šifre prefiksima
 wheel:rim: i wheel:tire:. Ako izvoz nije uspio, prekini odgovor greškom.
 Izostavljen wheels sačuva ranije uvezene točkove, a prazan niz uklanja sve
 shopove točkove iz ponude. Redoslijed i next za dijelove ostaju nepromijenjeni.
+
+### Indeksi javne pretrage
+
+Nakon pokretanja HTTP servera `lib/indeksi-pretrage.js` redom gradi indekse pomoću `CREATE INDEX CONCURRENTLY`. Za GIN indekse je potreban PostgreSQL dodatak `pg_trgm`. Ako aplikacija nema pravo instalacije, administrator baze može izvršiti `CREATE EXTENSION IF NOT EXISTS pg_trgm` u bazi aplikacije i ponovo pokrenuti servis. Pretraga radi i tokom izgradnje, uz sporije upite i privremeno povećano opterećenje diska. Provjera spremnosti svih pet indeksa:
+
+```sql
+SELECT indexrelid::regclass, indisvalid, pg_size_pretty(pg_relation_size(indexrelid))
+FROM pg_index
+WHERE indrelid = 'dijelovi'::regclass
+  AND indexrelid::regclass::text IN ('idx_ponuda_generacija','idx_ponuda_otpad',
+    'idx_ponuda_model_trgm','idx_ponuda_opis_trgm','idx_ponuda_oem_trgm');
+```

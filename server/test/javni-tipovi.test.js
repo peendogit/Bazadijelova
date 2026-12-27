@@ -70,4 +70,23 @@ test('Katalog čuva artikle, strane i stare nazive, bez ponovnog dodavanja', asy
   assert.equal(new Set([...prva.dijelovi, ...druga.dijelovi].map(d => d.id)).size, 37);
   assert.equal(prazna.ukupno, 37);
   assert.equal(prazna.dijelovi.length, 0);
+
+  await db.exec(`INSERT INTO marke(naziv,slug) VALUES ('Volkswagen','vw');
+    INSERT INTO modeli(marka_id,naziv,slug) VALUES (1,'Golf','golf');
+    INSERT INTO generacije(model_id,naziv,kod,slug) VALUES (1,'Golf VI','5K','g6');
+    INSERT INTO dijelovi(otpad_id,naziv,marka_id,generacija_id,model_izvora,rucno_vozilo,spec) VALUES
+      (1,'Prednje',1,1,'Astra',true,'{"drugi_oem":"AB-123"}'),
+      (1,'Senzor',NULL,NULL,'Astra',false,'{"marka_izvora":"Opel","interna_sifra":"T1234"}');
+    INSERT INTO otpadi(naziv,slug,odobren,stanje_potvrdjeno) VALUES ('Skriven','skriven',false,now());
+    INSERT INTO dijelovi(otpad_id,naziv,generacija_id) VALUES (2,'Senzor',1);`);
+  assert.equal((await get('/dijelovi')).ukupno, 39);
+  for (const upit of ['model=VW%20Golf','model=5K','generacija=1','q=Golf','oznaka=AB123']) {
+    assert.deepEqual((await get('/dijelovi?' + upit)).dijelovi.map(d => d.naziv), ['Prednje'], upit);
+  }
+  for (const upit of ['model=Astra','model=Opel','q=Astra','oznaka=t1234']) {
+    assert.deepEqual((await get('/dijelovi?' + upit)).dijelovi.map(d => d.naziv), ['Senzor'], upit);
+  }
+  assert.equal((await get('/dijelovi?model=%25')).ukupno, 0);
+  await db.exec("UPDATE modeli SET naziv='Testmodel' WHERE id=1");
+  assert.equal((await get('/dijelovi?model=Testmodel')).ukupno, 1);
 });

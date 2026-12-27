@@ -1,3 +1,4 @@
+import { bezKvacica, izvorModela, opisDijela, katalogUslov } from '../lib/indeksi-pretrage.js';
 import { vozilaZaFelnu, opcije as opcijeTockova, ponuda as ponudaTockova } from '../lib/tockovi.js';
 import { vrste as vrsteTockova } from '../../tockovi.mjs';
 import { ponudaVozila, opcijeDonora } from '../lib/donori.js';
@@ -163,8 +164,6 @@ const sinonimi = [
   ['imobilajzer','imobilizer','imobilizator'], ['plin','lpg','tng','autoplin'], ['tank','rezervoar'],
 ];
 const normalizuj = s => s.toLowerCase().replace(/[čć]/g,'c').replace(/š/g,'s').replace(/ž/g,'z').replace(/đ/g,'dj');
-const bezKvacica = sql => `replace(translate(lower(${sql}), 'čćšž', 'ccsz'), 'đ', 'dj')`;
-
 // Samo javno dostupne zalihe. Strane su vezane za izvorni tip dijela.
 const drugiOem = "regexp_replace(upper(d.spec->>'drugi_oem'), '[^A-Z0-9]', '', 'g')";
 function prijedloziOem(izraz) {
@@ -229,17 +228,25 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     // Bez izvornog tipa prihvati samo cijeli naziv, nikad procjenu za poštarinu.
     const tip = Number(req.query.tip);
     if (!Number.isInteger(tip) || tip < 1 || tip > 2147483647) uslovi.push('FALSE');
-    else dodaj(`${TIP_DIJELA} IN
+    else dodaj(`${TIP_DIJELA} = ANY(ARRAY
       (SELECT ${normTip('n')} FROM javni_tipovi t CROSS JOIN LATERAL unnest(t.nazivi) AS imena(n)
-       WHERE t.id = ?)`, tip);
+       WHERE t.id = ?))`, tip);
   } else if (tekst) {
     const oem = normOem(tekst);
     // Pojmovi pretrage moraju se svi pojaviti (naziv, OEM, marka, model, generacija)
     const rijeci = normalizuj(tekst).replace(/prednje svjetlo/g, 'far').split(/\s+/).slice(0, 6);
     const dijelovi = rijeci.map(w => {
       const opcije = sinonimi.find(grupa => grupa.includes(w)) || [w];
-      p.push(opcije.map(x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%'));
-      return `${bezKvacica("concat_ws(' ', d.naziv, d.oem, m.naziv, mo.naziv, g.naziv, CASE WHEN NOT d.rucno_vozilo THEN d.model_izvora END, d.motor)")} LIKE ANY($${p.length}::text[])`;
+      const uzorak = x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%';
+      const fraze = opcije.some(x => x.includes(' '));
+      // Za fraze prvo suzi kandidate po jednoj riječi, pa provjeri cijelu
+      // frazu u izvornom redoslijedu, čak i na granici između dva polja.
+      const rijec = x => x.split(' ').sort((a,b) => b.length-a.length)[0];
+      const param = '$' + p.push([...new Set(opcije.map(x => uzorak(rijec(x))))]) + '::text[]';
+      const kandidati = `(${opisDijela} LIKE ANY(${param}) OR ${katalogUslov(param)})`;
+      if (!fraze) return kandidati;
+      p.push(opcije.map(uzorak));
+      return `(${kandidati} AND ${bezKvacica("concat_ws(' ', d.naziv, d.oem, m.naziv, mo.naziv, g.naziv, CASE WHEN NOT d.rucno_vozilo THEN d.model_izvora END, d.motor)")} LIKE ANY($${p.length}::text[]))`;
     });
     let sql = `(${dijelovi.join(' AND ')})`;
     if (oem.length >= 5 && /\d/.test(oem)) { p.push(`%${oem}%`); sql = `(${sql} OR d.oem_norm LIKE $${p.length})`; }
@@ -250,9 +257,9 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
       .filter(t => t.kljuc === kljuc || t.nazivi.some(n => slugify(n) === kljuc)).map(t => t.id) : [];
     if (tipovi.length) {
       const k = p.push(tipovi);
-      sql = `(${sql} OR ${TIP_DIJELA} IN
+      sql = `(${sql} OR ${TIP_DIJELA} = ANY(ARRAY
         (SELECT ${normTip('n')} FROM javni_tipovi t CROSS JOIN LATERAL unnest(t.nazivi) AS imena(n)
-         WHERE t.id = ANY($${k}::int[])))`;
+         WHERE t.id = ANY($${k}::int[]))))`;
     }
     uslovi.push(sql);
   }
@@ -269,7 +276,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     const oem = normOem(oznaka);
     if (oem) {
       const n = p.push(oem);
-      opcije.push(`d.oem_norm = $${n}`, `${drugiOem} = $${n}`);
+      opcije.push(`d.oem_norm = $${n}`, `${drugiOem} COLLATE "C" = $${n}`);
     }
     const pogodak = poInternetId(oznaka);
     if (pogodak) {
@@ -285,8 +292,14 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     const [prva, ...ostalo] = upit.split(' ');
     const marka = "coalesce(m.naziv, d.spec->>'marka_izvora')";
     const model = "concat_ws(' ', mo.naziv, g.naziv, CASE WHEN g.od_god IS NOT NULL THEN concat('(',g.od_god,'–',g.do_god,')') END, g.kod, CASE WHEN NOT d.rucno_vozilo THEN concat_ws(' ', d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo') END)";
-    if (!ostalo.length) sadrzi(`concat_ws(' ', ${marka}, ${model})`, upit);
-    else {
+    // Svaka višerječna pretraga mora sadržati i najdužu riječ.
+    const token = [prva, ...ostalo].sort((a,b) => b.length - a.length)[0];
+    if (token && (!ostalo.length || token.length >= 3)) {
+      const param = '$' + p.push(['%' + normalizuj(token).replace(/[\\%_]/g, '\\$&') + '%']) + '::text[]';
+      uslovi.push(`(${katalogUslov(param, true)} OR ${izvorModela} LIKE ANY(${param})
+        OR (d.marka_id IS NULL AND ${bezKvacica("d.spec->>'marka_izvora'")} LIKE ANY(${param})))`);
+    }
+    if (ostalo.length) {
       // Marka i model mogu biti razdvojeni klasom, npr. Mercedes-Benz E W212.
       const cijeli = p.push(upit);
       const pocetak = p.push(prva);
@@ -332,10 +345,20 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const pocetna = req.query.pregled === '1' && uslovi.length === 1;
   const poStrani = pocetna ? 8 : 24;
   const strana = pocetna ? 1 : Math.max(1, int(req.query.strana, 1));
+  const samoOglasi = req.query.generacija && !tekst && !req.query.model && !req.query.marka && !req.query.kategorija &&
+    !req.query.otpad && !req.query.grad;
+  const izvor = samoOglasi
+    ? `FROM dijelovi d WHERE d.otpad_id = ANY(ARRAY(SELECT o.id FROM otpadi o WHERE ${VIDLJIV()})) AND`
+    : `${SPOJEVI} WHERE`;
   const gdje = uslovi.join(' AND ');
   const red = `${prioritet}(d.izdvojen_do > NOW()) IS TRUE DESC, ${sort}, d.id DESC`;
   const granice = `LIMIT ${poStrani} OFFSET ${(strana - 1) * poStrani}`;
-  const broj = async () => (await q(`SELECT COUNT(*)::int ukupno ${SPOJEVI} WHERE ${gdje}`, p)).rows[0].ukupno;
+  // Bez filtera saberi broj aktivnih oglasa po vidljivom otpadu.
+  const broj = async () => (await q(uslovi.length === 1
+    ? `SELECT coalesce(sum(b.n),0)::int ukupno FROM otpadi o
+       JOIN (SELECT d.otpad_id, count(*) n FROM dijelovi d WHERE ${AKTIVAN}
+             GROUP BY d.otpad_id) b ON b.otpad_id=o.id WHERE ${VIDLJIV()}`
+    : `SELECT COUNT(*)::int ukupno ${SPOJEVI} WHERE ${gdje}`, p)).rows[0].ukupno;
 
   let rows, ukupno;
   if (uslovi.length === 1 && sort === sortovi.novo && strana === 1) {
@@ -355,8 +378,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   } else {
     // Filtere primijeni jednom. Slike i ostale podatke čitaj tek za odabrana 24 ID-a.
     const rezultat = await q(`WITH izbor AS MATERIALIZED (
-      SELECT d.id, COUNT(*) OVER ()::int AS broj ${SPOJEVI}
-      WHERE ${gdje} ORDER BY ${red} ${granice}
+      SELECT d.id, COUNT(*) OVER ()::int AS broj ${izvor} ${gdje} ORDER BY ${red} ${granice}
     ) SELECT ${POLJA_LISTE}, i.broj ${SPOJEVI} JOIN izbor i ON i.id = d.id ORDER BY ${red}`, p);
     ukupno = rezultat.rows[0]?.broj ?? (strana > 1 ? await broj() : 0);
     rows = rezultat.rows.map(({ broj, ...dio }) => dio);

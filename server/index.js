@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { pripremiIndekse } from './lib/indeksi-pretrage.js';
 import { primijeniListuVozila } from './lib/katalog-generacija.js';
 import { pokreniKatalog, dodajSinonime } from './lib/javni-tipovi.js';
 import express from 'express';
@@ -91,6 +92,7 @@ await transakcija(pokreniKatalog);
 const sinonimi = await transakcija((db) => dodajSinonime(db));
 if (sinonimi) console.log(`Zamjenski nazivi: ${sinonimi.naziva} novih, ${sinonimi.uklonjeno} skinuto, ${sinonimi.tipova} tipova`);
 app.listen(PORT, () => console.log(`bazadijelova radi na portu ${PORT}`));
+pripremiIndekse(q).catch(e => console.error('Indeksi pretrage nisu spremni:', e.code));
 dopuniSpecifikacije(q).catch(e => console.error('Specifikacije:', e.message));
 pokreniPolling();
 pokreniSinhronizaciju();

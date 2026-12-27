@@ -7,8 +7,8 @@ const lista = JSON.parse(readFileSync(new URL('../db/felne-po-vozilu.json',impor
 export const vozila = lista.filter(r=>r[8]).map(([marka,model,naziv,kod,od,kraj,raspored,centar])=>({
   id:slugify(marka+' '+model+' '+naziv+' '+od),marka,model,naziv,kod,od,kraj,raspored,centar:Number(centar)
 }));
-const izvor = () => `FROM dijelovi d JOIN otpadi o ON o.id=d.otpad_id AND ${VIDLJIV()}
-  WHERE d.status='aktivan' AND d.kolicina>0 AND d.spec ? 'tocak' AND d.spec->>'tocak'=$1`;
+const izvor = () => `FROM dijelovi d WHERE d.otpad_id = ANY(ARRAY(SELECT o.id FROM otpadi o WHERE ${VIDLJIV()}))
+  AND d.status='aktivan' AND d.kolicina>0 AND d.spec ? 'tocak' AND d.spec->>'tocak'=$1`;
 
 export async function opcije(db,vrsta) {
   const polja=poljaTocka(vrsta);
@@ -46,17 +46,20 @@ export async function ponuda(db,f) {
     const value=mjera(k,f[k]);
     uslovi.push(`d.spec->>'${k}'=$${p.push(value)}`);
   }
-  const sort= f.sort==='jeftino' ? 'NULLIF(d.cijena_km,0) ASC NULLS LAST' : f.sort==='skupo' ? 'd.cijena_km DESC' : 'd.kreiran DESC';
-  const sql=`WITH izbor AS MATERIALIZED (
-    SELECT d.id,${rang} AS rang ${izvor()} ${uslovi.map(x=>' AND '+x).join('')}
-  ), pogodak AS (SELECT * FROM izbor WHERE rang IS NOT NULL)
+  // Sortiraj samo ključeve. Slike i specifikacije trebaju za najviše 24 reda.
+  const smjer = f.sort==='jeftino' ? 'ASC NULLS LAST' : 'DESC';
+  const vrijednost = f.sort==='jeftino' ? 'NULLIF(d.cijena_km,0)' : f.sort==='skupo' ? 'd.cijena_km' : 'd.kreiran';
+  const sql=`WITH izbor AS (
+    SELECT d.id,(d.izdvojen_do>now()) IS TRUE AS izdvojen,${vrijednost} AS vrijednost,${rang} AS rang ${izvor()} ${uslovi.map(x=>' AND '+x).join('')}
+  ), pogodak AS MATERIALIZED (SELECT * FROM izbor WHERE rang IS NOT NULL),
+  stranica AS MATERIALIZED (SELECT * FROM pogodak ORDER BY rang, izdvojen DESC, vrijednost ${smjer}, id DESC LIMIT 24 OFFSET ${(strana-1)*24})
   SELECT (SELECT count(*)::int FROM pogodak) ukupno, coalesce(json_agg(red),'[]'::json) dijelovi
     FROM (SELECT d.id,d.naziv,d.slike,d.slike[1] slika,d.cijena_km,d.otpad_id,o.naziv otpad,o.grad,
       o.stanje_potvrdjeno,d.spec->>'interna_sifra' interna_sifra,i.rang,
       d.spec->>'centar' centar,d.spec->>'sara' sara,d.spec->>'dot' dot,d.spec->>'komada' komada,
       d.spec->>'sirina_j' sirina_j,d.spec->>'et' et
-      FROM pogodak i JOIN dijelovi d ON d.id=i.id JOIN otpadi o ON o.id=d.otpad_id
-      ORDER BY i.rang,(d.izdvojen_do>now()) IS TRUE DESC,${sort},d.id DESC LIMIT 24 OFFSET ${(strana-1)*24}) red`;
+      FROM stranica i JOIN dijelovi d ON d.id=i.id JOIN otpadi o ON o.id=d.otpad_id
+      ORDER BY i.rang,i.izdvojen DESC,i.vrijednost ${smjer},i.id DESC) red`;
   const {rows:[rez]}=await db.query(sql,p);
   return {...rez,strana,strana_ukupno:Math.max(1,Math.ceil(rez.ukupno/24))};
 }
