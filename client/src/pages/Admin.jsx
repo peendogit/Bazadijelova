@@ -1,3 +1,4 @@
+import { Performanse, Duplikati } from './Nadzor.jsx';
 import { normalno } from '../components/Izbor.jsx';
 import Uparivanje from './Uparivanje.jsx';
 import Dnevnik from './Dnevnik.jsx';
@@ -14,7 +15,7 @@ import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 export default function Admin() {
   const [api] = useState(napraviAdminApi);
   const [sp, postavi] = useSearchParams();
-  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje'];
+  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje', 'performanse', 'duplikati'];
   const kartica = Math.max(0, tabovi.indexOf(sp.get('tab')));
   const id = sp.get('marka') || '';
   const markaId = /^[1-9]\d*$/.test(id) ? id : '';
@@ -58,7 +59,7 @@ export default function Admin() {
   return (
     <>
       <h1>Administracija</h1>
-      <div className="tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila'].map((naziv, i) => (
+      <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
       {kartica === 1 ? <AdminUpiti api={api} />
@@ -66,7 +67,9 @@ export default function Admin() {
         : kartica === 3 ? <JavniTipovi api={api} />
         : kartica === 4 ? <TipoviDijelova api={api} />
         : kartica === 5 ? <Dnevnik api={api} />
+        : kartica === 7 ? <Performanse />
         : !otpadi ? <Ucitavanje />
+        : kartica === 8 ? <Duplikati otpadi={otpadi} />
         : kartica === 6 ? <Uparivanje api={api} otpadi={otpadi} /> : <>
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>

@@ -1,3 +1,4 @@
+import { nadzor, duplikati } from '../lib/nadzor.js';
 import { izmijeniKatalog } from '../lib/javni-tipovi.js';
 import { Router } from 'express';
 import { q, transakcija } from '../db/index.js';
@@ -10,6 +11,17 @@ import { izmijeniVozilo, listaMarki, modeliMarke } from '../lib/katalog-admin.js
 
 const r = Router();
 r.use(uloga('admin'), dnevnik);
+
+r.get('/performanse', asyncH(async (_req, res) => {
+  res.set('Cache-Control','no-store').json(await nadzor(q));
+}));
+
+r.get('/duplikati', asyncH(async (req, res) => {
+  const { otpad, vrsta, strana = '1' } = req.query;
+  if (!['sifra','slika'].includes(vrsta) || !/^[1-9]\d{0,8}$/.test(otpad) || !/^[1-9]\d{0,6}$/.test(strana))
+    return res.status(400).json({ greska: 'Provjerite otpad, kriterij i stranicu.' });
+  res.set('Cache-Control','no-store').json(await duplikati(q, Number(otpad), vrsta, Number(strana)));
+}));
 
 r.get('/dnevnik', asyncH(async (_req, res) => {
   const { rows } = await q(`SELECT d.id, d.vrijeme, d.admin_id, k.ime, d.radnja, d.status

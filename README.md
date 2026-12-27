@@ -210,3 +210,9 @@ WHERE indrelid = 'dijelovi'::regclass
   AND indexrelid::regclass::text IN ('idx_ponuda_generacija','idx_ponuda_otpad',
     'idx_ponuda_model_trgm','idx_ponuda_opis_trgm','idx_ponuda_oem_trgm');
 ```
+
+### Administracija – Performanse i Duplikati
+
+Performanse mjere trajanje javnih API zahtjeva do završetka odgovora. Ne uključuju preuzimanje slika ni prikaz stranice. Svaki serverski proces čuva u memoriji do 2.000 posljednjih mjerenja za protekli sat. Resetuju se restartom. Pored prosjeka i 95. percentila prikazuje se do 15 najsporijih zahtjeva preko 300 ms, samo s imenima filtera. Kartica provjerava spremnost indeksa i posljednju potvrdu stanja odobrenih otpada. Osvježavanje ponovo čita podatke.
+
+Duplikati se traže na zahtjev, unutar jednog otpada, među aktivnim oglasima s pozitivnom količinom. Prvi kriterij poredi neprazne interne šifre bez razlike u veličini slova i okolnim razmacima. Drugi poredi naziv i adresu prve fotografije. Isti OEM nije dovoljan. Prikazuje se 20 grupa po stranici i do 10 najnovijih ID-ova u grupi. Rezultati su za ručnu provjeru, bez automatskog spajanja ili brisanja.

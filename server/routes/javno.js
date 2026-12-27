@@ -1,3 +1,4 @@
+import { mjeriPretragu } from '../lib/nadzor.js';
 import { bezKvacica, izvorModela, opisDijela, katalogUslov } from '../lib/indeksi-pretrage.js';
 import { vozilaZaFelnu, opcije as opcijeTockova, ponuda as ponudaTockova } from '../lib/tockovi.js';
 import { vrste as vrsteTockova } from '../../tockovi.mjs';
@@ -18,6 +19,7 @@ import { zabiljezi, oemIzTeksta, tipIzTeksta } from '../lib/potraznja.js';
 import { normTip } from '../lib/javni-tipovi.js';
 
 const r = Router();
+r.use(mjeriPretragu);
 r.get('/tockovi/opcije', asyncH(async (req,res)=>{
   if (typeof req.query.tocak!=='string' || !Object.hasOwn(vrsteTockova,req.query.tocak)) return res.status(400).json({greska:'Nepoznata vrsta točka.'});
   res.json(await opcijeTockova({query:q},req.query.tocak));
