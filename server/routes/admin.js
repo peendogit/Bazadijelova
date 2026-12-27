@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { nadzor, duplikati } from '../lib/nadzor.js';
 import { izmijeniKatalog } from '../lib/javni-tipovi.js';
 import { Router } from 'express';
@@ -49,9 +50,31 @@ r.get('/dnevnik', asyncH(async (_req, res) => {
   res.json(rows);
 }));
 
+r.put('/otpadi/:id/lozinka', asyncH(async (req, res) => {
+  const { email, lozinka } = req.body || {};
+  if (req.korisnik.demoDo) return res.status(403).json({ greska: 'Nije dostupno u demo režimu.' });
+  if (typeof email !== 'string' || !email || typeof lozinka !== 'string' ||
+      lozinka.trim().length < 8 || Buffer.byteLength(lozinka) > 72)
+    return res.status(400).json({ greska: 'Unesite najmanje 8 znakova i najviše 72 bajta.' });
+
+  const hash = await bcrypt.hash(lozinka, 10);
+  const ok = await transakcija(async db => {
+    const { rows: [k] } = await db.query(
+      `UPDATE korisnici SET lozinka_hash=$3
+       WHERE otpad_id=$1 AND email=$2 AND uloga='otpad' RETURNING id`,
+      [int(req.params.id), email, hash]);
+    if (!k) return false;
+    await db.query('DELETE FROM sesije WHERE korisnik_id=$1', [k.id]);
+    return true;
+  });
+  if (!ok) return res.status(404).json({ greska: 'Nalog nije pronađen za ovaj otpad.' });
+  res.json({ ok: true });
+}));
+
 r.get('/otpadi', asyncH(async (_req, res) => {
   const { rows } = await q(`
     SELECT o.id, o.naziv, o.slug, o.grad, o.jib, o.telefon, o.viber, o.whatsapp, o.email, o.odobren, o.ceka_odobrenje, o.kreiran, o.paket, o.paket_do,
+      ARRAY(SELECT k.email FROM korisnici k WHERE k.otpad_id=o.id AND k.uloga='otpad' ORDER BY k.email) nalozi,
       (o.telegram_chat_id IS NOT NULL) telegram, (o.izvor_url IS NOT NULL) povezan_program,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.status = 'aktivan') aktivnih,
       (SELECT MAX(kreiran) FROM uvozi u WHERE u.otpad_id = o.id) zadnji_uvoz, o.stanje_potvrdjeno, o.izvor_greska

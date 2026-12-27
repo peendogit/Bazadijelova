@@ -14,6 +14,8 @@ const broj = x => ['number','string'].includes(typeof x) && /^\d{1,10}$/.test(St
 function opis(req) {
   const put = req.path.toLowerCase().replace(/\/$/, '');
   const b = req.body || {};
+  if (/^\/otpadi\/\d+\/lozinka$/.test(put))
+    return 'Promjena lozinke otpada' + broj(put.split('/')[2]);
   const otpad = req.baseUrl.toLowerCase().endsWith('/moj-otpad');
   if (!otpad && /^\/servisi\/\d+$/.test(put))
     return (b.provjera==='odobren'?'Odobri servis':'Odbij servis')+broj(put.split('/')[2]);

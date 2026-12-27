@@ -123,4 +123,22 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal((await poziv('/moje-narudzbe',o)).data[0].id,kupovina.id);
   await db.exec("UPDATE otpadi SET odobren=false,ceka_odobrenje=true WHERE id=1");
   await poziv('/servis/cijene',o,{stavke:[3]},'POST',403);
+
+  const nova = randomBytes(18).toString('hex');
+  const email = 'o@example.org';
+  const izmjena = {email, lozinka:nova};
+  const ruta = '/admin/otpadi/1/lozinka';
+  assert.deepEqual((await poziv('/admin/otpadi',a)).data.find(x=>x.id===1).nalozi,[email]);
+  await poziv(ruta,o,izmjena,'PUT',403);
+  await poziv(ruta,a,{email,lozinka:nova.slice(0,7)},'PUT',400);
+  await poziv('/admin/otpadi/2/lozinka',a,izmjena,'PUT',404);
+  await poziv(ruta,a,{...izmjena,email:'a@example.org'},'PUT',404);
+  await poziv('/auth/ja',o);
+  await poziv(ruta,a,izmjena,'PUT');
+  await poziv('/auth/ja',o,undefined,'GET',401);
+  await poziv('/auth/ja',a);
+  await poziv('/auth/ja',k);
+  await poziv('/auth/prijava','',{email,lozinka},'POST',401);
+  await db.exec('UPDATE otpadi SET odobren=true WHERE id=1');
+  assert.ok((await poziv('/auth/prijava','',izmjena)).cookie);
 });

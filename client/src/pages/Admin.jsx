@@ -26,6 +26,7 @@ export default function Admin() {
   function setMarkaId(marka, replace = false) {
     postavi(marka ? { tab: 'vozila', marka } : { tab: 'vozila' }, { replace });
   }
+  const [nalog, setNalog] = useState(null);
   const [trazi, setTrazi] = useState('');
   const [otpadi, setOtpadi] = useState(null);
   const [stat, setStat] = useState(null);
@@ -54,12 +55,13 @@ export default function Admin() {
 
   const upit = normalno(trazi).replace(/\s/g, '');
   const prikazani = kartica !== 0 || !otpadi ? [] : upit ? otpadi.filter(o =>
-    normalno([o.naziv, o.grad, o.email, o.telefon, o.jib].join(' ')).replace(/\s/g, '').includes(upit)
+    normalno([o.naziv, o.grad, o.email, o.telefon, o.jib, ...(o.nalozi || [])].join(' ')).replace(/\s/g, '').includes(upit)
   ) : otpadi;
 
   return (
     <>
       <h1>Administracija</h1>
+      {nalog && <PromjenaLozinke o={nalog} api={api} zatvori={()=>setNalog(null)} />}
       <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati','Servisi'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
@@ -114,11 +116,14 @@ export default function Admin() {
                   </td>
                   <td className="ao-akcije">
                     {!o.odobren && <button className="dugme malo" onClick={() => odobri(o, true)}>{o.ceka_odobrenje ? 'Odobri' : 'Odblokiraj'}</button>}
-                    {(o.odobren || o.ceka_odobrenje) &&
-                      <details className="ao-vise">
+                    <details className="ao-vise">
                         <summary>Više opcija</summary>
-                        <button className="dugme opasno malo" onClick={() => confirm(`Blokirati pristup i sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Blokiraj otpad</button>
-                      </details>}
+                        {o.nalozi?.length > 0 && <button className="dugme obrub malo" onClick={e=>{
+                          e.currentTarget.closest('details').open=false;
+                          setNalog(o);
+                        }}>Promijeni lozinku</button>}
+                        {(o.odobren || o.ceka_odobrenje) && <button className="dugme opasno malo" onClick={() => confirm(`Blokirati pristup i sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Blokiraj otpad</button>}
+                    </details>
                   </td>
                 </tr>
               ))}
@@ -234,4 +239,49 @@ function TipoviDijelova({ api }) {
       )}
     </div>
   );
+}
+
+function PromjenaLozinke({ o, api, zatvori }) {
+  const [saljem, setSaljem] = useState(false);
+  const [greska, setGreska] = useState('');
+  const [gotovo, setGotovo] = useState('');
+  async function snimi(e) {
+    e.preventDefault();
+    if (saljem) return;
+    const { email, lozinka, potvrda } = Object.fromEntries(new FormData(e.currentTarget));
+    if (lozinka !== potvrda) return setGreska('Lozinke se ne podudaraju.');
+    setSaljem(true);
+    setGreska('');
+    try {
+      await api(`/admin/otpadi/${o.id}/lozinka`, { metoda:'PUT', tijelo:{ email, lozinka } });
+      setGotovo(email);
+    } catch (err) {
+      setGreska(err.message);
+    } finally {
+      setSaljem(false);
+    }
+  }
+  return <Modal naslov="Promijeni lozinku" onZatvori={()=>{ if (!saljem) zatvori(); }}>
+    <strong>{o.naziv}</strong>
+    {gotovo ? <>
+      <p role="status" className="uspjeh">Lozinka je promijenjena za {gotovo}. Sve sesije tog naloga su završene.</p>
+      <button className="dugme puno" onClick={zatvori}>U redu</button>
+    </> : <form onSubmit={snimi}>
+      <label className="oznaka">Nalog za prijavu
+        <select name="email" className="unos" required disabled={saljem} defaultValue={o.nalozi.length===1 ? o.nalozi[0] : ''}>
+          {o.nalozi.length>1 && <option disabled value="">Izaberi nalog</option>}
+          {o.nalozi.map(email=><option key={email}>{email}</option>)}
+        </select>
+      </label>
+      <label className="oznaka">Nova lozinka (najmanje 8 znakova)
+        <input className="unos" type="password" name="lozinka" autoComplete="new-password" required minLength={8} disabled={saljem}/>
+      </label>
+      <label className="oznaka">Ponovi novu lozinku
+        <input className="unos" type="password" name="potvrda" autoComplete="new-password" required minLength={8} disabled={saljem}/>
+      </label>
+      <p className="tiho">Ovaj nalog će biti odjavljen na svim uređajima.</p>
+      {greska && <p role="alert" className="greska">{greska}</p>}
+      <button className="dugme puno" disabled={saljem}>{saljem ? 'Čuvamo…' : 'Sačuvaj lozinku'}</button>
+    </form>}
+  </Modal>;
 }
