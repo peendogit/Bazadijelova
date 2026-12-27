@@ -55,7 +55,7 @@ export async function osvjeziKatalogDonora(db, otpad) {
 const dostupno = `d.donor_id=v.id AND d.otpad_id=v.otpad_id AND d.status='aktivan' AND d.kolicina>0`;
 const ponuda = () => `SELECT v.id,v.otpad_id,v.dodano,v.podaci,o.naziv otpad,o.grad,o.slug,
     coalesce(ma.naziv,v.podaci->>'marka','') marka,
-    coalesce(mo.naziv,v.podaci->>'model','') model,g.naziv generacija,
+    coalesce(mo.naziv,v.podaci->>'model','') model,g.naziv generacija,g.od_god,g.do_god,
     CASE WHEN v.rucno THEN concat_ws(' ',ma.naziv,g.naziv) ELSE v.podaci->>'naziv' END naslov
     FROM donori v JOIN otpadi o ON o.id=v.otpad_id AND ${VIDLJIV()}
     LEFT JOIN generacije g ON g.id=v.katalog_gen LEFT JOIN modeli mo ON mo.id=g.model_id
@@ -63,7 +63,7 @@ const ponuda = () => `SELECT v.id,v.otpad_id,v.dodano,v.podaci,o.naziv otpad,o.g
     WHERE EXISTS (SELECT 1 FROM dijelovi d WHERE ${dostupno})`;
 
 export async function opcijeDonora(db) {
-  return (await db.query(`SELECT DISTINCT marka,model,generacija FROM (${ponuda()}) v ORDER BY marka,model,generacija`)).rows;
+  return (await db.query(`SELECT DISTINCT marka,model,generacija,od_god,do_god FROM (${ponuda()}) v ORDER BY marka,model,generacija`)).rows;
 }
 
 export async function ponudaVozila(db, id, prije, upit, marka='') {

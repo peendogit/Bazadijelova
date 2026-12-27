@@ -49,6 +49,22 @@ function oblikModela(tekst) {
     ' ' + (generacije.indexOf(broj) + 1)).replace(/\s+/g, '');
 }
 
+function oznakeModela(opcije) {
+  const oznake = new Map();
+  const kratka = godina => String(godina).slice(-2);
+  for (const x of opcije) {
+    for (const naziv of [x.model, x.generacija]) {
+      if (!naziv) continue;
+      const raspon = x.od_god && !/\(\d{2,4}\s*[-–]/.test(naziv)
+        ? ` (${kratka(x.od_god)}-${x.do_god ? kratka(x.do_god) : ''})` : '';
+      const oznaka = naziv + raspon;
+      // Zajedničkom nazivu više generacija ne pripisuj godine jedne od njih.
+      oznake.set(naziv, oznake.has(naziv) && oznake.get(naziv) !== oznaka ? naziv : oznaka);
+    }
+  }
+  return oznake;
+}
+
 function Filteri({ marka, q, postavi, ukupno }) {
   const [opcije,setOpcije] = useState([]);
   const [unos,upisi] = useState(q);
@@ -63,14 +79,15 @@ function Filteri({ marka, q, postavi, ukupno }) {
     postavi(p);
   }
   const marke = [...new Set(opcije.map(x=>x.marka).filter(Boolean))];
-  const modeli = lista(opcije.filter(x=>!marka || x.marka===marka)
-    .flatMap(x=>[x.model,x.generacija]));
-  const prijedlozi = modeli.filter(m => normalno(m).includes(normalno(unos)) ||
+  const oznake = oznakeModela(opcije.filter(x=>!marka || x.marka===marka));
+  const modeli = lista([...oznake.keys()]);
+  const nazivi = new Map(modeli.map(m => [oznake.get(m), m]));
+  const prijedlozi = modeli.filter(m => normalno(oznake.get(m)).includes(normalno(unos)) ||
     oblikModela(m).includes(oblikModela(unos)));
   function trazi() {
     const tacan = modeli.find(m => normalno(m) === normalno(unos)) ||
       modeli.find(m => oblikModela(m) === oblikModela(unos));
-    filtriraj(marka, tacan || unos);
+    filtriraj(marka, nazivi.get(unos) || tacan || unos);
   }
   return <section className="kartica kartica-tijelo">
     <div className="traka"><h1>Vozila za dijelove</h1>
@@ -81,10 +98,11 @@ function Filteri({ marka, q, postavi, ukupno }) {
         <option value="">Sve marke</option>
         {marke.map(m=><option key={m}>{m}</option>)}
       </select></label>
-      <Izbor naziv="Model" primjer="Kucaj model, npr. Golf" value={unos}
-        izbor={prijedlozi} filtrirano ponistiv promjena={(tekst, izabran) => {
-          upisi(tekst);
-          if (izabran || !tekst) filtriraj(marka, tekst);
+      <Izbor naziv="Model" primjer="Kucaj model, npr. Golf" value={unos === q ? oznake.get(q) || unos : unos}
+        izbor={prijedlozi.map(m=>oznake.get(m))} filtrirano ponistiv promjena={(tekst, izabran) => {
+          const naziv = izabran ? nazivi.get(tekst) || tekst : tekst;
+          upisi(naziv);
+          if (izabran || !tekst) filtriraj(marka, naziv);
         }} />
       <button className="dugme">Traži</button>
     </form>
