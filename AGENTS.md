@@ -57,9 +57,19 @@ Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde koris
 
 ## Primopredaja
 
-### Provjereno 24.12.2026.
+Poruku za novi chat uvijek napiši u jednom ograđenom tekstualnom bloku radi kopiranja jednim klikom. Koristi latinicu i ijekavicu.
 
-- Posljednja funkcionalna izmjena u ovoj provjeri je `7fe7b63`. Oba domena poslužuju isti JavaScript kao lokalni produkcijski build. Prošlo je svih 27 serverskih testova i build klijenta. Prije nastavka provjeri novije commitove na `origin/main`.
+### Stanje nakon funkcionalnog commita `2d05605`
+
+- Na oba domena početna stranica učitava `index-Drves0gz.js` iz posljednjeg lokalnog builda, a `/api/zdravlje` vraća HTTP 200. Prošlo je svih 35 serverskih testova i build klijenta. Prije nastavka provjeri novije commitove na `origin/main`.
+- Posljednja prijava korisnika je da otpad ne vidi narudžbu. Lokalno je ponovljen zastoj brojača. Nakon izmjene probna narudžba se pojavila u otvorenom panelu, brojač se ažurirao i kupac je vidio potvrdu. Konkretna narudžba u produkciji nije provjerena. Ako se problem ponovi, provjeri broj narudžbe i ID prodavca u odnosu na otpad prijavljenog naloga.
+- Primljene narudžbe su na `/panel/narudzbe`, uz osvježavanje svakih 10 sekundi dok je stranica vidljiva i pri povratku. Na `/moj-nalog` su vlastite kupovine. Odobreni otpadi mogu kupovati od drugih otpada. Servise odobrava centralni administrator. Za registraciju obje vrste naloga traži se JIB ili PIB.
+- Korpe su odvojene po otpadu. Privatne ponude podrazumijevano traju tri dana. Otpad mijenja rok za nove ponude u profilu. Panel i Telegram dijele obradu narudžbi. Telegram je testiran preko pomoćnih funkcija, bez stvarnog slanja.
+- Admin razlikuje kontakt otpada i naloge za prijavu. Demo adrese su skrivene. Za Auto Otpad Delić provjeren je javni ID 1, a veza sa stvarnim nalogom nije potvrđena. Ne spajaj otpade po imenu i ne premještaj postojeće naloge, uvoz ili vozila.
+- U Vozilima se generacije prikazuju običnim brojevima uz poznati raspon godina. Tačna generacija mora filtrirati samo nju. Internet ID je bez povlake. Javni kontakt koristi telefon, Viber i WhatsApp. Viber koristi parametar `draft`, ponašanje unutar aplikacije nije potvrđeno.
+
+### Ranije provjere i dogovori
+
 - React i React DOM ostaju na 18.3.1. React Router i `react-router-dom` su na 7.18.8. Povratak nakon prijave vodi na zaštićene stranice aplikacije. Za ovu nadogradnju nema ručnog koraka na serveru.
 - U Chromiumu na 390 i 1366 px provjereni su prijava, odjava, panel otpada, administracija, meni, galerija i dijalozi. Pri povratku s oglasa sačuvaj filtere, sortiranje, broj stranice i položaj kartice na listi (`client/src/povratak.js`).
 - Uvedeni su provjera sadržaja slika (`07fad5d`), ograničenja prijave, registracije, upita i narudžbi, sigurnosna zaglavlja, provjera sesija i dnevnik administracije (`5db3ae5`). U javne upute i commit poruke upisuj samo završene sigurnosne izmjene. Ne ispisuj lozinke ni ključeve.
