@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../datum.mjs';
 import MojNalog from "./MojNalog.jsx";
 import { lokacija } from "../mapa.js";
 import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
@@ -101,7 +102,7 @@ function Pregled({ s, profil }) {
     )}
     <div className="kartica kartica-tijelo">
       <div className="traka">
-        <span>Paket: <b>{p.pro ? 'Pro' : 'Besplatno'}</b>{p.pro && p.paket_do ? ` do ${new Date(p.paket_do).toLocaleDateString('bs-BA')}` : ''}
+        <span>Paket: <b>{p.pro ? 'Pro' : 'Besplatno'}</b>{p.pro && p.paket_do ? ` do ${prikaziDatum(p.paket_do)}` : ''}
           {!p.pro && <span className="tiho"> · {p.aktivnih} / {p.limit} dijelova</span>}
         </span>
         {!p.pro && <Link to="/za-otpade" className="dugme sekundarno malo">Pređi na Pro</Link>}
@@ -437,7 +438,7 @@ function PanelNarudzbe({ onPromjena }) {
                 </>}
               </span>
               <span className="nar-red malo">
-                <span className="tiho">{new Date(n.kreiran).toLocaleString('bs-BA', {dateStyle:'short', timeStyle:'short'})} · Stavke ({n.stavke?.length ?? 0})</span>
+                <span className="tiho">{prikaziDatum(n.kreiran, true)} · Stavke ({n.stavke?.length ?? 0})</span>
                 <b>{cijena(Number(n.ukupno_km) + Number(n.dostava_km || 0))}{n.dostava_po_dogovoru && ' + poštarina po dogovoru'}</b>
               </span>
             </summary>
@@ -501,11 +502,11 @@ function PanelUpiti({ onPromjena }) {
             <div className="malo">
               {u.telefon && <a href={`tel:${u.telefon}`}>{u.telefon}</a>}{u.telefon && u.email ? ' · ' : ''}
               {u.email && <a href={`mailto:${u.email}`}>{u.email}</a>}
-              <span className="tiho"> · {new Date(u.kreiran).toLocaleString('bs-BA')}</span>
+              <span className="tiho"> · {prikaziDatum(u.kreiran, 'sekunde')}</span>
             </div>
             <p style={{ margin: '6px 0' }}>{u.poruka}</p>
             {u.odgovor && <div className="info"><b>Vaš odgovor:</b> {u.odgovor}</div>}
-            {u.ponuda_km && <b>{u.ponuda_km} KM · do {new Date(u.vrijedi_do).toLocaleString('bs-BA')}</b>}
+            {u.ponuda_km && <b>{u.ponuda_km} KM · do {prikaziDatum(u.vrijedi_do, 'sekunde')}</b>}
             {u.za_cijenu && u.status==='novi' && <div className="akcije">
               {u.prijedlog && <button className="dugme obrub malo" onClick={()=>setOdgovori({...odgovori,[u.id]:u.prijedlog})}>Predloži cijenu · {u.prijedlog} KM</button>}
               <input className="unos" inputMode="decimal" placeholder="Cijena u KM" value={odgovori[u.id]||''} onChange={e=>setOdgovori({...odgovori,[u.id]:e.target.value})}/>
@@ -582,7 +583,7 @@ Content-Type: application/json
             <table className="tabela">
               <thead><tr><th>Vrijeme</th><th>Izvor</th><th>Novih</th><th>Ažurir.</th><th>Prodanih</th><th>Grešaka</th></tr></thead>
               <tbody>{uvozi.map((u) => (
-                <tr key={u.id}><td>{new Date(u.kreiran).toLocaleString('bs-BA')}</td><td>{u.izvor.toUpperCase()}</td><td>{u.novih}</td><td>{u.azuriranih}</td><td>{u.prodanih}</td><td>{u.gresaka}</td></tr>
+                <tr key={u.id}><td>{prikaziDatum(u.kreiran, 'sekunde')}</td><td>{u.izvor.toUpperCase()}</td><td>{u.novih}</td><td>{u.azuriranih}</td><td>{u.prodanih}</td><td>{u.gresaka}</td></tr>
               ))}</tbody>
             </table>
           </div>
@@ -652,7 +653,7 @@ function PoveziProgram({ izvor, onPromjena }) {
       </p>
       {stanje.povezan && (
         <div className={stanje.greska ? 'greska' : 'uspjeh'}>
-          {stanje.greska ? `Zadnji pokušaj: ${stanje.greska}` : `Povezano${stanje.zadnje ? `, zadnja sinhronizacija ${new Date(stanje.zadnje).toLocaleString('bs-BA')}` : ''}.`}
+          {stanje.greska ? `Zadnji pokušaj: ${stanje.greska}` : `Povezano${stanje.zadnje ? `, zadnja sinhronizacija ${prikaziDatum(stanje.zadnje, 'sekunde')}` : ''}.`}
         </div>
       )}
       <form onSubmit={sacuvaj}>
@@ -699,7 +700,7 @@ function PanelZahtjevi() {
           <div key={z.id}>
             <div className="traka" style={{ marginBottom: 2 }}>
               <b>{z.naziv}</b>
-              <span className="tiho malo">{new Date(z.kreiran).toLocaleDateString('bs-BA')} · {z.broj_ponuda} ponuda</span>
+              <span className="tiho malo">{prikaziDatum(z.kreiran)} · {z.broj_ponuda} ponuda</span>
             </div>
             <div className="malo">
               {nazivVozila(z)}{z.godiste ? `, ${z.godiste}` : ''}{z.motor ? `, ${z.motor}` : ''}{z.oem ? ` · OEM ${z.oem}` : ''}{z.grad ? ` · ${z.grad}` : ''}
@@ -976,7 +977,7 @@ function ZivoStanje({ zivo, izvor }) {
   );
   if (!zivo.vidljiv) return (
     <div className="greska">
-      <b>Dijelovi su skriveni:</b> program nije potvrdio stanje od {new Date(zivo.potvrdjeno).toLocaleString('bs-BA')} (više od {zivo.sati} h).
+      <b>Dijelovi su skriveni:</b> program nije potvrdio stanje od {prikaziDatum(zivo.potvrdjeno, 'sekunde')} (više od {zivo.sati} h).
       {izvor?.greska ? ` Greška: ${izvor.greska}.` : ''} Čim se sinhronizacija vrati, dijelovi se sami prikažu. <Link to="/panel/uvoz">Provjeri vezu →</Link>
     </div>
   );
@@ -1090,7 +1091,7 @@ function PanelPotraznja() {
               <div className="brojka"><b>{d.moji.narudzbi}</b><span>naručeno</span></div>
             </div>
             <div className="potr-dani" title="Pregledi vaših dijelova po danima">
-              {d.moji.dnevno.map((x) => <span key={x.dan} title={`${new Date(x.dan).toLocaleDateString('bs-BA')}: ${x.n}`} style={{ height: `${(x.n / maxD) * 100}%` }} />)}
+              {d.moji.dnevno.map((x) => <span key={x.dan} title={`${prikaziDatum(x.dan)}: ${x.n}`} style={{ height: `${(x.n / maxD) * 100}%` }} />)}
             </div>
             <h4 style={{ margin: '14px 0 4px' }}>Najgledaniji</h4>
             {!d.moji.dijelovi.length && <p className="tiho malo">Još niko nije gledao vaše dijelove u ovom periodu.</p>}

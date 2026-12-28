@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../datum.mjs';
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useApp } from '../store.jsx';
@@ -98,7 +99,7 @@ export function CijenaServisa({id,rez,osvjezi}) {
   const d=rez.stavke[id];
   if(!d) return <b>Dio nije dostupan</b>;
   if(d.cijena>0 && (!d.vrijedi_do || Date.parse(d.vrijedi_do)>Date.now()))
-    return <div><b>{cijena(d.cijena)}</b>{d.vrijedi_do && <div className="malo">Važi do {new Date(d.vrijedi_do).toLocaleString('bs-BA')}</div>}</div>;
+    return <div><b>{cijena(d.cijena)}</b>{d.vrijedi_do && <div className="malo">Važi do {prikaziDatum(d.vrijedi_do, 'sekunde')}</div>}</div>;
   if(d.ceka) return <b role="status">Čekamo cijenu</b>;
   async function trazi(){
     R(true);

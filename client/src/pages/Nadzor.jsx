@@ -1,10 +1,11 @@
+import { prikaziDatum } from '../datum.mjs';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, dioUrl } from '../api.js';
 import { internetId } from '../../../internet-id.mjs';
 import { Ucitavanje } from '../components/Zajednicko.jsx';
 
-const datum = t => t ? new Date(t).toLocaleString('bs-BA') : 'Nikad';
+const datum = t => t ? prikaziDatum(t, 'sekunde') : 'Nikad';
 const ms = n => n == null ? '—' : n + ' ms';
 
 function Podaci({ url, naslov, children, ucitaj = api }) {

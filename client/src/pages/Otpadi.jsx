@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../datum.mjs';
 import { lokacija } from "../mapa.js";
 import Kontakt from '../components/Kontakt.jsx';
 import { useEffect, useState } from 'react';
@@ -76,7 +77,7 @@ export function Otpad() {
             {o.recenzije.map((r, i) => (
               <div key={i}>
                 <span className="zvjezdice"><span className="zv">{'★'.repeat(r.ocjena)}<span className="prazne">{'★'.repeat(5 - r.ocjena)}</span></span></span>
-                <span className="tiho malo"> {r.ime} · {new Date(r.kreiran).toLocaleDateString('bs-BA')}</span>
+                <span className="tiho malo"> {r.ime} · {prikaziDatum(r.kreiran)}</span>
                 {r.komentar && <p style={{ margin: '4px 0 0' }}>{r.komentar}</p>}
               </div>
             ))}

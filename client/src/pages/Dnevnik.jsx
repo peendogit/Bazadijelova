@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../datum.mjs';
 import { useEffect, useState } from 'react';
 import { Ucitavanje } from '../components/Zajednicko.jsx';
 
@@ -28,7 +29,7 @@ export default function Dnevnik({ api }) {
                   <b>{r.radnja}</b>
                   <span className="malo">{!r.status ? 'Ishod nije potvrđen' : r.status < 400 ? 'Uspješno' : 'Neuspješno (' + r.status + ')'}</span>
                 </div>
-                <span className="tiho malo">{new Date(r.vrijeme).toLocaleString('bs-BA')} · {r.ime || 'Administrator'} #{r.admin_id}</span>
+                <span className="tiho malo">{prikaziDatum(r.vrijeme, 'sekunde')} · {r.ime || 'Administrator'} #{r.admin_id}</span>
               </div>
             ))}
           </div>}

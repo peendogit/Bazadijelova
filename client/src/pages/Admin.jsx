@@ -1,3 +1,4 @@
+import { prikaziDatum, datumZaApi } from '../datum.mjs';
 import Lozinka from '../components/Lozinka.jsx';
 import { Servisi, KontaktiAdmin } from '../components/Servis.jsx';
 import { Performanse, Duplikati } from './Nadzor.jsx';
@@ -40,9 +41,12 @@ export default function Admin() {
   async function paket(o, p) {
     let paket_do = null;
     if (p === 'pro') {
-      const d = prompt('Pro važi do (GGGG-MM-DD), prazno = bez isteka', new Date(Date.now() + 31 * 864e5).toISOString().slice(0, 10));
+      const d = prompt('Pro važi do (dd.mm.yyyy.), prazno = bez isteka', prikaziDatum(Date.now() + 31 * 864e5));
       if (d === null) return;
-      paket_do = d || null;
+      if (d.trim()) {
+        paket_do = datumZaApi(d);
+        if (!paket_do) return alert('Unesite ispravan datum u obliku dd.mm.yyyy.');
+      }
     }
     await api(`/admin/otpadi/${o.id}`, { metoda: 'PUT', tijelo: { paket: p, paket_do } });
     ucitaj();
@@ -108,7 +112,7 @@ export default function Admin() {
                   <td className="ao-broj"><b>{Number(o.aktivnih).toLocaleString('bs-BA')}</b><span className="ao-oznaka">Dijelova</span></td>
                   <td className="ao-paket"><div>
                     {o.paket === 'pro' ? <b>Pro</b> : 'Besplatno'}
-                    {o.paket === 'pro' && o.paket_do && <div className="tiho malo">do {new Date(o.paket_do).toLocaleDateString('bs-BA')}</div>}
+                    {o.paket === 'pro' && o.paket_do && <div className="tiho malo">do {prikaziDatum(o.paket_do)}</div>}
                     </div><div><button className="dugme obrub malo" onClick={() => paket(o, o.paket === 'pro' ? 'besplatno' : 'pro')}>{o.paket === 'pro' ? 'Ukini Pro' : 'Daj Pro'}</button></div>
                   </td>
                   <td className="malo ao-sync">

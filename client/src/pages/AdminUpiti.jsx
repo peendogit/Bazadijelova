@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../datum.mjs';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { prije } from '../api.js';
@@ -110,7 +111,7 @@ export default function AdminUpiti({ api }) {
             <div key={u.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--linija)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                 <b style={u.status === 'novi' ? { color: 'var(--crvena)' } : undefined}>{STATUS[u.status] || u.status}</b>
-                <span className="tiho malo">{new Date(u.kreiran).toLocaleString('bs-BA')}</span>
+                <span className="tiho malo">{prikaziDatum(u.kreiran, 'sekunde')}</span>
               </div>
               <div className="malo">
                 {u.dio && <>{u.dio} · </>}{u.ime}{u.telefon ? `, ${u.telefon}` : ''}{u.email ? `, ${u.email}` : ''}

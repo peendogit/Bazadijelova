@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../datum.mjs';
 import { ProfilServisa, odobren } from '../components/Servis.jsx';
 import Kontakt from '../components/Kontakt.jsx';
 import { useEffect, useState } from 'react';
@@ -47,7 +48,7 @@ export default function MojNalog({ panel = false }) {
                 <span className={`status status-${n.status}`}>{STATUSI[n.status]}</span>
               </div>
               {(n.stavke || []).map((s) => <div key={s.id} className="malo">{s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv} · {cijena(s.cijena_km)}</div>)}
-              <div className="tiho malo">{new Date(n.kreiran).toLocaleDateString('bs-BA')} · ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + dostava' : n.nacin==='licno' ? ' · lično preuzimanje' : ' · uključena dostava '+cijena(n.dostava_km)}</div>
+              <div className="tiho malo">{prikaziDatum(n.kreiran)} · ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + dostava' : n.nacin==='licno' ? ' · lično preuzimanje' : ' · uključena dostava '+cijena(n.dostava_km)}</div>
               {n.naknadna_dostava!=null && <p>Poštarina (informativno) · {cijena(n.naknadna_dostava)}</p>}
               {n.posiljka && <p>Broj pošiljke · {n.posiljka}</p>}
               {n.razlog && <p>Razlog otkazivanja · {n.razlog}</p>}
@@ -80,7 +81,7 @@ export default function MojNalog({ panel = false }) {
               </div>
               <div className="malo">{u.poruka}</div>
               {u.za_cijenu && <div className="info">
-                {u.ponuda_km ? Date.parse(u.vrijedi_do)>Date.now() ? cijena(u.ponuda_km)+' · važi do '+new Date(u.vrijedi_do).toLocaleString('bs-BA') : 'Ponuda je istekla' : 'Čekamo cijenu'}
+                {u.ponuda_km ? Date.parse(u.vrijedi_do)>Date.now() ? cijena(u.ponuda_km)+' · važi do '+prikaziDatum(u.vrijedi_do, 'sekunde') : 'Ponuda je istekla' : 'Čekamo cijenu'}
                 {u.dio_id && <Link to={'/dio/'+u.dio_id}> · Otvori dio</Link>}
               </div>}
               {u.odgovor && <div className="info"><b>Odgovor:</b> {u.odgovor}</div>}

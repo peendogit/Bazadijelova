@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../datum.mjs';
 import { useEffect, useState } from 'react';
 import { api as osnovniApi, qs } from '../api.js';
 import { Modal, Ucitavanje } from '../components/Zajednicko.jsx';
@@ -111,7 +112,7 @@ function Pravila({ otpad, api }) {
     </div>)}
     {n<lista.length && <button className="dugme obrub" onClick={()=>broj(n+40)}>Prikaži još</button>}
     <details><summary>Posljednje izmjene</summary>
-      {podaci.istorija.map((h,i)=><p key={i}>{new Date(h.vrijeme).toLocaleString('bs-BA')} · {h.ime || h.uloga || 'Obrisan nalog'} · {prikaz(h.kljuc)}<br/>{h.prije} → {h.poslije} · Dijelovi ({h.dijelova})</p>)}
+      {podaci.istorija.map((h,i)=><p key={i}>{prikaziDatum(h.vrijeme, 'sekunde')} · {h.ime || h.uloga || 'Obrisan nalog'} · {prikaz(h.kljuc)}<br/>{h.prije} → {h.poslije} · Dijelovi ({h.dijelova})</p>)}
     </details>
     {red && <Ispravka red={red} katalog={podaci.katalog} zatvori={()=>uredi(null)}
       posalji={tijelo=>api(url+qs({otpad}),{metoda:'POST',tijelo})}
