@@ -11,9 +11,9 @@ import { ucitajListu, uskladiGeneracije } from '../lib/katalog-generacija.js';
 const lista = ucitajListu();
 
 test('Lista generacija: bez duplikata, ispravne godine, nazivi iz programa', () => {
-  assert.equal(lista.length,1799);
-  assert.equal(new Set(lista.map(r=>r.marka)).size,46);
-  assert.equal(new Set(lista.map(r=>r.marka+'|'+r.model)).size,466);
+  assert.equal(lista.length,2096);
+  assert.equal(new Set(lista.map(r=>r.marka)).size,47);
+  assert.equal(new Set(lista.map(r=>r.marka+'|'+r.model)).size,691);
   const vidjeno = new Set();
   const slugovi = new Set();
   for (const r of lista) {
@@ -80,8 +80,9 @@ test('Dio iz programa otpada ide na pravu generaciju ili facelift', () => {
   // godina vozila na granici: raspon iz programa odlučuje
   assert.equal(gen('Volkswagen', { model: 'Golf 7', vozilo: 'Golf 7 (12-17)', godiste: 2016 }), 'Golf VII');
   assert.equal(gen('VW', { model: 'GOLF 5', vozilo: 'Golf 5 (03-08)' }), 'Golf V');
-  assert.equal(gen('VW', { model: 'Golf III', godiste: 1995 }), null);
-  assert.equal(gen('Opel', { model: 'Astra G', godiste: 2000 }), null);
+  // izvedbe iste generacije su spojene, pa nema dvoumljenja
+  assert.equal(gen('VW', { model: 'Golf III', godiste: 1995 }), undefined); // nema naziva iz programa: staro uparivanje
+  assert.equal(gen('Opel', { model: 'Astra G', godiste: 2000 }), 'Astra G');
   // bez godina i s više generacija: ne pogađa, dio ostaje na modelu
   assert.equal(gen('VW', { model: 'Golf 7' }), null);
   // naziv koji nije u katalogu: staro uparivanje
@@ -174,8 +175,8 @@ test('Usklađivanje kataloga čuva stare generacije (id, slug) i ništa ne briš
   const modelaPrije = db.t.modeli.length;
   const rez = await uskladiGeneracije(db, lista);
   assert.equal(rez.azuriranih, prije.length, 'svaka stara generacija je pronađena');
-  // Šest grupnih generacija iz starog seeda sada ima po više izvedbi.
-  const naslijedjene = 6;
+  // Grupne generacije iz starog seeda su opet u listi (izvedbe su spojene), pa nema naslijeđenih.
+  const naslijedjene = 0;
   assert.equal(rez.novih, lista.length + naslijedjene - prije.length);
   assert.equal(db.t.generacije.length, lista.length + naslijedjene);
   for (const g of prije) {

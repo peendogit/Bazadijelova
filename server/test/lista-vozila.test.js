@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { primijeniListuVozila, uskladiGeneracije } from '../lib/katalog-generacija.js';
+import { primijeniListuVozila, uskladiGeneracije, kljucListe } from '../lib/katalog-generacija.js';
 
 test('Nova lista čuva stare veze bez dodjele proizvoljne izvedbe', async t => {
   const db = new PGlite();
@@ -17,7 +17,32 @@ test('Nova lista čuva stare veze bez dodjele proizvoljne izvedbe', async t => {
   await db.transaction(primijeniListuVozila);
   const { rows:[broj] } = await db.query(`SELECT count(*) FILTER (WHERE NOT arhivirana)::int aktivnih,
     count(*) FILTER (WHERE arhivirana)::int starih FROM generacije`);
-  assert.deepEqual(broj,{aktivnih:1799,starih:67});
+  assert.deepEqual(broj,{aktivnih:2096,starih:0});
   const {rows} = await db.query('SELECT g.naziv FROM dijelovi d JOIN generacije g ON g.id=d.generacija_id');
   assert.deepEqual(rows,[{naziv:'Golf III'}]);
+});
+
+test('Razdvojene izvedbe iste generacije spajaju se, a dijelovi prelaze na spojenu', async t => {
+  const db = new PGlite();
+  t.after(()=>db.close());
+  await db.exec(readFileSync(new URL('../db/schema.sql',import.meta.url),'utf8'));
+  await db.transaction(primijeniListuVozila);
+  // izvedba kakva je bila u listi tipovi-1799, s dijelom, zahtjevom i pravilom otpada
+  const kljuc = kljucListe({ marka:'Peugeot', model:'407', naziv:'407 (4-cil.)' });
+  await db.query(`INSERT INTO generacije (model_id,naziv,kod,od_god,do_god,slug,kljuc_liste)
+    SELECT model_id,'407 (4-cil.)','6D',2004,2008,'407-4-cil-2004-2008',$1 FROM generacije WHERE naziv='407'`, [kljuc]);
+  await db.exec(`INSERT INTO otpadi(naziv,slug) VALUES ('Test','test');
+    INSERT INTO dijelovi(otpad_id,naziv,generacija_id,auto_gen)
+      SELECT 1,'Far',id,id FROM generacije WHERE naziv='407 (4-cil.)';
+    INSERT INTO pravila_vozila(otpad_id,kljuc,generacija_id)
+      SELECT 1,'407 1.6',id FROM generacije WHERE naziv='407 (4-cil.)';
+    DELETE FROM verzije_vozila WHERE verzija='dopuna-2096';`);
+  await db.transaction(primijeniListuVozila);
+  const { rows:[d] } = await db.query(`SELECT g.naziv, g.arhivirana, d.auto_gen=g.id auto
+    FROM dijelovi d JOIN generacije g ON g.id=d.generacija_id`);
+  assert.deepEqual(d,{naziv:'407',arhivirana:false,auto:true});
+  const { rows:[p] } = await db.query(`SELECT g.naziv FROM pravila_vozila p JOIN generacije g ON g.id=p.generacija_id`);
+  assert.equal(p.naziv,'407');
+  const { rows:[iz] } = await db.query(`SELECT arhivirana FROM generacije WHERE naziv='407 (4-cil.)'`);
+  assert.equal(iz.arhivirana,true);
 });

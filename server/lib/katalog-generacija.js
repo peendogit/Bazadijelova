@@ -22,18 +22,68 @@ export const kljucIskljucenja = {
 };
 
 const stare = JSON.parse(readFileSync(new URL('../db/katalog-stare-generacije.json', import.meta.url), 'utf8'));
+// Izvedbe iste generacije koje su bile razdvojene po motoru, točkovima ili nosivosti (npr. "407 (4-cil.)"
+// i "407 (V6)"), a sada su jedna generacija: iz → u.
+const spojene = JSON.parse(readFileSync(new URL('../db/katalog-spojene-izvedbe.json', import.meta.url), 'utf8'));
 
-// Samo jednom po bazi, u istoj transakciji s oznakom verzije.
+async function novaVerzija(db, verzija) {
+  const { rows } = await db.query(`INSERT INTO verzije_vozila(verzija) VALUES ($1)
+    ON CONFLICT DO NOTHING RETURNING verzija`, [verzija]);
+  return rows.length > 0;
+}
+
+// Svaka verzija liste primjenjuje se samo jednom po bazi, u istoj transakciji s oznakom verzije.
 export async function primijeniListuVozila(db) {
-  const upis = await db.query(`INSERT INTO verzije_vozila(verzija) VALUES ('tipovi-1799')
-    ON CONFLICT DO NOTHING RETURNING verzija`);
-  if (!upis.rows.length) return;
-  await uskladiGeneracije(db);
-  await db.query(`UPDATE generacije g SET arhivirana=true FROM modeli mo, marke m,
-    jsonb_to_recordset($1::jsonb) AS x(marka text,model text,naziv text,kljuc text)
-    WHERE mo.id=g.model_id AND m.id=mo.marka_id AND NOT g.rucno
-    AND (g.kljuc_liste=x.kljuc OR (g.kljuc_liste IS NULL AND m.naziv=x.marka AND mo.naziv=x.model AND g.naziv=x.naziv))`,
-    [JSON.stringify(stare.map(r=>({...r,kljuc:kljucListe(r)})))]);
+  if (await novaVerzija(db, 'tipovi-1799')) {
+    await uskladiGeneracije(db);
+    // Arhiviraj stare grupne generacije, osim onih koje su i dalje u listi.
+    const uListi = new Set(ucitajListu().map(kljucListe));
+    const zaArhivu = stare.map((r) => ({ ...r, kljuc: kljucListe(r) })).filter((r) => !uListi.has(r.kljuc));
+    await db.query(`UPDATE generacije g SET arhivirana=true FROM modeli mo, marke m,
+      jsonb_to_recordset($1::jsonb) AS x(marka text,model text,naziv text,kljuc text)
+      WHERE mo.id=g.model_id AND m.id=mo.marka_id AND NOT g.rucno
+      AND (g.kljuc_liste=x.kljuc OR (g.kljuc_liste IS NULL AND m.naziv=x.marka AND mo.naziv=x.model AND g.naziv=x.naziv))`,
+      [JSON.stringify(zaArhivu)]);
+  }
+  if (await novaVerzija(db, 'dopuna-2096')) {
+    await uskladiGeneracije(db);
+    await spojiIzvedbe(db);
+  }
+}
+
+// Dijelovi, zahtjevi, donori i pravila s razdvojene izvedbe prelaze na spojenu generaciju,
+// a izvedba se arhivira (stari link po ID-u i dalje radi). Ručno uređene generacije se ne diraju.
+export async function spojiIzvedbe(db, mapa = spojene) {
+  const rez = { spojenih: 0, prebacenih: 0 };
+  const lista = new Set(ucitajListu().map(kljucListe));
+  // Generacija koja je ponovo u listi (npr. "407" umjesto "407 (4-cil.)") više nije arhivirana.
+  await db.query('UPDATE generacije SET arhivirana = false WHERE arhivirana AND NOT rucno AND kljuc_liste = ANY($1::text[])',
+    [[...lista]]);
+  for (const s of mapa) {
+    const iz = kljucListe({ marka: s.marka, model: s.model, naziv: s.iz });
+    const u = kljucListe({ marka: s.marka, model: s.model, naziv: s.u });
+    if (!lista.has(u)) continue;
+    const { rows: [cilj] } = await db.query(
+      'SELECT id, rucno FROM generacije WHERE kljuc_liste = $1 ORDER BY arhivirana, id LIMIT 1', [u]);
+    if (!cilj) continue;
+    if (!cilj.rucno) await db.query('UPDATE generacije SET arhivirana = false WHERE id = $1', [cilj.id]);
+    const { rows: izvedbe } = await db.query(
+      'SELECT id FROM generacije WHERE kljuc_liste = $1 AND id <> $2 AND NOT rucno', [iz, cilj.id]);
+    for (const g of izvedbe) {
+      const veze = [
+        ['dijelovi', 'generacija_id'], ['dijelovi', 'auto_gen'], ['zahtjevi', 'generacija_id'],
+        ['potraznja', 'generacija_id'], ['pravila_vozila', 'generacija_id'], ['donori', 'katalog_gen'],
+      ];
+      for (const [tabela, kolona] of veze) {
+        const { rows } = await db.query(
+          `UPDATE ${tabela} SET ${kolona} = $2 WHERE ${kolona} = $1 RETURNING 1`, [g.id, cilj.id]);
+        if (tabela === 'dijelovi' && kolona === 'generacija_id') rez.prebacenih += rows.length;
+      }
+      await db.query('UPDATE generacije SET arhivirana = true WHERE id = $1', [g.id]);
+      rez.spojenih++;
+    }
+  }
+  return rez;
 }
 
 export async function uskladiGeneracije(db, lista = ucitajListu()) {
@@ -48,8 +98,9 @@ export async function uskladiGeneracije(db, lista = ucitajListu()) {
   // stanje prije izmjena: stari model po nazivu → id (za "stari" u listi)
   const stariModel = new Map(modeli.map((m) => [`${m.marka_id}|${m.slug}`, m.id]));
   // Sačuvaj veze i pri prelasku direktno s prvog grupnog kataloga.
+  const uListi = new Set(lista.map(kljucListe));
   const naslijedjene = stare.filter(r => {
-    if (!r.stari || gens.some(g=>g.kljuc_liste === kljucListe(r))) return false;
+    if (!r.stari || uListi.has(kljucListe(r)) || gens.some(g=>g.kljuc_liste === kljucListe(r))) return false;
     const marka = markaPoSlugu.get(slugify(r.marka));
     const model = stariModel.get(`${marka?.id}|${slugify(r.stari[0])}`);
     return gens.some(g=>g.model_id===model && g.naziv===r.stari[1] && !g.kljuc_liste);
