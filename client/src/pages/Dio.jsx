@@ -1,3 +1,4 @@
+import { lokacija } from "../mapa.js";
 import { odobren, useCijene, CijenaServisa } from '../components/Servis.jsx';
 import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
 import Kontakt from '../components/Kontakt.jsx';
@@ -11,11 +12,6 @@ import { api, km } from '../api.js';
 import { useApp } from '../store.jsx';
 import { DioKartica, Mrvice, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
-
-function mapaUrl(lat, lng) {
-  const d = 0.01;
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${lng - d},${lat - d},${lng + d},${lat + d}&layer=mapnik&marker=${lat},${lng}`;
-}
 
 export default function Dio() {
   const { id } = useParams();
@@ -101,9 +97,9 @@ export default function Dio() {
                 {o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
                 <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
 
-                {d.dostava_na_upit ? (
+                {!d.postarina?.length ? (
                   <div className="red-info"><I.Kamion /><span>Dostava po dogovoru.{o.licno_preuzimanje ? ' Moguće lično preuzimanje.' : ''}</span></div>
-                ) : d.postarina?.length > 0 ? (
+                ) : (
                   <div className="red-info" style={{ alignItems: 'flex-start' }}><I.Kamion />
                     <div style={{ flex: 1 }}>
                       <div>Poštarina{o.licno_preuzimanje ? ' · moguće lično preuzimanje' : ''}</div>
@@ -114,20 +110,11 @@ export default function Dio() {
                       ))}
                     </div>
                   </div>
-                ) : (
-                  <div className="red-info"><I.Kamion />
-                    <span>Dostava {cijena(o.dostava_cijena_km)}{o.licno_preuzimanje ? ' · moguće lično preuzimanje' : ''}</span>
-                  </div>
                 )}
                 {o.dostava_info && <div className="tiho malo">{o.dostava_info}</div>}
               </div>
             </div>
-            {o.lat && o.lng && (
-              <>
-                <iframe className="mapa" title={`Lokacija: ${o.naziv}`} src={mapaUrl(Number(o.lat), Number(o.lng))} loading="lazy" />
-                <a className="malo" href={`https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}`} target="_blank" rel="noreferrer">Upute do otpada →</a>
-              </>
-            )}
+            {lokacija(o) && <a href={lokacija(o)} target="_blank" rel="noreferrer">Otvori lokaciju otpada na mapi →</a>}
           </div>
         </div>
       </div>

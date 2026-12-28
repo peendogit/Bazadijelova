@@ -8,7 +8,7 @@ import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 
 const STATUSI = { nova: 'Nova', potvrdjena: 'Potvrđena', poslana: 'Poslana', zavrsena: 'Završena', otkazana: 'Otkazana', novi: 'Čeka odgovor', odgovoren: 'Odgovoreno', zatvoren: 'Zatvoreno' };
 
-export default function MojNalog() {
+export default function MojNalog({ panel = false }) {
   const { cijena, korisnik } = useApp();
   const [narudzbe, setNarudzbe] = useState(null);
   const [upiti, setUpiti] = useState([]);
@@ -33,11 +33,10 @@ export default function MojNalog() {
   if (!narudzbe) return <Ucitavanje />;
   return (
     <>
-      <div className="traka"><Mrvice stavke={[['Početna', '/'], ['Moj nalog']]} /></div>
+      {!panel && <div className="traka"><Mrvice stavke={[['Početna', '/'], ['Moj nalog']]} /></div>}
       <div className="kartica kartica-tijelo">
-        <h1>{korisnik.ime || korisnik.email}</h1>
-        <ProfilServisa/>
-        {korisnik.uloga==='otpad' && <Link className="dugme obrub malo" to="/panel/narudzbe">Primljene narudžbe</Link>}
+        {!panel && <h1>{korisnik.ime || korisnik.email}</h1>}
+        {!panel && <ProfilServisa/>}
         <h2 style={{ marginTop: 16 }}>{korisnik.uloga==='otpad' ? 'Moje kupovine' : 'Narudžbe'}</h2>
         {!narudzbe.length && <p className="tiho">Još nemate narudžbi.</p>}
         <div className="lista-stavki">

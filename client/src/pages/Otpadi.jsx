@@ -1,3 +1,4 @@
+import { lokacija } from "../mapa.js";
 import Kontakt from '../components/Kontakt.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -8,7 +9,7 @@ import { ListaDijelova } from './Dijelovi.jsx';
 import * as I from '../components/Ikone.jsx';
 
 export function Otpadi() {
-  const { cijena, korisnik } = useApp();
+  const { korisnik } = useApp();
   const [lista, setLista] = useState(null);
   useEffect(() => { api('/otpadi').then(setLista).catch(() => setLista([])); }, []);
   if (!lista) return <Ucitavanje />;
@@ -24,7 +25,7 @@ export function Otpadi() {
                 <div className="otpad-ikona">{o.naziv[0]}</div>
                 <div style={{ flex: 1 }}>
                   <b>{o.naziv}</b> <Zvjezdice ocjene={o.ocjene} malo />
-                  <div className="tiho malo">{o.grad} · {o.broj.toLocaleString('bs-BA')} dijelova · dostava {cijena(o.dostava_cijena_km)}</div>
+                  <div className="tiho malo">{o.grad} · {o.broj.toLocaleString('bs-BA')} dijelova</div>
                   <Provjereno ts={o.stanje_potvrdjeno} />
                 </div>
               </Link>
@@ -39,7 +40,7 @@ export function Otpadi() {
 
 export function Otpad() {
   const { slug } = useParams();
-  const { cijena, korisnik } = useApp();
+  const { korisnik } = useApp();
   const [o, setO] = useState(null);
   const [greska, setGreska] = useState('');
   const [upit, setUpit] = useState(false);
@@ -58,7 +59,8 @@ export function Otpad() {
             {o.ziv && o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
             <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
             <Kontakt viber={o.viber} whatsapp={o.whatsapp} telefon={o.telefon} grad={o.grad} />
-            <div className="red-info"><I.Kamion />Dostava {cijena(o.dostava_cijena_km)}{o.licno_preuzimanje ? ' · lično preuzimanje' : ''}</div>
+            {lokacija(o) && <a href={lokacija(o)} target="_blank" rel="noreferrer">Otvori lokaciju na mapi →</a>}
+            <div className="red-info"><I.Kamion />Dostava prema cjenovniku ili po dogovoru{o.licno_preuzimanje ? ' · lično preuzimanje' : ''}</div>
             {o.opis && <p className="tiho" style={{ marginBottom: 0 }}>{o.opis}</p>}
           </div>
           {korisnik?.provjera==='odobren' && korisnik.otpad_id!==o.id && <button className="dugme sekundarno malo" onClick={() => setUpit(true)}><I.Poruka />Pošalji upit</button>}

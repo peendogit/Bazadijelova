@@ -29,7 +29,7 @@ function KorpaOtpada({lista,rez,osvjezi,gotovo}) {
   const izbor=opcije.find(x=>String(x.id)===kurir)||opcije[0];
   const mozeLicno=rez?.stavke?.[ids[0]]?.licno_preuzimanje;
   const preuzimanje=licno && mozeLicno;
-  const dostava=preuzimanje ? 0 : !p || p.nepoznato ? null : izbor ? izbor.cijena_km : p.pausal_km;
+  const dostava=preuzimanje ? 0 : !p || p.nepoznato ? null : izbor?.cijena_km ?? null;
   const cijene=rez?.stavke||{};
   const spremna=ids.every(id=>{
     const d=cijene[id];
@@ -94,7 +94,7 @@ export default function Korpa(){
     setKorpa(k=>k.filter(d=>!ids.includes(d.id)));
   }
   return <><h1>Korpa po otpadu</h1>
-    {poslano.map(n=><p key={n.id} className="uspjeh">Narudžba #{n.id} · {n.otpad} je poslata. <Link to="/moj-nalog">Moje narudžbe</Link></p>)}
+    {poslano.map(n=><p key={n.id} className="uspjeh">Narudžba #{n.id} · {n.otpad} je poslata. <Link to={korisnik.uloga === "otpad" ? "/panel/kupovine" : "/moj-nalog"}>Moje narudžbe</Link></p>)}
     {!korpa.length && <p>Korpa je prazna. <Link to="/dijelovi">Pretraži dijelove</Link></p>}
     {[...grupe].map(([id,lista])=><KorpaOtpada key={id} lista={lista} rez={rez} osvjezi={osvjezi} gotovo={gotovo}/>)}
   </>;

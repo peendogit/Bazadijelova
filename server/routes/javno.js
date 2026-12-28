@@ -117,7 +117,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 const POLJA_LISTE = `
   d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
   d.slike[1] AS slika, d.slike, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id, g.od_god, g.do_god, CASE WHEN NOT d.rucno_vozilo THEN d.spec->>'vozilo' END vozilo_izvora,
-  k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
+  k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.stanje_potvrdjeno`;
 
 const SPOJEVI = `
   FROM dijelovi d
@@ -400,8 +400,8 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
     SELECT d.*, ${TEZINA} tezina, (SELECT naziv FROM tipovi_dijelova WHERE id = d.tip_id) tip, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, m.slug marka_slug, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.od_god, g.do_god,
            k.naziv kategorija, k.slug kategorija_slug,
            json_build_object('id', o.id, 'naziv', o.naziv, 'slug', o.slug, 'grad', o.grad, 'adresa', o.adresa,
-             'telefon', o.telefon, 'viber',o.viber,'whatsapp',o.whatsapp,'email', o.email, 'lat', o.lat, 'lng', o.lng, 'opis', o.opis,
-             'dostava_info', o.dostava_info, 'dostava_cijena_km', o.dostava_cijena_km,
+             'telefon', o.telefon, 'viber',o.viber,'whatsapp',o.whatsapp,'email', o.email, 'mapa_link', o.mapa_link, 'lat', o.lat, 'lng', o.lng, 'opis', o.opis,
+             'dostava_info', o.dostava_info,
              'licno_preuzimanje', o.licno_preuzimanje, 'stanje_potvrdjeno', o.stanje_potvrdjeno, 'ocjene', (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id)) otpad_info
     ${SPOJEVI} WHERE d.id = $1`, [int(req.params.id)]);
   if (!dio) return res.status(404).json({ greska: 'Dio nije pronađen.' });
@@ -435,8 +435,8 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
        ORDER BY d.cijena_km LIMIT 8`, [dio.oem_norm, dio.id]));
   }
   const sluzbe = await cjenovnik(dio.otpad_id);
-  const dostava_na_upit = !(Number(dio.tezina) > 0);
-  const postarina = !dostava_na_upit && sluzbe.length ? opcije(sluzbe, Number(dio.tezina)) : [];
+  const postarina = Number(dio.tezina) > 0 ? opcije(sluzbe, Number(dio.tezina)) : [];
+  const dostava_na_upit = !postarina.length;
   delete dio.tezina;
   delete dio.tezina_kg;
   res.json({ ...dio, isti_oem: isti, postarina, dostava_na_upit });
@@ -446,7 +446,7 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
 
 r.get('/otpadi', asyncH(async (_req, res) => {
   const { rows } = await q(`
-    SELECT o.id, o.naziv, o.slug, o.grad, o.telefon, o.viber, o.whatsapp, o.lat, o.lng, o.dostava_cijena_km, o.stanje_potvrdjeno, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
+    SELECT o.id, o.naziv, o.slug, o.grad, o.telefon, o.viber, o.whatsapp, o.lat, o.lng, o.stanje_potvrdjeno, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND ${AKTIVAN}) broj
     FROM otpadi o WHERE ${VIDLJIV()} ORDER BY o.naziv`);
   res.json(rows);
@@ -454,8 +454,8 @@ r.get('/otpadi', asyncH(async (_req, res) => {
 
 r.get('/otpadi/:slug', asyncH(async (req, res) => {
   const { rows: [o] } = await q(`
-    SELECT o.id, o.naziv, o.slug, o.grad, o.adresa, o.telefon, o.viber, o.whatsapp, o.email, o.lat, o.lng, o.opis,
-           o.dostava_info, o.dostava_cijena_km, o.licno_preuzimanje, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
+    SELECT o.id, o.naziv, o.slug, o.grad, o.adresa, o.telefon, o.viber, o.whatsapp, o.email, o.mapa_link, o.lat, o.lng, o.opis,
+           o.dostava_info, o.licno_preuzimanje, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
       o.stanje_potvrdjeno, ${SAMO_ZIVI() ? ZIV('o') : 'TRUE'} AS ziv,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND ${AKTIVAN}) broj
     FROM otpadi o WHERE o.slug = $1 AND o.odobren`, [req.params.slug]);

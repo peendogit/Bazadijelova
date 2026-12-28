@@ -165,7 +165,6 @@ export function Zahtjev() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                 <Kontakt telefon={p.telefon} grad={p.grad} />
                 {p.dio_id && <Link className="dugme sekundarno malo" to={`/dio/${p.dio_id}`}>Pogledaj dio</Link>}
-                <span className="tiho malo" style={{ alignSelf: 'center' }}>{p.dostava_na_upit ? 'Kontaktirajte nas za cijenu dostave.' : 'Dostava ' + cijena(p.dostava_cijena_km)}</span>
               </div>
             </div>
           ))}

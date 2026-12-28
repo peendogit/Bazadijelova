@@ -30,11 +30,11 @@ export function opcije(sluzbe, tezina) {
 // Poštarina za listu dijelova, grupisano po otpadu
 export async function izracunaj(ids, db = { query: q }) {
   const { rows } = await db.query(`
-    SELECT d.id, d.otpad_id, ${TEZINA} tezina, o.dostava_cijena_km
-    FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id WHERE d.id = ANY($1)`, [ids]);
+    SELECT d.id, d.otpad_id, ${TEZINA} tezina
+    FROM dijelovi d WHERE d.id = ANY($1)`, [ids]);
   const grupe = new Map();
   for (const d of rows) {
-    if (!grupe.has(d.otpad_id)) grupe.set(d.otpad_id, { otpad_id: d.otpad_id, tezina_kg: 0, nepoznato: 0, pausal_km: Number(d.dostava_cijena_km) || 0 });
+    if (!grupe.has(d.otpad_id)) grupe.set(d.otpad_id, { otpad_id: d.otpad_id, tezina_kg: 0, nepoznato: 0 });
     const g = grupe.get(d.otpad_id);
     if (!(Number(d.tezina) > 0)) g.nepoznato++;
     else g.tezina_kg += Number(d.tezina);

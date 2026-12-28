@@ -77,7 +77,6 @@ export function Provider({ children }) {
   const snimak = (d) => ({
     id: d.id, naziv: d.naziv, oem: d.oem, cijena_km: d.cijena_km, slika: d.slika || d.slike?.[0] || null,
     otpad_id: d.otpad_id ?? d.otpad_info?.id, otpad: d.otpad ?? d.otpad_info?.naziv, grad: d.grad ?? d.otpad_info?.grad,
-    dostava_cijena_km: d.dostava_cijena_km ?? d.otpad_info?.dostava_cijena_km,
     vozilo: nazivVozila(d),
   });
 

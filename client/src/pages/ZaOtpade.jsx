@@ -23,7 +23,6 @@ export default function ZaOtpade() {
             <li>Do <b>{p.besplatno_limit}</b> dijelova u prodaji</li>
             <li>Narudžbe, upiti i zahtjevi kupaca</li>
             <li>Obavještenja na Telegram</li>
-            <li>Uvoz iz Excela (CSV)</li>
             <li>Ocjene kupaca</li>
           </ul>
         </div>
@@ -43,7 +42,7 @@ export default function ZaOtpade() {
         <h2>Kako počinje</h2>
         <ol className="koraci">
           <li><b>Registrujte otpad.</b> Unesite naziv, grad i kontakt.</li>
-          <li><b>Unesite dijelove.</b> Ručno, iz Excela ili automatski iz vašeg programa.</li>
+          <li><b>Povežite program.</b> Zalihe se automatski sinhronizuju.</li>
           <li><b>Povežite Telegram.</b> Svaka narudžba i upit stižu vam odmah na telefon.</li>
           <li><b>Odgovarajte na „Tražim dio”.</b> Kupci objavljuju šta traže, a vi šaljete ponudu.</li>
         </ol>

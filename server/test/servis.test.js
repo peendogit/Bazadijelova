@@ -80,7 +80,11 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal(Number((await upiti()).find(u=>u.id==2).prijedlog),75);
   assert.match((await tg("123","cijena",2)).text,/75/);
   await poziv("/moj-otpad/profil",o,{ponuda_dana:0},"PUT",400);
-  await poziv("/moj-otpad/profil",o,{ponuda_dana:7},"PUT");
+  await poziv("/moj-otpad/profil",o,{mapa_link:"https://maps.app.goo.gl.example.org/x"},"PUT",400);
+  const mapa_link="https://maps.app.goo.gl/primjer";
+  await poziv("/moj-otpad/profil",o,{ponuda_dana:7,mapa_link},"PUT");
+  assert.equal((await poziv("/moj-otpad/profil",o)).data.mapa_link,mapa_link);
+  await db.exec("UPDATE dijelovi SET tezina_kg=2 WHERE id=1");
   await poziv('/moj-otpad/upiti/2',o,{cijena:75},'PUT');
   const ponude=(await upiti()).find(u=>u.id==2);
   assert.equal(Date.parse(ponude.vrijedi_do)-Date.parse(ponude.odgovoreno),7*86400000);

@@ -7,7 +7,7 @@ import { asyncH, int, normOem } from '../lib/util.js';
 import { upiti, narudzbe } from '../lib/sigurnost.js';
 import { opcionalno, prijavljen } from '../lib/auth.js';
 import crypto from 'crypto';
-import { izracunaj, TEZINA } from '../lib/postarina.js';
+import { izracunaj } from '../lib/postarina.js';
 import { VIDLJIV } from '../lib/zivo.js';
 import { zabiljezi, tipIzTeksta } from '../lib/potraznja.js';
 import { obavijestiOtpad, obavijestiAdmina, poruke, posalji, BOT_IME, ukljucen as tgUkljucen } from '../lib/telegram.js';
@@ -107,7 +107,7 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
 
   const rezultat = await transakcija(async (db) => {
     const { rows: dijelovi } = await db.query(
-      `SELECT d.id, d.naziv, d.oem, ${cijena} cijena_km, d.otpad_id, o.naziv otpad, o.dostava_cijena_km,o.licno_preuzimanje,
+      `SELECT d.id, d.naziv, d.oem, ${cijena} cijena_km, d.otpad_id, o.naziv otpad,o.licno_preuzimanje,
               d.marka_id, d.generacija_id, d.kategorija_id, d.tip_id, d.oem_norm
        FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
        ${ponuda}
@@ -130,7 +130,6 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
     const narudzbe = [];
     for (const [otpadId, lista] of poOtpadu) {
       const ukupno = lista.reduce((s, d) => s + Math.round(Number(d.cijena_km)*100), 0)/100;
-      // Poštarina: izabrana pošta iz cjenovnika otpada; bez cjenovnika paušal otpada
       let dostava = 0, kurir = null, poDogovoru = false;
       const p = postarine.find((x) => x.otpad_id === otpadId);
       if (nacinP === 'dostava') {
@@ -140,7 +139,7 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
           if (!izbor) odbij('Izabrana pošta više nije dostupna. Osvježite korpu.');
           kurir = izbor.naziv;
           if (izbor.cijena_km === null) poDogovoru = true; else dostava = izbor.cijena_km;
-        } else dostava = lista[0].dostava_cijena_km || 0;
+        } else poDogovoru = true;
       }
       if (req.body.dostava !== (poDogovoru ? null : Number(dostava))) odbij('Poštarina se promijenila. Osvježite korpu.');
       const { rows: [n] } = await db.query(
@@ -261,8 +260,7 @@ r.get('/zahtjevi/:token', asyncH(async (req, res) => {
   if (!z) return res.status(404).json({ greska: 'Zahtjev nije pronađen.' });
   const { rows: ponude } = await q(`
     SELECT p.id, p.cijena_km, p.poruka, p.kreiran, p.dio_id,
-      o.naziv otpad, o.slug otpad_slug, o.grad, o.telefon, o.dostava_cijena_km,
-      p.dio_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dijelovi d WHERE d.id=p.dio_id AND ${TEZINA} > 0) dostava_na_upit,
+      o.naziv otpad, o.slug otpad_slug, o.grad, o.telefon,
       (SELECT ROUND(AVG(ocjena)::numeric, 1) FROM ocjene WHERE otpad_id = o.id) ocjena
     FROM ponude p JOIN otpadi o ON o.id = p.otpad_id WHERE p.zahtjev_id = $1 ORDER BY p.cijena_km NULLS LAST`, [z.id]);
   res.json({ ...z, ponude });

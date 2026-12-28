@@ -11,15 +11,15 @@ Tržište polovnih auto dijelova iz više otpada (BiH i region). Raspored po uzo
 - Kilometraža vozila, dio bez cijene = „cijena na upit”.
 - **Otpad uz svaki dio:** grad, adresa, telefon, mapa, cijena dostave, lično preuzimanje, **ocjene kupaca**.
 - **Kontaktiraj otpad** posjetiocu prikazuje unesene kanale. Ako oba polja za aplikacije ostanu prazna, meni na dijelu koristi javni mobilni broj za Viber i WhatsApp.
-- **Odobreni otpadi** kupuju od drugih otpada s istog naloga. U meniju „Moje kupovine i upiti” prate poslane upite i narudžbe, a u panelu vode prodaju. Podaci za dostavu dolaze iz profila otpada.
+- **Odobreni otpadi** kupuju od drugih otpada s istog naloga. U panelu „Moje kupovine” prate poslane upite i narudžbe, a u panelu vode prodaju. Podaci za dostavu dolaze iz profila otpada.
 - **Servisi** se prijavljuju preko „Imam servis” ili iz postojećeg naloga preko „Moj nalog”. Centralni administrator provjerava podatke i JIB odnosno PIB u Admin → Servisi.
 - **Privatna ponuda** podrazumijevano važi 72 sata od odgovora otpada. Otpad u profilu bira rok od 1 do 365 dana za nove ponude. Panel i Telegram prikazuju posljednju ponudu istog otpada za isti dio kao prijedlog. Nakon isteka servis može ponovo tražiti cijenu. Odobreni servis ima zasebnu korpu za svaki otpad i može poručiti tek kada sve stavke imaju važeću cijenu.
-- **Dostava po dogovoru** omogućava narudžbu i kada nedostaje težina. Otpad naknadno upisuje informativni trošak bez nove potvrde servisa.
+- **Dostava po dogovoru** omogućava narudžbu i kada nedostaje težina ili odgovarajuća tarifa. Otpad naknadno upisuje informativni trošak bez nove potvrde servisa.
 - **Panel i privatni Telegram razgovor** koriste isti status narudžbe. Otpad može potvrditi, odbiti uz razlog ili označiti kao poslato. Broj pošiljke je opcioni. Za izmjenu stavki servis otkazuje narudžbu uz razlog prije otpreme i šalje novu.
 - Nova narudžba ne mijenja dostupnost. Potvrda prodaje skida dio iz ponude. Otkazivanje nepotvrđene narudžbe ne mijenja zalihe.
 - **Tražim dio:** kupac objavi šta traži, otpadi šalju ponude, kupac ih vidi na svom linku.
 - **Telegram obavještenja** otpadima za narudžbe, upite i zahtjeve; adminu za nove otpade.
-- **Uvoz zaliha:** CSV iz Excela, API (`POST /api/uvoz`), ili **automatsko povezivanje s Delić programom** (`/shop-api`, svakih 15 min).
+- **Uvoz zaliha:** API (`POST /api/uvoz`), ili **automatsko povezivanje s Delić programom** (`/shop-api`, svakih 15 min).
 - **Paketi:** besplatno do 100 dijelova, Pro bez ograničenja. Admin uključuje Pro ručno.
 - **Srbija:** na bazadelova.com sav tekst ide u ekavicu, cijene u dinarima (kurs `KURS_RSD_EUR`).
 - **Brza pošta:** svaki otpad u Panel → **Brza pošta** upiše svoje pošte i razrede („do 10 kg = 15 KM”). Sajt sabere težinu dijelova u paketu i pokaže tačnu poštarinu na dijelu i u korpi, a kupac bira poštu.
@@ -32,7 +32,7 @@ Tržište polovnih auto dijelova iz više otpada (BiH i region). Raspored po uzo
 Kupci vide samo otpade čiji program **automatski potvrdi stanje** najmanje jednom u 24 h (`ZIVO_SATI`).
 Potvrda je uspješno povlačenje iz programa (shop-api, svakih 15 min), svaki poziv `POST /api/uvoz`, ili `POST /api/uvoz/potvrda` (za programe koji šalju samo promjene).
 Na dijelu i otpadu piše „Stanje provjereno prije X min”. Ako potvrda kasni 24 h, otpad se sakrije, a otpad i admin dobiju Telegram poruku; čim se veza vrati, dijelovi se sami prikažu.
-Ručni CSV uvoz ne drži otpad vidljivim. Isključenje (npr. demo): `SAMO_ZIVA_SINHRONIZACIJA=0`.
+Isključenje (npr. demo): `SAMO_ZIVA_SINHRONIZACIJA=0`.
 
 ## Potražnja (Panel → Potražnja)
 
@@ -106,9 +106,9 @@ Content-Type: application/json
                   "cijena": 150, "kolicina": 1, "slike": ["https://..."] } ] }
 ```
 
-Dijelovi se uparuju po otpadu i stabilnoj vrijednosti `sifra`. Internet ID čine stalni prefiks otpada i broj dijela bez razmaka ili povlake. Prvih 676 otpada ima dva slova, zatim tri ili više. Isti prefiks označava istog dobavljača. Broj oglasa ima najmanje pet cifara, npr. `AL00042` ili `AL123456`. Pretraga po internet ID-u zahtijeva ispravan prefiks i broj. Ne resetovati sekvencu ID-eva. Parametar `oznaka` traži internet ID, internu šifru i OEM zajedno. Četvoroznakovne šifre ostaju interne. Pretraga zanemaruje razliku između velikih i malih slova. Za ažuriranje koristite istu šifru izvora. Ako je interna šifra promjenljiva, šaljite je odvojeno kao `interna_sifra`. CSV i API prihvataju i `kod_boje`, `mjenjac`, `broj_brzina`, `kod_mjenjaca`, `karoserija` i `pogon`. U javnoj pretrazi `internet_id` označava oglas, a `sifra` internu šifru otpada. Uz `"potpuno": true`, sve čega nema u listi označava se kao prodano.
+Dijelovi se uparuju po otpadu i stabilnoj vrijednosti `sifra`. Internet ID čine stalni prefiks otpada i broj dijela bez razmaka ili povlake. Prvih 676 otpada ima dva slova, zatim tri ili više. Isti prefiks označava istog dobavljača. Broj oglasa ima najmanje pet cifara, npr. `AL00042` ili `AL123456`. Pretraga po internet ID-u zahtijeva ispravan prefiks i broj. Ne resetovati sekvencu ID-eva. Parametar `oznaka` traži internet ID, internu šifru i OEM zajedno. Četvoroznakovne šifre ostaju interne. Pretraga zanemaruje razliku između velikih i malih slova. Za ažuriranje koristite istu šifru izvora. Ako je interna šifra promjenljiva, šaljite je odvojeno kao `interna_sifra`. API prihvata i `kod_boje`, `mjenjac`, `broj_brzina`, `kod_mjenjaca`, `karoserija` i `pogon`. U javnoj pretrazi `internet_id` označava oglas, a `sifra` internu šifru otpada. Uz `"potpuno": true`, sve čega nema u listi označava se kao prodano.
 
-Neobavezna kolona `euro_norma` u CSV-u i API-ju prihvata brojeve 2–7 ili oznake Euro 2 do Euro 7. Bez vrijednosti oglas ostaje vidljiv u pretrazi bez filtera Euro norme.
+Neobavezna kolona `euro_norma` u API-ju prihvata brojeve 2–7 ili oznake Euro 2 do Euro 7. Bez vrijednosti oglas ostaje vidljiv u pretrazi bez filtera Euro norme.
 
 ## Struktura
 
@@ -177,7 +177,7 @@ Samo 1.771 provjeren red od 1.799 ulazi u izbor vozila. Raspored šarafa mora
 biti isti. Tolerancija centralne rupe je 0,15 mm kao u Delić shopu. Kupac
 mora posebno provjeriti ostale mjere i nosivost.
 
-U panelu pri unosu oglasa odaberi vrstu točka. CSV i POST /api/uvoz prihvataju
+POST /api/uvoz prihvata
 tocak (felne, gume ili rezervni) i polja iz tockovi.mjs, uz naziv i stabilnu šifru.
 
 ### Uputa za Delić shop

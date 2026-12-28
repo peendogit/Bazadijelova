@@ -1,11 +1,13 @@
+import MojNalog from "./MojNalog.jsx";
+import { lokacija } from "../mapa.js";
 import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
 import Uparivanje from './Uparivanje.jsx';
 import { nazivVozila } from '../../../model.mjs';
 import { internetId } from '../../../internet-id.mjs';
 import { specifikacije, euroNorme } from '../specifikacije.js';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { NavLink, Routes, Route, Link } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
+import { useLocation, NavLink, Routes, Route, Link } from 'react-router-dom';
 import { api, qs, prije } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Modal, Ucitavanje } from '../components/Zajednicko.jsx';
@@ -32,6 +34,9 @@ function useOsvjezavanje(ucitaj, ms) {
 }
 
 export default function Panel() {
+  const { korisnik } = useApp();
+  const { pathname } = useLocation();
+  const tabovi = useRef(null);
   const [profil, setProfil] = useState(null);
   const osvjezi = useCallback(() => api('/moj-otpad/profil').then(setProfil).catch(() => {}), []);
   useEffect(() => { osvjezi(); }, [osvjezi]);
@@ -43,6 +48,16 @@ export default function Panel() {
     } catch { /* Zadrži posljednji uspješan broj. */ }
   }, []);
   useOsvjezavanje(brojNarudzbi, 10000);
+  useLayoutEffect(() => {
+    const traka = tabovi.current;
+    const tab = traka?.querySelector("a.active");
+    if (!tab) return;
+    const okvir = traka.getBoundingClientRect();
+    const red = tab.getBoundingClientRect();
+    if (red.left < okvir.left || red.right > okvir.right) {
+      traka.scrollLeft += red.left - okvir.left - (okvir.width - red.width) / 2;
+    }
+  }, [pathname, !!profil, profil?.statistika.novih_narudzbi, profil?.statistika.novih_upita]);
   if (!profil) return <Ucitavanje />;
   const s = profil.statistika;
 
@@ -54,15 +69,16 @@ export default function Panel() {
       </div>
       {!profil.odobren && <div className="info">Otpad čeka odobrenje. Dijelovi će kupcima biti vidljivi nakon odobrenja.</div>}
       {profil.odobren && <ZivoStanje zivo={profil.zivo} izvor={profil.izvor} />}
-      <nav className="panel-tabovi">
+      <nav ref={tabovi} className="panel-tabovi">
         <NavLink to="/panel" end>Pregled</NavLink>
         <NavLink to="/panel/dijelovi">Dijelovi</NavLink>
-        <NavLink to="/panel/narudzbe">Narudžbe{s.novih_narudzbi ? ` (${s.novih_narudzbi})` : ''}</NavLink>
+        <NavLink to="/panel/narudzbe">Primljene narudžbe{s.novih_narudzbi ? ` (${s.novih_narudzbi})` : ''}</NavLink>
+        {korisnik.provjera === "odobren" && <NavLink to="/panel/kupovine">Moje kupovine</NavLink>}
         <NavLink to="/panel/upiti">Upiti{s.novih_upita ? ` (${s.novih_upita})` : ''}</NavLink>
         <NavLink to="/panel/zahtjevi">Tražim dio</NavLink>
         <NavLink to="/panel/potraznja">Potražnja</NavLink>
         <NavLink to="/panel/posta">Brza pošta</NavLink>
-        <NavLink to="/panel/uvoz">Uvoz zaliha</NavLink>
+        <NavLink to="/panel/uvoz">Sinhronizacija</NavLink>
         <NavLink to="/panel/uparivanje">Uparivanje vozila</NavLink>
         <NavLink to="/panel/profil">Profil i dostava</NavLink>
       </nav>
@@ -71,8 +87,9 @@ export default function Panel() {
         <Route path="dijelovi" element={<PanelDijelovi onPromjena={osvjezi} />} />
         <Route path="zahtjevi" element={<PanelZahtjevi />} />
         <Route path="potraznja" element={<PanelPotraznja />} />
-        <Route path="posta" element={<StranicaPosta pausal={profil.dostava_cijena_km} />} />
+        <Route path="posta" element={<StranicaPosta />} />
         <Route path="narudzbe" element={<PanelNarudzbe onPromjena={osvjezi} />} />
+        {korisnik.provjera === "odobren" && <Route path="kupovine" element={<MojNalog panel />} />}
         <Route path="upiti" element={<PanelUpiti onPromjena={osvjezi} />} />
         <Route path="uvoz" element={<PanelUvoz profil={profil} onPromjena={osvjezi} />} />
         <Route path="uparivanje" element={<Uparivanje />} />
@@ -103,9 +120,8 @@ function Pregled({ s, profil }) {
         <Link to="/panel/upiti" className="brojka"><b>{s.novih_upita}</b><span>novih upita</span></Link>
       </div>
       <div className="akcije">
-        <Link to="/panel/uvoz" className="dugme sekundarno"><I.Upload />Uvezi zalihe</Link>
+        <Link to="/panel/uvoz" className="dugme sekundarno"><I.Upload />Sinhronizacija</Link>
         <Link to="/panel/zahtjevi" className="dugme obrub"><I.Poruka />Kupci traže</Link>
-        <Link to="/panel/posta" className="dugme obrub"><I.Kamion />Brza pošta</Link>
       </div>
     </div>
     </>
@@ -330,7 +346,7 @@ function PanelDijelovi({ onPromjena }) {
               <tbody>
                 {podaci.dijelovi.map((d) => (
                   <tr key={d.id}>
-                    <td><b>{d.naziv}</b><div className="tiho malo">{d.oem} · ID {internetId(d.id, d.otpad_id)}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
+                    <td><Link className="naruceni-dio" to={`/dio/${d.id}`}><b>{d.naziv}</b></Link><div className="tiho malo">{d.oem} · ID {internetId(d.id, d.otpad_id)}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
                     <td className="malo">{nazivVozila(d) || <span className="tiho">nije povezano</span>}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{d.cijena_km > 0 ? cijena(d.cijena_km) : <span className="tiho">na upit</span>}</td>
                     <td><span className={`status status-${d.status}`}>{d.status}</span></td>
@@ -450,7 +466,7 @@ function PanelUpiti({ onPromjena }) {
         {lista.map((u) => (
           <div key={u.id}>
             <div className="traka" style={{ marginBottom: 4 }}>
-              <b>{u.ime}{u.dio ? ` · ${u.dio}` : ''}</b>
+              <b>{u.ime}{u.dio && <> · {u.dio_id ? <Link className="naruceni-dio" to={`/dio/${u.dio_id}`}>{u.dio}</Link> : u.dio}</>}</b>
               <span className={`status status-${u.status}`}>{u.status}</span>
             </div>
             <div className="malo">
@@ -485,34 +501,11 @@ function PanelUpiti({ onPromjena }) {
 
 // ---------- Uvoz zaliha ----------
 
-const PRIMJER_CSV = `sifra;naziv;oem;marka;model;godiste;kategorija;km;cijena;kolicina;slike;interna_sifra;kod_boje;mjenjac;broj_brzina;kod_mjenjaca;karoserija;pogon;euro_norma
-1001;Far lijevi xenon;1K6941005;Volkswagen;Golf;2007;svjetla;185000;150;1;https://primjer.ba/slika1.jpg;C4JG;C5F;Manuelni;6;KRM;Limuzina;Prednji;Euro 4
-1002;Alternator;06F903023F;Audi;A3;2006;motor;210000;120;1;;A02;;;;;;;`;
-
 function PanelUvoz({ profil, onPromjena }) {
-  const [fajl, setFajl] = useState(null);
-  const [potpuno, setPotpuno] = useState(false);
-  const [rez, setRez] = useState(null);
-  const [greska, setGreska] = useState('');
-  const [radi, setRadi] = useState(false);
   const [uvozi, setUvozi] = useState([]);
   const [kljuc, setKljuc] = useState(profil.api_kljuc);
   const ucitajUvoze = () => api('/moj-otpad/uvozi').then(setUvozi).catch(() => {});
   useEffect(() => { ucitajUvoze(); }, []);
-
-  async function uvezi(e) {
-    e.preventDefault();
-    if (!fajl) return;
-    if (potpuno && !confirm('Svi dijelovi kojih nema u ovom fajlu biće označeni kao prodani. Nastaviti?')) return;
-    setRadi(true); setGreska(''); setRez(null);
-    const forma = new FormData();
-    forma.append('fajl', fajl);
-    if (potpuno) forma.append('potpuno', '1');
-    try {
-      setRez(await api('/moj-otpad/uvoz', { metoda: 'POST', forma }));
-      ucitajUvoze(); onPromjena();
-    } catch (err) { setGreska(err.message); } finally { setRadi(false); }
-  }
 
   async function noviKljuc() {
     if (!confirm('Stari ključ prestaje raditi. Napraviti novi?')) return;
@@ -520,40 +513,9 @@ function PanelUvoz({ profil, onPromjena }) {
     setKljuc(r.api_kljuc);
   }
 
-  const primjer = () => {
-    const url = URL.createObjectURL(new Blob(['﻿' + PRIMJER_CSV], { type: 'text/csv' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'primjer-uvoza.csv' });
-    a.click(); URL.revokeObjectURL(url);
-  };
-
   return (
     <>
       <PoveziProgram izvor={profil.izvor} onPromjena={() => { ucitajUvoze(); onPromjena(); }} />
-      <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
-        <h2>Uvoz iz CSV / Excel fajla</h2>
-        <p className="tiho malo" style={{ marginTop: 0 }}>
-          Iz Excela snimite kao „CSV UTF-8”. Dijelovi se uparuju po koloni <code>sifra</code>: postojeći se ažuriraju, novi dodaju.
-          Kolone: <code>sifra, naziv, oem, marka, model, godiste, kategorija, km, cijena, kolicina, slike, opis, motor, gorivo, interna_sifra, kod_boje, mjenjac, broj_brzina, kod_mjenjaca, karoserija, pogon, euro_norma</code>.
-          Obavezan je samo <code>naziv</code>; bez cijene dio ide kao „cijena na upit”.
-        </p>
-        <button className="dugme obrub malo" onClick={primjer}>Preuzmi primjer fajla</button>
-        <form onSubmit={uvezi} style={{ marginTop: 14 }}>
-          <input type="file" accept=".csv,text/csv" onChange={(e) => setFajl(e.target.files[0])} />
-          <label className="cekiranje" style={{ marginTop: 10 }}>
-            <input type="checkbox" checked={potpuno} onChange={(e) => setPotpuno(e.target.checked)} />
-            Fajl sadrži cijelo stanje (sve čega nema označi kao prodano)
-          </label>
-          <button className="dugme" style={{ marginTop: 10 }} disabled={!fajl || radi}><I.Upload />{radi ? 'Uvozim…' : 'Uvezi'}</button>
-        </form>
-        {greska && <div className="greska">{greska}</div>}
-        {rez && (
-          <div className="uspjeh">
-            Novih: <b>{rez.novih}</b> · ažuriranih: <b>{rez.azuriranih}</b> · označeno prodanih: <b>{rez.prodanih}</b>{rez.gresaka ? ` · grešaka: ${rez.gresaka}` : ''}{rez.preko_limita ? ` · preko limita: ${rez.preko_limita}` : ''}
-            {rez.greske?.length > 0 && <ul className="malo" style={{ margin: '6px 0 0', paddingLeft: 18 }}>{rez.greske.map((g) => <li key={g}>{g}</li>)}</ul>}
-          </div>
-        )}
-      </div>
-
       <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
         <h2>Automatska sinhronizacija (API)</h2>
         <p className="tiho malo" style={{ marginTop: 0 }}>
@@ -809,14 +771,13 @@ function CjenovnikPoste() {
 
 // ---------- Stranica: Brza pošta ----------
 
-function StranicaPosta({ pausal }) {
-  const { cijena } = useApp();
+function StranicaPosta() {
   return (
     <>
       <CjenovnikPoste />
       <TezineTipova />
       <div className="info">
-        Bez težine je dostava po dogovoru. Poštarinu možete naknadno upisati na narudžbi. Bez cjenovnika za dijelove poznate težine važi paušal od <b>{cijena(pausal || 0)}</b>. Paušal mijenjate u <Link to="/panel/profil">Profil i dostava</Link>.
+        Bez poznate težine ili odgovarajuće tarife dostava je po dogovoru. Poštarinu možete naknadno upisati na narudžbi.
       </div>
     </>
   );
@@ -925,7 +886,7 @@ function TelegramVeza({ telegram, onPromjena }) {
 function PanelProfil({ profil, onSnimljeno }) {
   const { obavijest } = useApp();
   const [f, setF] = useState(() => Object.fromEntries(
-    ['naziv', 'grad', 'adresa', 'telefon', 'viber','whatsapp','jib','ponuda_dana','email', 'lat', 'lng', 'opis', 'dostava_info', 'dostava_cijena_km'].map((k) => [k, profil[k] ?? ''])
+    ['naziv', 'grad', 'adresa', 'telefon', 'viber','whatsapp','jib','ponuda_dana','email', 'mapa_link', 'opis', 'dostava_info'].map((k) => [k, k === "mapa_link" ? lokacija(profil) : profil[k] ?? ""])
   ));
   const [licno, setLicno] = useState(profil.licno_preuzimanje);
   const [greska, setGreska] = useState('');
@@ -937,13 +898,6 @@ function PanelProfil({ profil, onSnimljeno }) {
       await api('/moj-otpad/profil', { metoda: 'PUT', tijelo: { ...f, licno_preuzimanje: licno } });
       obavijest('Profil snimljen'); onSnimljeno();
     } catch (err) { setGreska(err.message); }
-  }
-
-  function mojaLokacija() {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => setF((f) => ({ ...f, lat: pos.coords.latitude.toFixed(6), lng: pos.coords.longitude.toFixed(6) })),
-      () => setGreska('Lokacija nije dostupna. Unesite koordinate ručno (Google Maps → dugi pritisak na mapu).')
-    );
   }
 
   return (
@@ -963,18 +917,12 @@ function PanelProfil({ profil, onSnimljeno }) {
         <div><label className="oznaka">Telefon</label><input className="unos" value={f.telefon} onChange={p('telefon')} /></div>
         <div><label className="oznaka">Email</label><input className="unos" value={f.email} onChange={p('email')} /></div>
       </div>
-      <label className="oznaka">Lokacija na mapi</label>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input className="unos" placeholder="Geografska širina" value={f.lat} onChange={p('lat')} />
-        <input className="unos" placeholder="Geografska dužina" value={f.lng} onChange={p('lng')} />
-        <button type="button" className="dugme obrub malo" style={{ height: 'auto' }} onClick={mojaLokacija}><I.Lokacija /></button>
-      </div>
+      <label className="oznaka" htmlFor="mapa-link">Lokacija na mapi</label>
+      <input id="mapa-link" type="url" className="unos" value={f.mapa_link} onChange={p("mapa_link")} placeholder="https://maps.app.goo.gl/…" />
+      <div className="tiho malo">Zalijepite link iz Google Maps, Apple Maps ili OpenStreetMap.</div>
       <label className="oznaka">O otpadu</label>
       <textarea className="unos" rows="3" value={f.opis} onChange={p('opis')} />
       <h3 style={{ marginTop: 20 }}>Dostava</h3>
-      <div className="red-polja">
-        <div><label className="oznaka">Paušal za poznatu težinu bez cjenovnika (KM)</label><input className="unos" inputMode="decimal" value={f.dostava_cijena_km} onChange={p('dostava_cijena_km')} /></div>
-      </div>
       <label className="oznaka">Informacije o dostavi</label>
       <textarea className="unos" rows="2" value={f.dostava_info} onChange={p('dostava_info')} placeholder="npr. Šaljemo brzom poštom, isporuka 1-2 dana. Krupni dijelovi po dogovoru." />
       <label className="cekiranje" style={{ marginTop: 10 }}>

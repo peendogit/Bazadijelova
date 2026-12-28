@@ -1,3 +1,4 @@
+import { mapaLink } from "../lib/mapa.js";
 import { pregled, izmjena } from '../lib/uparivanje.js';
 import { procitajInternetId } from '../../internet-id.mjs';
 import { specifikacije } from '../lib/specifikacije.js';
@@ -12,7 +13,6 @@ import { q, transakcija } from '../db/index.js';
 import { asyncH, int, normOem } from '../lib/util.js';
 import { dnevnik } from '../lib/dnevnik.js';
 import { uloga } from '../lib/auth.js';
-import { parsirajCsv, uveziDijelove } from '../lib/uvoz.js';
 import { stanjePaketa, POSTAVKE } from '../lib/paket.js';
 import { BOT_IME, ukljucen as tgUkljucen, noviKod, posalji, poruke, obavijestiOtpad } from '../lib/telegram.js';
 import { sinhronizujUPozadini, uToku } from '../lib/izvor.js';
@@ -46,7 +46,6 @@ const slikeUpload = multer({
   limits: { fileSize: 8 * 1024 * 1024, files: 10 },
   fileFilter: (_req, f, cb) => cb(null, /^image\/(jpeg|png|webp)$/.test(f.mimetype)),
 });
-const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 // ---------- Profil ----------
 
@@ -266,14 +265,15 @@ r.put('/profil', asyncH(async (req, res) => {
   const dana = b.ponuda_dana == null ? null : Number(b.ponuda_dana);
   if (dana !== null && (!Number.isInteger(dana) || dana < 1 || dana > 365))
     return res.status(400).json({greska:"Rok ponude mora biti od 1 do 365 dana."});
+  const mapa = typeof b.mapa_link === "string" ? b.mapa_link.trim() : "";
+  if (mapa && !mapaLink(mapa)) return res.status(400).json({ greska: "Unesite HTTPS link sa Google Maps, Apple Maps ili OpenStreetMap." });
   const { rows: [o] } = await q(
     `UPDATE otpadi SET naziv = COALESCE($2, naziv), grad = $3, adresa = $4, telefon = $5, email = $6,
-       lat = $7, lng = $8, opis = $9, dostava_info = $10, dostava_cijena_km = COALESCE($11, dostava_cijena_km),
-       licno_preuzimanje = COALESCE($12, licno_preuzimanje), viber=$13, whatsapp=$14, ponuda_dana=COALESCE($15,ponuda_dana), jib=COALESCE($16,jib)
+       mapa_link = COALESCE($7, mapa_link), opis = $8, dostava_info = $9,
+       licno_preuzimanje = COALESCE($10, licno_preuzimanje), viber=$11, whatsapp=$12, ponuda_dana=COALESCE($13,ponuda_dana), jib=COALESCE($14,jib)
      WHERE id = $1 RETURNING *`,
     [otpadId(req), b.naziv || null, b.grad || null, b.adresa || null, b.telefon || null, b.email || null,
-     b.lat === '' || b.lat == null ? null : Number(b.lat), b.lng === '' || b.lng == null ? null : Number(b.lng),
-     b.opis || null, b.dostava_info || null, b.dostava_cijena_km === '' ? null : b.dostava_cijena_km,
+     b.mapa_link == null ? null : mapaLink(mapa) || "", b.opis || null, b.dostava_info || null,
      typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null,dana,jib||null]
   );
   res.json(o);
@@ -475,18 +475,6 @@ r.post('/zahtjevi/:id/ponuda', asyncH(async (req, res) => {
 }));
 
 // ---------- Uvoz zaliha ----------
-
-r.post('/uvoz', csvUpload.single('fajl'), asyncH(async (req, res) => {
-  if (!req.file) return res.status(400).json({ greska: 'Izaberite CSV fajl.' });
-  let tekst = req.file.buffer.toString('utf8');
-  if (tekst.includes('�')) tekst = req.file.buffer.toString('latin1'); // Excel ponekad snimi u Windows-1250/1252
-  const redovi = parsirajCsv(tekst);
-  if (!redovi.length) return res.status(400).json({ greska: 'Fajl je prazan ili nema zaglavlje.' });
-  if (redovi.length > 50000) return res.status(400).json({ greska: 'Najviše 50.000 redova po uvozu.' });
-  const rez = await transakcija((db) =>
-    uveziDijelove(db, otpadId(req), redovi, { izvor: 'csv', potpuno: req.body?.potpuno === '1' }));
-  res.json(rez);
-}));
 
 r.get('/uvozi', asyncH(async (req, res) => {
   const { rows } = await q(`SELECT * FROM uvozi WHERE otpad_id = $1 ORDER BY kreiran DESC LIMIT 20`, [otpadId(req)]);
