@@ -92,7 +92,7 @@ Na oglasu kubikažu prikaži u litrima (4200 → 4.2 L), API i dalje koristi cm�
 
 Izbor tipa s liste šalje ID javnog tipa (tip) uz naziv (q). Tada traži samo taj tip i njegove odobrene sinonime. Slobodan unos i dalje pretražuje tekst. Izmjena ili brisanje unosa poništava ID.
 
-Početna učitava osam najnovijih oglasa preko /api/dijelovi?pregled=1 iz client/index.html. Sačuvaj redoslijed izdvojenih, zatim po datumu i ID-u. Server pamti prijedloge iz /filteri najviše 60 sekundi, a pretraga čita trenutno stanje.
+Početna učitava osam najnovijih oglasa preko /api/dijelovi?pregled=1 iz client/index.html. Sačuvaj redoslijed po datumu i ID-u silazno. Server pamti prijedloge iz /filteri najviše 60 sekundi, a pretraga čita trenutno stanje.
 
 Admin kartica Upiti (`server/lib/upiti-admin.js`) pokazuje po otpadu upite za 7 i 30 dana, odgovorene, prosječno vrijeme do prvog odgovora i neodgovorene. Vrijeme odgovora je `upiti.odgovoreno`, koje panel otpada upisuje pri prvom odgovoru ili zatvaranju. Stari odgovoreni upiti nemaju vrijeme i ne ulaze u prosjek. Pragovi su `UPITI_SPORO_SATI` (24) i `UPITI_NE_JAVLJA_SATI` (72).
 

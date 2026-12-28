@@ -116,7 +116,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
 
 const POLJA_LISTE = `
   d.id, d.spec->>'interna_sifra' interna_sifra, d.naziv, d.oem, d.km, d.godiste, d.motor, d.gorivo, d.cijena_km, d.kolicina, d.status,
-  d.slike[1] AS slika, d.slike, (d.izdvojen_do > NOW()) AS izdvojen, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id, g.od_god, g.do_god, CASE WHEN NOT d.rucno_vozilo THEN d.spec->>'vozilo' END vozilo_izvora,
+  d.slike[1] AS slika, d.slike, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.id generacija_id, g.od_god, g.do_god, CASE WHEN NOT d.rucno_vozilo THEN d.spec->>'vozilo' END vozilo_izvora,
   k.naziv kategorija, o.id otpad_id, o.naziv otpad, o.slug otpad_slug, o.grad, o.dostava_cijena_km, o.stanje_potvrdjeno`;
 
 const SPOJEVI = `
@@ -353,7 +353,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     ? `FROM dijelovi d WHERE d.otpad_id = ANY(ARRAY(SELECT o.id FROM otpadi o WHERE ${VIDLJIV()})) AND`
     : `${SPOJEVI} WHERE`;
   const gdje = uslovi.join(' AND ');
-  const red = `${prioritet}(d.izdvojen_do > NOW()) IS TRUE DESC, ${sort}, d.id DESC`;
+  const red = `${prioritet}${sort}, d.id DESC`;
   const granice = `LIMIT ${poStrani} OFFSET ${(strana - 1) * poStrani}`;
   // Bez filtera saberi broj aktivnih oglasa po vidljivom otpadu.
   const broj = async () => (await q(uslovi.length === 1
@@ -364,15 +364,12 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
 
   let rows, ukupno;
   if (uslovi.length === 1 && sort === sortovi.novo && strana === 1) {
-    // Indeks po datumu ne može direktno sortirati po promjenljivom NOW().
-    // Dovoljno je uzeti prvu stranicu svake grupe, pa ih poredati zajedno.
-    const vrh = uslov => `(SELECT d.id FROM dijelovi d
-      JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
-      WHERE ${AKTIVAN} AND ${uslov} ORDER BY d.kreiran DESC, d.id DESC LIMIT ${poStrani})`;
     const rezultat = q(`WITH izbor AS MATERIALIZED (
-      ${vrh('d.izdvojen_do > NOW()')} UNION ALL ${vrh('(d.izdvojen_do > NOW()) IS NOT TRUE')}
+      SELECT d.id FROM dijelovi d
+      JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
+      WHERE ${AKTIVAN} ORDER BY d.kreiran DESC, d.id DESC LIMIT ${poStrani}
     ) SELECT ${POLJA_LISTE} ${SPOJEVI} JOIN izbor i ON i.id = d.id
-      ORDER BY ${red} LIMIT ${poStrani}`, []);
+      ORDER BY ${red}`, []);
     if (pocetna) return res.json({ dijelovi: (await rezultat).rows });
     const [lista, n] = await Promise.all([rezultat, broj()]);
     rows = lista.rows;

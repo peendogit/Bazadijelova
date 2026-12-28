@@ -57,7 +57,6 @@ export function DioKartica({ d }) {
       <SlikeKartice d={d} />
       <Link to={dioUrl(d)} style={{ color: 'inherit', display: 'contents' }}>
         <div className="dio-tijelo">
-          {d.izdvojen && <span className="oznaka-stanja izdvojeno">★ Izdvojeno</span>}
           <div className="dio-naziv">{d.naziv}</div>
           {d.rang != null && <div className="dio-vozilo">{[d.sirina_j && d.sirina_j+"J",d.et && "ET "+d.et,d.centar && "CB "+d.centar,d.dot && "DOT "+d.dot,d.sara && d.sara+" mm",d.komada && d.komada+" kom"].filter(Boolean).join(" · ")}</div>}
           <div className="dio-vozilo">{[nazivVozila(d), d.godiste].filter(Boolean).join(' · ')}</div>

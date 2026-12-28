@@ -68,7 +68,7 @@ export default function Panel() {
       </nav>
       <Routes>
         <Route index element={<Pregled s={s} profil={profil} />} />
-        <Route path="dijelovi" element={<PanelDijelovi onPromjena={osvjezi} pro={profil.paket.pro} />} />
+        <Route path="dijelovi" element={<PanelDijelovi onPromjena={osvjezi} />} />
         <Route path="zahtjevi" element={<PanelZahtjevi />} />
         <Route path="potraznja" element={<PanelPotraznja />} />
         <Route path="posta" element={<StranicaPosta pausal={profil.dostava_cijena_km} />} />
@@ -93,7 +93,6 @@ function Pregled({ s, profil }) {
       <div className="traka">
         <span>Paket: <b>{p.pro ? 'Pro' : 'Besplatno'}</b>{p.pro && p.paket_do ? ` do ${new Date(p.paket_do).toLocaleDateString('bs-BA')}` : ''}
           {!p.pro && <span className="tiho"> · {p.aktivnih} / {p.limit} dijelova</span>}
-          {p.pro && <span className="tiho"> · izdvojeno {p.izdvojenih} / {p.izdvojeni_limit}</span>}
         </span>
         {!p.pro && <Link to="/za-otpade" className="dugme sekundarno malo">Pređi na Pro</Link>}
       </div>
@@ -275,7 +274,7 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
   );
 }
 
-function PanelDijelovi({ onPromjena, pro }) {
+function PanelDijelovi({ onPromjena }) {
   const { cijena, obavijest } = useApp();
   const [podaci, setPodaci] = useState(null);
   const [status, setStatus] = useState('aktivan');
@@ -288,13 +287,6 @@ function PanelDijelovi({ onPromjena, pro }) {
     api(`/moj-otpad/dijelovi${qs({ status, q: trazi, strana })}`).then(setPodaci).catch(() => {});
   }, [status, trazi, strana]);
   useEffect(() => { ucitaj(); }, [ucitaj]);
-
-  async function izdvoji(d) {
-    try {
-      await api(`/moj-otpad/dijelovi/${d.id}/izdvoji`, { metoda: 'POST', tijelo: { ukloni: !!(d.izdvojen_do && new Date(d.izdvojen_do) > new Date()) } });
-      ucitaj(); onPromjena();
-    } catch (e) { obavijest(e.message); }
-  }
 
   async function obrisi(d) {
     if (!confirm(`Obrisati "${d.naziv}"?`)) return;
@@ -322,12 +314,11 @@ function PanelDijelovi({ onPromjena, pro }) {
               <tbody>
                 {podaci.dijelovi.map((d) => (
                   <tr key={d.id}>
-                    <td><b>{d.naziv}</b>{d.izdvojen_do && new Date(d.izdvojen_do) > new Date() && <span className="oznaka-stanja izdvojeno" style={{ marginLeft: 6 }}>★</span>}<div className="tiho malo">{d.oem} · ID {internetId(d.id, d.otpad_id)}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
+                    <td><b>{d.naziv}</b><div className="tiho malo">{d.oem} · ID {internetId(d.id, d.otpad_id)}{d.spec?.interna_sifra && ` · šifra ${d.spec.interna_sifra}`}{d.tezina != null ? ` · ${Number(d.tezina)} kg` : ' · težina nepoznata'}</div></td>
                     <td className="malo">{nazivVozila(d) || <span className="tiho">nije povezano</span>}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{d.cijena_km > 0 ? cijena(d.cijena_km) : <span className="tiho">na upit</span>}</td>
                     <td><span className={`status status-${d.status}`}>{d.status}</span></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      {pro && d.status === 'aktivan' && <><button className="dugme obrub malo" onClick={() => izdvoji(d)} title="Izdvoji na vrh pretrage">{d.izdvojen_do && new Date(d.izdvojen_do) > new Date() ? '☆' : '★'}</button>{' '}</>}
                       <button className="dugme obrub malo" onClick={() => setUredi(d)}>Uredi</button>{' '}
                       <button className="dugme opasno malo" onClick={() => obrisi(d)}>Obriši</button>
                     </td>

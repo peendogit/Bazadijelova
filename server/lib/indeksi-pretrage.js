@@ -9,7 +9,7 @@ export const izvorModela = bezKvacica(`CASE WHEN NOT d.rucno_vozilo THEN
 
 export async function pripremiIndekse(q) {
   await q(`CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_ponuda_generacija
-    ON dijelovi (generacija_id, otpad_id) INCLUDE (id, kreiran, izdvojen_do)
+    ON dijelovi (generacija_id, otpad_id) INCLUDE (id, kreiran)
     WHERE status='aktivan' AND kolicina>0`);
   await q(`CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_ponuda_otpad
     ON dijelovi (otpad_id) WHERE status='aktivan' AND kolicina>0`);

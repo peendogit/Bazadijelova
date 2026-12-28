@@ -335,7 +335,6 @@ code { background: var(--polje); padding: 1px 6px; border-radius: 5px; font-size
 /* ---------- v2.1 ---------- */
 .cijena.na-upit, .velika-cijena.na-upit { color: var(--siva); font-weight: 600; font-size: 1rem; }
 .velika-cijena.na-upit { font-size: 1.3rem; }
-.oznaka-stanja.izdvojeno { background: #fff4e0; color: #9a5b00; }
 .zvjezdice { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--siva); }
 .zvjezdice .zv { color: var(--narandzasta); letter-spacing: 1px; }
 .zvjezdice .prazne { color: #d8dce3; }

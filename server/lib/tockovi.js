@@ -50,16 +50,16 @@ export async function ponuda(db,f) {
   const smjer = f.sort==='jeftino' ? 'ASC NULLS LAST' : 'DESC';
   const vrijednost = f.sort==='jeftino' ? 'NULLIF(d.cijena_km,0)' : f.sort==='skupo' ? 'd.cijena_km' : 'd.kreiran';
   const sql=`WITH izbor AS (
-    SELECT d.id,(d.izdvojen_do>now()) IS TRUE AS izdvojen,${vrijednost} AS vrijednost,${rang} AS rang ${izvor()} ${uslovi.map(x=>' AND '+x).join('')}
+    SELECT d.id,${vrijednost} AS vrijednost,${rang} AS rang ${izvor()} ${uslovi.map(x=>' AND '+x).join('')}
   ), pogodak AS MATERIALIZED (SELECT * FROM izbor WHERE rang IS NOT NULL),
-  stranica AS MATERIALIZED (SELECT * FROM pogodak ORDER BY rang, izdvojen DESC, vrijednost ${smjer}, id DESC LIMIT 24 OFFSET ${(strana-1)*24})
+  stranica AS MATERIALIZED (SELECT * FROM pogodak ORDER BY rang, vrijednost ${smjer}, id DESC LIMIT 24 OFFSET ${(strana-1)*24})
   SELECT (SELECT count(*)::int FROM pogodak) ukupno, coalesce(json_agg(red),'[]'::json) dijelovi
     FROM (SELECT d.id,d.naziv,d.slike,d.slike[1] slika,d.cijena_km,d.otpad_id,o.naziv otpad,o.grad,
       o.stanje_potvrdjeno,d.spec->>'interna_sifra' interna_sifra,i.rang,
       d.spec->>'centar' centar,d.spec->>'sara' sara,d.spec->>'dot' dot,d.spec->>'komada' komada,
       d.spec->>'sirina_j' sirina_j,d.spec->>'et' et
       FROM stranica i JOIN dijelovi d ON d.id=i.id JOIN otpadi o ON o.id=d.otpad_id
-      ORDER BY i.rang,i.izdvojen DESC,i.vrijednost ${smjer},i.id DESC) red`;
+      ORDER BY i.rang,i.vrijednost ${smjer},i.id DESC) red`;
   const {rows:[rez]}=await db.query(sql,p);
   return {...rez,strana,strana_ukupno:Math.max(1,Math.ceil(rez.ukupno/24))};
 }

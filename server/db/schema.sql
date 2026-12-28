@@ -155,7 +155,7 @@ CREATE TABLE IF NOT EXISTS uvozi (
   kreiran    TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ===== v2.1: povezivanje programa, Telegram, paketi, izdvajanje, ocjene, zahtjevi =====
+-- ===== v2.1: povezivanje programa, Telegram, paketi, ocjene, zahtjevi =====
 
 ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS telegram_chat_id TEXT;
 ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS telegram_kod TEXT;
@@ -166,7 +166,6 @@ ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS izvor_kljuc TEXT;
 ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS izvor_zadnje TIMESTAMPTZ;
 ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS izvor_greska TEXT;
 
-ALTER TABLE dijelovi ADD COLUMN IF NOT EXISTS izdvojen_do TIMESTAMPTZ;
 ALTER TABLE narudzbe ADD COLUMN IF NOT EXISTS token TEXT;
 ALTER TABLE korisnici ADD COLUMN IF NOT EXISTS telegram_chat_id TEXT;
 
@@ -334,11 +333,9 @@ CREATE INDEX IF NOT EXISTS idx_dijelovi_javni_tip_norm ON dijelovi
   (replace(replace(translate(lower(btrim(COALESCE(NULLIF(spec->>'tip_izvora', ''), naziv))), 'čćšžČĆŠŽ', 'ccszccsz'), 'đ', 'dj'), 'Đ', 'dj'))
   WHERE status = 'aktivan' AND kolicina > 0;
 
--- Najnoviji oglasi i aktivna izdvajanja čitaju se odvojeno prije spajanja stranice.
+-- Najnoviji aktivni oglasi za početnu stranicu.
 CREATE INDEX IF NOT EXISTS idx_ponuda_novo ON dijelovi (kreiran DESC, id DESC)
-  INCLUDE (otpad_id, izdvojen_do) WHERE status = 'aktivan' AND kolicina > 0;
-CREATE INDEX IF NOT EXISTS idx_ponuda_izdvojeni ON dijelovi (izdvojen_do)
-  WHERE status = 'aktivan' AND kolicina > 0 AND izdvojen_do IS NOT NULL;
+  INCLUDE (otpad_id) WHERE status = 'aktivan' AND kolicina > 0;
 
 -- Nazivi modela u programima otpada ("Golf 7") za uparivanje dijela s generacijom; "provjeriti" = godine sa samo jednog izvora
 ALTER TABLE generacije ADD COLUMN IF NOT EXISTS nazivi_izvora TEXT[] NOT NULL DEFAULT '{}';

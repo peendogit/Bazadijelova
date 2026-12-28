@@ -258,23 +258,6 @@ r.get('/potraznja', asyncH(async (req, res) => {
   });
 }));
 
-// ---------- Izdvajanje (Pro) ----------
-
-r.post('/dijelovi/:id/izdvoji', asyncH(async (req, res) => {
-  const p = await stanjePaketa(otpadId(req));
-  const ukloni = req.body?.ukloni === true;
-  if (!ukloni) {
-    if (!p.pro) return res.status(403).json({ greska: 'Izdvajanje je dio Pro paketa.' });
-    if (p.izdvojenih >= p.izdvojeni_limit) return res.status(400).json({ greska: `Već imate ${p.izdvojenih} izdvojenih dijelova (najviše ${p.izdvojeni_limit}).` });
-  }
-  const { rows: [d] } = await q(
-    `UPDATE dijelovi SET izdvojen_do = ${ukloni ? 'NULL' : `NOW() + ($3 || ' days')::interval`}
-     WHERE id = $1 AND otpad_id = $2 RETURNING id, izdvojen_do`,
-    ukloni ? [int(req.params.id), otpadId(req)] : [int(req.params.id), otpadId(req), String(POSTAVKE().izdvojeno_dana)]);
-  if (!d) return res.status(404).json({ greska: 'Dio nije pronađen.' });
-  res.json(d);
-}));
-
 r.put('/profil', asyncH(async (req, res) => {
   const b = req.body || {};
   const jib = typeof b.jib === 'string' ? b.jib.trim() : '';

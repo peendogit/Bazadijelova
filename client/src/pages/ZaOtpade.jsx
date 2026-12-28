@@ -4,7 +4,7 @@ import { Mrvice } from '../components/Zajednicko.jsx';
 
 export default function ZaOtpade() {
   const { postavke, korisnik } = useApp();
-  const p = postavke.paketi || { besplatno_limit: 100, pro_izdvojeni: 10, izdvojeno_dana: 7, pro_cijena: 'po dogovoru' };
+  const p = postavke.paketi || { besplatno_limit: 100, pro_cijena: 'po dogovoru' };
   const cilj = korisnik?.uloga === 'otpad' ? '/panel' : '/registracija?tip=otpad';
   return (
     <>
@@ -33,7 +33,6 @@ export default function ZaOtpade() {
           <ul>
             <li><b>Neograničen</b> broj dijelova</li>
             <li>Automatsko povezivanje s vašim programom za dijelove</li>
-            <li>Do <b>{p.pro_izdvojeni}</b> izdvojenih oglasa na vrhu pretrage ({p.izdvojeno_dana} dana)</li>
             <li>Sve iz besplatnog paketa</li>
           </ul>
           <div className="tiho malo">Pro se uključuje nakon uplate. Javite se administratoru preko panela ili telefona.</div>
