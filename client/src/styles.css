@@ -734,6 +734,6 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .primljena-narudzba[open] summary::after { transform: rotate(225deg); top: 21px; }
 .nar-red { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; }
 .nar-adresa { display: flex; gap: 8px; align-items: center; font-size: .95rem; }
-.nar-adresa svg { flex: none; color: var(--plava); }
+.nar-adresa svg { width: 18px; height: 18px; flex: none; color: var(--plava); }
 .nar-sadrzaj { border-top: 1px solid var(--linija); padding: 12px; }
 .nar-sadrzaj .dugme { min-height: 40px; }
