@@ -719,3 +719,8 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 @media (max-width: 480px) {
   .panel-filter { grid-template-columns: minmax(0, 1fr); }
 }
+
+.primljena-stavka { margin: 8px 0; padding: 10px; background: var(--polje); border-radius: 8px; overflow-wrap: anywhere; }
+.sifra-narudzbe { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-bottom: 4px; }
+.sifra-narudzbe strong { font: 700 1.2rem monospace; user-select: all; }
+.sifra-narudzbe .dugme { min-height: 40px; margin-left: auto; }

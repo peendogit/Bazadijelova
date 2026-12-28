@@ -95,6 +95,8 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal(await brojNovih(),1);
   assert.equal((await primljene())[0].id,n.id);
   assert.equal((await primljene())[0].stavke[0].dio_id,1);
+  await db.exec(`UPDATE dijelovi SET spec=COALESCE(spec,'{}'::jsonb) || '{"interna_sifra":"00A7"}'::jsonb WHERE id=1`);
+  assert.equal((await primljene())[0].stavke[0].interna_sifra,"00A7");
   await poziv('/moj-otpad/narudzbe',k,undefined,'GET',403);
   const put=(tijelo,status=200)=>poziv('/moj-otpad/narudzbe/'+n.id,o,tijelo,'PUT',status);
   await put({status:'otkazana'},400);

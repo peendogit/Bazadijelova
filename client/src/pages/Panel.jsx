@@ -376,7 +376,15 @@ function PanelDijelovi({ onPromjena }) {
 // ---------- Narudžbe ----------
 
 function PanelNarudzbe({ onPromjena }) {
-  const { cijena } = useApp();
+  const { cijena, obavijest } = useApp();
+  async function kopirajSifru(sifra) {
+    try {
+      await navigator.clipboard.writeText(sifra);
+      obavijest('Šifra kopirana');
+    } catch {
+      obavijest('Označite šifru i kopirajte je ručno.');
+    }
+  }
   const [lista, setLista] = useState(null);
   const [greska, setGreska] = useState(false);
   const zahtjev = useRef(0);
@@ -429,7 +437,22 @@ function PanelNarudzbe({ onPromjena }) {
             <div className="malo">
               <a href={`tel:${n.telefon}`}>{n.telefon}</a>{n.email ? ` · ${n.email}` : ''} · {n.nacin === 'licno' ? 'lično preuzimanje' : `dostava: ${n.adresa}, ${n.grad}`}
             </div>
-            {(n.stavke || []).map((s) => <div key={s.id} className="malo">• {s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv}{s.oem ? ` (${s.oem})` : ''} · {cijena(s.cijena_km)}</div>)}
+            {(n.stavke || []).map(s => (
+              <div key={s.id} className="primljena-stavka">
+                {s.interna_sifra ? (
+                  <div className="sifra-narudzbe">
+                    <span className="tiho malo">Interna šifra</span>
+                    <strong>{s.interna_sifra}</strong>
+                    <button className="dugme obrub malo" onClick={() => kopirajSifru(s.interna_sifra)}
+                      aria-label={`Kopiraj šifru ${s.interna_sifra}`}>Kopiraj</button>
+                  </div>
+                ) : <span className="tiho malo">Interna šifra nije dostupna</span>}
+                <div className="malo">
+                  {s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv}
+                  {s.oem && ` · OEM ${s.oem}`} · {cijena(s.cijena_km)}
+                </div>
+              </div>
+            ))}
             {n.kurir && <div>{n.kurir} · {n.dostava_po_dogovoru?'po dogovoru':cijena(n.dostava_km)}</div>}
             {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
             <div className="malo"><b>Ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + poštarina po dogovoru' : ''}</b> <span className="tiho">· {new Date(n.kreiran).toLocaleString('bs-BA')}</span></div>

@@ -419,7 +419,12 @@ r.get('/narudzbe/broj', asyncH(async (req,res) => {
 
 r.get('/narudzbe', asyncH(async (req, res) => {
   const { rows } = await q(`
-    SELECT n.*, (SELECT json_agg(s ORDER BY s.id) FROM narudzba_stavke s WHERE s.narudzba_id = n.id) stavke
+    SELECT n.*, (
+      SELECT json_agg(to_jsonb(s) || jsonb_build_object('interna_sifra', d.spec->>'interna_sifra') ORDER BY s.id)
+      FROM narudzba_stavke s
+      LEFT JOIN dijelovi d ON d.id = s.dio_id AND d.otpad_id = n.otpad_id
+      WHERE s.narudzba_id = n.id
+    ) stavke
     FROM narudzbe n WHERE n.otpad_id = $1
     ORDER BY (n.status = 'nova') DESC, n.kreiran DESC, n.id DESC LIMIT 200`, [otpadId(req)]);
   res.set('Cache-Control','private, no-store').json(rows);
