@@ -66,7 +66,12 @@ function Spisak({k}) {
   const stranica=n=>{izmijeni({strana:n});document.getElementById('rezultati-pretrage')?.scrollIntoView();};
   return <>
     <section className="kartica kartica-tijelo tockovi">
-      <div className="traka"><h1>Točkovi</h1><button className="dugme obrub malo" onClick={podijeli}>Podijeli izbor</button></div>
+      <div className="traka"><h1>Točkovi</h1><button className="dugme obrub podijeli-tockove" onClick={podijeli} aria-label="Podijeli" title="Podijeli">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/>
+          <path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>
+        </svg>
+      </button></div>
       <nav aria-label="Kategorije točkova">{Object.entries(vrste).map(([x,n])=>
         <Link key={x} aria-current={k===x?'page':undefined} to={put(x)}>{n}</Link>)}</nav>
       {k!=='gume' && <>

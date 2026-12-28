@@ -47,7 +47,7 @@ export default function MojNalog() {
                 <b>#{n.id} · {n.otpad}</b>
                 <span className={`status status-${n.status}`}>{STATUSI[n.status]}</span>
               </div>
-              {(n.stavke || []).map((s) => <div key={s.id} className="malo">{s.naziv} · {cijena(s.cijena_km)}</div>)}
+              {(n.stavke || []).map((s) => <div key={s.id} className="malo">{s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv} · {cijena(s.cijena_km)}</div>)}
               <div className="tiho malo">{new Date(n.kreiran).toLocaleDateString('bs-BA')} · ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + dostava' : n.nacin==='licno' ? ' · lično preuzimanje' : ' · uključena dostava '+cijena(n.dostava_km)}</div>
               {n.naknadna_dostava!=null && <p>Poštarina (informativno) · {cijena(n.naknadna_dostava)}</p>}
               {n.posiljka && <p>Broj pošiljke · {n.posiljka}</p>}

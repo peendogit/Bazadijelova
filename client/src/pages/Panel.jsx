@@ -52,7 +52,7 @@ export default function Panel() {
         <h1 style={{ margin: 0 }}>{profil.naziv}</h1>
         {profil.odobren && <Link to={`/otpad/${profil.slug}`} className="dugme obrub malo">Javna stranica →</Link>}
       </div>
-      {!profil.odobren && <div className="info">Otpad čeka odobrenje. Dijelove već možete unositi, a kupcima će biti vidljivi nakon odobrenja.</div>}
+      {!profil.odobren && <div className="info">Otpad čeka odobrenje. Dijelovi će kupcima biti vidljivi nakon odobrenja.</div>}
       {profil.odobren && <ZivoStanje zivo={profil.zivo} izvor={profil.izvor} />}
       <nav className="panel-tabovi">
         <NavLink to="/panel" end>Pregled</NavLink>
@@ -103,7 +103,6 @@ function Pregled({ s, profil }) {
         <Link to="/panel/upiti" className="brojka"><b>{s.novih_upita}</b><span>novih upita</span></Link>
       </div>
       <div className="akcije">
-        <Link to="/panel/dijelovi?novi=1" className="dugme"><I.Dio />Dodaj dio</Link>
         <Link to="/panel/uvoz" className="dugme sekundarno"><I.Upload />Uvezi zalihe</Link>
         <Link to="/panel/zahtjevi" className="dugme obrub"><I.Poruka />Kupci traže</Link>
         <Link to="/panel/posta" className="dugme obrub"><I.Kamion />Brza pošta</Link>
@@ -281,12 +280,29 @@ function PanelDijelovi({ onPromjena }) {
   const [q, setQ] = useState('');
   const [trazi, setTrazi] = useState('');
   const [strana, setStrana] = useState(1);
-  const [uredi, setUredi] = useState(() => (new URLSearchParams(window.location.search).get('novi') ? {} : null));
+  const [uredi, setUredi] = useState(null);
+  const [greska, setGreska] = useState(false);
+  const [verzija, osvjezi] = useState(0);
+  const ucitaj = () => osvjezi(v => v + 1);
 
-  const ucitaj = useCallback(() => {
-    api(`/moj-otpad/dijelovi${qs({ status, q: trazi, strana })}`).then(setPodaci).catch(() => {});
-  }, [status, trazi, strana]);
-  useEffect(() => { ucitaj(); }, [ucitaj]);
+  useEffect(() => {
+    if (q.trim() === trazi) return;
+    const timer = setTimeout(() => {
+      setTrazi(q.trim());
+      setStrana(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [q, trazi]);
+
+  useEffect(() => {
+    const c = new AbortController();
+    setGreska(false);
+    setPodaci(null);
+    api(`/moj-otpad/dijelovi${qs({ status, q: trazi, strana })}`, { signal: c.signal })
+      .then(data => { if (!c.signal.aborted) setPodaci(data); })
+      .catch(() => { if (!c.signal.aborted) setGreska(true); });
+    return () => c.abort();
+  }, [status, trazi, strana, verzija]);
 
   async function obrisi(d) {
     if (!confirm(`Obrisati "${d.naziv}"?`)) return;
@@ -296,20 +312,20 @@ function PanelDijelovi({ onPromjena }) {
 
   return (
     <div className="kartica kartica-tijelo">
-      <div className="traka">
-        <form style={{ display: 'flex', gap: 8, flex: 1, minWidth: 220 }} onSubmit={(e) => { e.preventDefault(); setStrana(1); setTrazi(q); }}>
-          <input className="unos" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Naziv, OEM ili šifra" />
-          <select className="unos" style={{ width: 'auto' }} value={status} onChange={(e) => { setStatus(e.target.value); setStrana(1); }}>
-            <option value="aktivan">U prodaji</option><option value="prodan">Prodani</option><option value="">Svi</option>
-          </select>
-        </form>
-        <button className="dugme" onClick={() => setUredi({})}><I.Dio />Dodaj dio</button>
-      </div>
-      {!podaci ? <Ucitavanje /> : (
+      <form className="panel-filter" onSubmit={e => { e.preventDefault(); setStrana(1); setTrazi(q.trim()); }}>
+        <input type="search" className="unos" value={q} onChange={e => setQ(e.target.value)}
+          aria-label="Pretraži dijelove" placeholder="Naziv, OEM, šifra ili ID" />
+        <select className="unos" aria-label="Status dijelova" value={status}
+          onChange={e => { setStatus(e.target.value); setTrazi(q.trim()); setStrana(1); }}>
+          <option value="aktivan">U prodaji</option><option value="prodan">Prodani</option><option value="">Svi</option>
+        </select>
+      </form>
+      {greska ? <div role="alert">Učitavanje nije uspjelo. <button className="dugme obrub malo" onClick={ucitaj}>Pokušaj ponovo</button></div>
+        : !podaci ? <Ucitavanje /> : (
         <>
           <div className="tiho malo" style={{ marginBottom: 6 }}>{podaci.ukupno} dijelova</div>
           <div className="tabela-omot">
-            <table className="tabela">
+            <table className="tabela panel-dijelovi">
               <thead><tr><th>Dio</th><th>Vozilo</th><th>Cijena</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {podaci.dijelovi.map((d) => (
@@ -397,7 +413,7 @@ function PanelNarudzbe({ onPromjena }) {
             <div className="malo">
               <a href={`tel:${n.telefon}`}>{n.telefon}</a>{n.email ? ` · ${n.email}` : ''} · {n.nacin === 'licno' ? 'lično preuzimanje' : `dostava: ${n.adresa}, ${n.grad}`}
             </div>
-            {(n.stavke || []).map((s) => <div key={s.id} className="malo">• {s.naziv}{s.oem ? ` (${s.oem})` : ''} · {cijena(s.cijena_km)}</div>)}
+            {(n.stavke || []).map((s) => <div key={s.id} className="malo">• {s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv}{s.oem ? ` (${s.oem})` : ''} · {cijena(s.cijena_km)}</div>)}
             {n.kurir && <div>{n.kurir} · {n.dostava_po_dogovoru?'po dogovoru':cijena(n.dostava_km)}</div>}
             {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
             <div className="malo"><b>Ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + poštarina po dogovoru' : ''}</b> <span className="tiho">· {new Date(n.kreiran).toLocaleString('bs-BA')}</span></div>
