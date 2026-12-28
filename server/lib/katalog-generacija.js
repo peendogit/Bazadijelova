@@ -45,7 +45,7 @@ export async function primijeniListuVozila(db) {
       AND (g.kljuc_liste=x.kljuc OR (g.kljuc_liste IS NULL AND m.naziv=x.marka AND mo.naziv=x.model AND g.naziv=x.naziv))`,
       [JSON.stringify(zaArhivu)]);
   }
-  if (await novaVerzija(db, 'dopuna-2096')) {
+  if (await novaVerzija(db, 'dopuna-2237')) {
     await uskladiGeneracije(db);
     await spojiIzvedbe(db);
   }

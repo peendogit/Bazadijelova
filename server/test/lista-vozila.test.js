@@ -17,7 +17,7 @@ test('Nova lista čuva stare veze bez dodjele proizvoljne izvedbe', async t => {
   await db.transaction(primijeniListuVozila);
   const { rows:[broj] } = await db.query(`SELECT count(*) FILTER (WHERE NOT arhivirana)::int aktivnih,
     count(*) FILTER (WHERE arhivirana)::int starih FROM generacije`);
-  assert.deepEqual(broj,{aktivnih:2096,starih:0});
+  assert.deepEqual(broj,{aktivnih:2237,starih:0});
   const {rows} = await db.query('SELECT g.naziv FROM dijelovi d JOIN generacije g ON g.id=d.generacija_id');
   assert.deepEqual(rows,[{naziv:'Golf III'}]);
 });
@@ -36,7 +36,7 @@ test('Razdvojene izvedbe iste generacije spajaju se, a dijelovi prelaze na spoje
       SELECT 1,'Far',id,id FROM generacije WHERE naziv='407 (4-cil.)';
     INSERT INTO pravila_vozila(otpad_id,kljuc,generacija_id)
       SELECT 1,'407 1.6',id FROM generacije WHERE naziv='407 (4-cil.)';
-    DELETE FROM verzije_vozila WHERE verzija='dopuna-2096';`);
+    DELETE FROM verzije_vozila WHERE verzija='dopuna-2237';`);
   await db.transaction(primijeniListuVozila);
   const { rows:[d] } = await db.query(`SELECT g.naziv, g.arhivirana, d.auto_gen=g.id auto
     FROM dijelovi d JOIN generacije g ON g.id=d.generacija_id`);

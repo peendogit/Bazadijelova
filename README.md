@@ -67,7 +67,7 @@ bash deploy.sh --force
 
 ### Lista vozila (generacije i faceliftovi)
 
-Lista je u `server/db/katalog-generacije.json`. Lista (2.096 generacija, 47 marki) primjenjuje se automatski pri pokretanju servera. Izvedbe iste generacije su spojene u jednu, a dijelovi s njih prelaze na spojenu generaciju. Nakon izmjene liste pokreni jednom:
+Lista je u `server/db/katalog-generacije.json`. Lista (2.237 generacija, 59 marki) primjenjuje se automatski pri pokretanju servera. Izvedbe iste generacije su spojene u jednu, a dijelovi s njih prelaze na spojenu generaciju. Nakon izmjene liste pokreni jednom:
 
 ```bash
 cd /var/www/bazadijelova/server && npm run seed
