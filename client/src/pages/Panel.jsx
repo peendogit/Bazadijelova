@@ -427,43 +427,56 @@ function PanelNarudzbe({ onPromjena }) {
       </div>
       {greska && <p role="alert" className="greska">Učitavanje narudžbi nije uspjelo. Pokušajte ponovo.</p>}
       {!greska && !lista?.length && <p className="tiho">Još nema narudžbi.</p>}
-      <div className="lista-stavki">
-        {lista?.map((n) => (
-          <div key={n.id}>
-            <div className="traka" style={{ marginBottom: 4 }}>
-              <b>#{n.id} · {n.ime}</b>
-              <span className={`status status-${n.status}`}>{STATUS_NAR[n.status]}</span>
-            </div>
-            <div className="malo">
-              <a href={`tel:${n.telefon}`}>{n.telefon}</a>{n.email ? ` · ${n.email}` : ''} · {n.nacin === 'licno' ? 'lično preuzimanje' : `dostava: ${n.adresa}, ${n.grad}`}
-            </div>
-            {(n.stavke || []).map(s => (
-              <div key={s.id} className="primljena-stavka">
-                {s.interna_sifra ? (
-                  <div className="sifra-narudzbe">
-                    <span className="tiho malo">Interna šifra</span>
-                    <strong>{s.interna_sifra}</strong>
-                    <button className="dugme obrub malo" onClick={() => kopirajSifru(s.interna_sifra)}
-                      aria-label={`Kopiraj šifru ${s.interna_sifra}`}>Kopiraj</button>
+      <div className="primljene-narudzbe">
+        {lista?.map(n => (
+          <details key={n.id} className="primljena-narudzba">
+            <summary>
+              <span className="nar-red">
+                <strong>#{n.id} · {n.ime}</strong>
+                <span className={`status status-${n.status}`}>{STATUS_NAR[n.status]}</span>
+              </span>
+              <span className="nar-adresa">
+                {n.nacin === 'licno' ? <><I.Lokacija />Lično preuzimanje</> : <>
+                  <I.Kamion />
+                  <span><span className="tiho malo">Adresa za slanje </span>
+                    <b>{[n.adresa, n.grad].filter(Boolean).join(', ') || 'Nije unesena'}</b>
+                  </span>
+                </>}
+              </span>
+              <span className="nar-red malo">
+                <span className="tiho">{new Date(n.kreiran).toLocaleString('bs-BA', {dateStyle:'short', timeStyle:'short'})} · Stavke ({n.stavke?.length ?? 0})</span>
+                <b>{cijena(Number(n.ukupno_km) + Number(n.dostava_km || 0))}{n.dostava_po_dogovoru && ' + poštarina po dogovoru'}</b>
+              </span>
+            </summary>
+            <div className="nar-sadrzaj">
+            {n.telefon && <a className="naruceni-dio" href={`tel:${n.telefon}`}>{n.telefon}</a>}
+              {(n.stavke || []).map(s => (
+                <div key={s.id} className="primljena-stavka">
+                  {s.interna_sifra ? (
+                    <div className="sifra-narudzbe">
+                      <span className="tiho malo">Interna šifra</span>
+                      <strong>{s.interna_sifra}</strong>
+                      <button className="dugme obrub malo" onClick={() => kopirajSifru(s.interna_sifra)}
+                        aria-label={`Kopiraj šifru ${s.interna_sifra}`}>Kopiraj</button>
+                    </div>
+                  ) : <span className="tiho malo">Interna šifra nije dostupna</span>}
+                  <div className="malo">
+                    {s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv}
+                    {s.oem && ` · OEM ${s.oem}`} · {cijena(s.cijena_km)}
                   </div>
-                ) : <span className="tiho malo">Interna šifra nije dostupna</span>}
-                <div className="malo">
-                  {s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv}
-                  {s.oem && ` · OEM ${s.oem}`} · {cijena(s.cijena_km)}
                 </div>
+              ))}
+              {n.kurir && <div>{n.kurir} · {n.dostava_po_dogovoru?'po dogovoru':cijena(n.dostava_km)}</div>}
+              {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                {n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
+                {n.status==='potvrdjena' && <button className="dugme malo" onClick={()=>status(n,'poslana')}>Označi kao poslato</button>}
+                {['nova','potvrdjena'].includes(n.status) && <button className="dugme opasno malo" onClick={()=>status(n,'otkazana')}>{n.status==='nova'?'Odbij':'Otkaži'}</button>}
+                {n.dostava_po_dogovoru && n.status!=='otkazana' && <button className="dugme obrub malo" onClick={()=>status(n,'postarina')}>Poštarina {n.naknadna_dostava!=null && cijena(n.naknadna_dostava)}</button>}
+                {n.razlog && <p>{n.razlog}</p>}{n.posiljka && <p>Pošiljka {n.posiljka}</p>}
               </div>
-            ))}
-            {n.kurir && <div>{n.kurir} · {n.dostava_po_dogovoru?'po dogovoru':cijena(n.dostava_km)}</div>}
-            {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
-            <div className="malo"><b>Ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + poštarina po dogovoru' : ''}</b> <span className="tiho">· {new Date(n.kreiran).toLocaleString('bs-BA')}</span></div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-              {n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
-              {n.status==='potvrdjena' && <button className="dugme malo" onClick={()=>status(n,'poslana')}>Označi kao poslato</button>}
-              {['nova','potvrdjena'].includes(n.status) && <button className="dugme opasno malo" onClick={()=>status(n,'otkazana')}>{n.status==='nova'?'Odbij':'Otkaži'}</button>}
-              {n.dostava_po_dogovoru && n.status!=='otkazana' && <button className="dugme obrub malo" onClick={()=>status(n,'postarina')}>Poštarina {n.naknadna_dostava!=null && cijena(n.naknadna_dostava)}</button>}
-              {n.razlog && <p>{n.razlog}</p>}{n.posiljka && <p>Pošiljka {n.posiljka}</p>}
             </div>
-          </div>
+          </details>
         ))}
       </div>
     </div>

@@ -724,3 +724,16 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .sifra-narudzbe { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-bottom: 4px; }
 .sifra-narudzbe strong { font: 700 1.2rem monospace; user-select: all; }
 .sifra-narudzbe .dugme { min-height: 40px; margin-left: auto; }
+
+.primljene-narudzbe { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.primljena-narudzba { border: 1px solid var(--linija); border-radius: 10px; overflow-wrap: anywhere; }
+.primljena-narudzba summary { position: relative; display: grid; gap: 7px; padding: 12px 36px 12px 12px; list-style: none; cursor: pointer; }
+.primljena-narudzba summary::-webkit-details-marker { display: none; }
+.primljena-narudzba summary::after { content: ""; position: absolute; top: 17px; right: 15px; width: 8px; height: 8px; border: solid var(--plava); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.primljena-narudzba[open] { border-color: var(--plava); }
+.primljena-narudzba[open] summary::after { transform: rotate(225deg); top: 21px; }
+.nar-red { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; }
+.nar-adresa { display: flex; gap: 8px; align-items: center; font-size: .95rem; }
+.nar-adresa svg { flex: none; color: var(--plava); }
+.nar-sadrzaj { border-top: 1px solid var(--linija); padding: 12px; }
+.nar-sadrzaj .dugme { min-height: 40px; }
