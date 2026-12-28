@@ -137,7 +137,7 @@ export default function Vozila() {
     {!data ? stanje : <>
       <ProfilVozila v={data} />
       <h2>Dijelovi s ovog vozila</h2>
-      <ListaDijelova fiksno={{ donor: data.id }} />
+      <ListaDijelova nazivDonora={prikazModela(data.podaci.naziv)} fiksno={{ donor: data.id }} />
     </>}
   </>;
   return <>

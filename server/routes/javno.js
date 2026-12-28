@@ -397,7 +397,12 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
 
 r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
   const { rows: [dio] } = await q(`
-    SELECT d.*, ${TEZINA} tezina, (SELECT naziv FROM tipovi_dijelova WHERE id = d.tip_id) tip, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, m.slug marka_slug, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.od_god, g.do_god,
+    SELECT d.*, EXISTS (
+      SELECT 1 FROM donori v JOIN generacije gen ON gen.id=v.katalog_gen AND NOT gen.arhivirana
+      WHERE v.id=d.donor_id AND v.otpad_id=d.otpad_id AND EXISTS (
+        SELECT 1 FROM dijelovi dio WHERE dio.donor_id=v.id AND dio.otpad_id=v.otpad_id
+          AND dio.status='aktivan' AND dio.kolicina>0)
+    ) AS donor_vidljiv, ${TEZINA} tezina, (SELECT naziv FROM tipovi_dijelova WHERE id = d.tip_id) tip, COALESCE(m.naziv,d.spec->>'marka_izvora') marka, m.slug marka_slug, COALESCE(mo.naziv,d.model_izvora) model, g.naziv generacija, g.od_god, g.do_god,
            k.naziv kategorija, k.slug kategorija_slug,
            json_build_object('id', o.id, 'naziv', o.naziv, 'slug', o.slug, 'grad', o.grad, 'adresa', o.adresa,
              'telefon', o.telefon, 'viber',o.viber,'whatsapp',o.whatsapp,'email', o.email, 'mapa_link', o.mapa_link, 'lat', o.lat, 'lng', o.lng, 'opis', o.opis,
@@ -437,6 +442,8 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
   const sluzbe = await cjenovnik(dio.otpad_id);
   const postarina = Number(dio.tezina) > 0 ? opcije(sluzbe, Number(dio.tezina)) : [];
   const dostava_na_upit = !postarina.length;
+  if (!dio.donor_vidljiv) dio.donor_id = null;
+  delete dio.donor_vidljiv;
   delete dio.tezina;
   delete dio.tezina_kg;
   res.json({ ...dio, isti_oem: isti, postarina, dostava_na_upit });

@@ -49,7 +49,7 @@ function SlikeKartice({ d }) {
   </div>;
 }
 
-export function DioKartica({ d }) {
+export function DioKartica({ d, nazivDonora }) {
   const { cijenaDijela, jeSacuvan, prebaciSacuvano } = useApp();
   const sac = jeSacuvan(d.id);
   return (
@@ -59,7 +59,7 @@ export function DioKartica({ d }) {
         <div className="dio-tijelo">
           <div className="dio-naziv">{d.naziv}</div>
           {d.rang != null && <div className="dio-vozilo">{[d.sirina_j && d.sirina_j+"J",d.et && "ET "+d.et,d.centar && "CB "+d.centar,d.dot && "DOT "+d.dot,d.sara && d.sara+" mm",d.komada && d.komada+" kom"].filter(Boolean).join(" · ")}</div>}
-          <div className="dio-vozilo">{[nazivVozila(d), d.godiste].filter(Boolean).join(' · ')}</div>
+          <div className="dio-vozilo">{[nazivDonora || nazivVozila(d), d.godiste].filter(Boolean).join(' · ')}</div>
           {d.oem && <div className="dio-oem">{d.oem}</div>}
           {d.km ? <div className="dio-vozilo">{km(d.km)}</div> : null}
           <div className="dio-dno">

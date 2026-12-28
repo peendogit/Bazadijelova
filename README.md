@@ -143,8 +143,7 @@ Dohvati podatke skupno po stranici. Ako posrednički shop prosljeđuje odgovor, 
 
 Za POST /api/uvoz na dijelu važi isti format ili vozilo_id umjesto vehicleId.
 Pri svakom slanju dijela ponovi vezu, izostavljanje ID-a uklanja vezu.
-Baza preuzima vozila uz dijelove. /vozila prikazuje samo vozila s dostupnim dijelovima
-vidljivih otpada. /api/donori i /api/donori/:id koriste javni ID Baze.
+Baza preuzima vozila uz dijelove. /vozila prikazuje samo vozila vidljivih otpada s dostupnim dijelovima i uparenom, aktivnom generacijom. Filteri, kartice i profil vozila koriste katalog Baze. Neuparena vozila ostaju dostupna za uparivanje, a dijelovi u prodaji. /api/donori i /api/donori/:id koriste javni ID Baze.
 Postojeći /api/vozila ostaje katalog modela.
 
 Provjeri dva vozila istog modela, dva dijela s prvog i jedan s drugog, te dio bez veze.

@@ -54,12 +54,11 @@ export async function osvjeziKatalogDonora(db, otpad) {
 
 const dostupno = `d.donor_id=v.id AND d.otpad_id=v.otpad_id AND d.status='aktivan' AND d.kolicina>0`;
 const ponuda = () => `SELECT v.id,v.otpad_id,v.dodano,v.podaci,o.naziv otpad,o.grad,o.slug,
-    coalesce(ma.naziv,v.podaci->>'marka','') marka,
-    coalesce(mo.naziv,v.podaci->>'model','') model,g.naziv generacija,g.od_god,g.do_god,
-    CASE WHEN v.rucno THEN concat_ws(' ',ma.naziv,g.naziv) ELSE v.podaci->>'naziv' END naslov
+    ma.naziv marka,mo.naziv model,g.naziv generacija,g.od_god,g.do_god,
+    concat_ws(' ',ma.naziv,g.naziv) naslov
     FROM donori v JOIN otpadi o ON o.id=v.otpad_id AND ${VIDLJIV()}
-    LEFT JOIN generacije g ON g.id=v.katalog_gen LEFT JOIN modeli mo ON mo.id=g.model_id
-    LEFT JOIN marke ma ON ma.id=mo.marka_id
+    JOIN generacije g ON g.id=v.katalog_gen AND NOT g.arhivirana
+    JOIN modeli mo ON mo.id=g.model_id JOIN marke ma ON ma.id=mo.marka_id
     WHERE EXISTS (SELECT 1 FROM dijelovi d WHERE ${dostupno})`;
 
 export async function opcijeDonora(db) {
@@ -76,12 +75,15 @@ export async function ponudaVozila(db, id, prije, upit, marka='') {
         -- Golf V nije prefiks za pretragu generacija Golf VI i Golf VII.
         WHEN EXISTS (SELECT 1 FROM kandidati k WHERE lower(k.generacija)=lower($3))
           THEN lower(generacija)=lower($3)
+        WHEN EXISTS (SELECT 1 FROM kandidati k WHERE lower(k.model)=lower($3))
+          THEN lower(model)=lower($3)
         ELSE strpos(lower(concat_ws(' ',naslov,marka,model,generacija,podaci->>'opis',otpad,grad)),lower($3))>0
       END),
     stranica AS MATERIALIZED (SELECT * FROM izbor WHERE ($2::int IS NULL OR (coalesce(dodano,0),id) <
         (coalesce((SELECT dodano FROM donori WHERE id=$2),0),$2))
       ORDER BY dodano DESC NULLS LAST,id DESC LIMIT 25)
-    SELECT id,(CASE WHEN $1::int IS NULL THEN podaci-'slike' ELSE podaci END) || jsonb_build_object('naziv',naslov) podaci,otpad,grad,slug,ukupno,
+    SELECT id,(CASE WHEN $1::int IS NULL THEN podaci-'slike' ELSE podaci END) || jsonb_build_object(
+        'naziv',naslov,'marka',marka,'model',model,'generacija',generacija,'od_god',od_god,'do_god',do_god) podaci,otpad,grad,slug,ukupno,
       (SELECT count(*)::int FROM dijelovi d WHERE ${dostupno}) broj
     FROM stranica v ORDER BY dodano DESC NULLS LAST,id DESC`, [id,prije,upit,marka]);
   return rows;

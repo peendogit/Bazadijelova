@@ -15,6 +15,12 @@ test('Donori su odvojeni po otpadu i vozilu, bez spajanja po modelu', async t =>
   const uvoz = (o,rows) => db.transaction(tx => uveziDijelove(tx,o,rows,{izvor:'program'}));
   await uvoz(1,[dio(1,'a'),dio(2,'a'),dio(3,'b'),dio(4)]);
   await uvoz(2,[dio(1,'a')]);
+  assert.deepEqual(await ponudaVozila(db,null,null,''),[]);
+  await db.exec(`INSERT INTO marke(naziv,slug) VALUES ('Volkswagen','volkswagen');
+    INSERT INTO modeli(marka_id,naziv,slug) VALUES(1,'Golf','golf');
+    INSERT INTO generacije(model_id,naziv,slug) VALUES(1,'Golf VII','golf-7');
+    UPDATE dijelovi SET generacija_id=1 WHERE donor_id IS NOT NULL;
+    UPDATE donori SET katalog_gen=1`);
   const lista = () => ponudaVozila(db,null,null,'golf');
   assert.deepEqual((await lista()).map(v=>v.broj),[1,1,2]);
   await uvoz(1,[dio(1,'b')]);
@@ -41,6 +47,14 @@ test('Galerija se preuzima po vozilu, filteri i redoslijed koriste datum shopa',
   const ponovo = await db.transaction(tx=>uveziDijelove(tx,1,rows,{izvor:'program',potpuno:true}));
   assert.equal(ponovo.nepromijenjenih,2);
   assert.equal(ponovo.prodanih,0);
+  assert.deepEqual(await opcijeDonora(db),[]);
+  assert.deepEqual(await ponudaVozila(db,1,null,''),[]);
+  assert.equal((await db.query("SELECT count(*)::int n FROM dijelovi WHERE status='aktivan' AND donor_id IS NOT NULL")).rows[0].n,2);
+  await db.exec(`INSERT INTO marke(naziv,slug) VALUES ('VW','vw');
+    INSERT INTO modeli(marka_id,naziv,slug) SELECT id,'Golf','golf' FROM marke WHERE slug='vw';
+    INSERT INTO generacije(model_id,naziv,slug,od_god,do_god)
+      SELECT id,'Golf V','golf-v',2004,2008 FROM modeli WHERE slug='golf';
+    UPDATE donori SET katalog_gen=(SELECT id FROM generacije WHERE slug='golf-v')`);
   const lista = await ponudaVozila(db,null,null,'Golf','VW');
   assert.equal(lista[0].id,1);
   assert.equal(lista[0].ukupno,2);
@@ -51,11 +65,9 @@ test('Galerija se preuzima po vozilu, filteri i redoslijed koriste datum shopa',
   const [v] = await ponudaVozila(db,1,null,'');
   assert.deepEqual(v.podaci.slike,images);
   assert.equal(v.podaci.ccm,1598);
-  await db.exec(`INSERT INTO marke(naziv,slug) VALUES ('VW','vw');
-    INSERT INTO modeli(marka_id,naziv,slug) SELECT id,'Golf','golf' FROM marke WHERE slug='vw';
-    INSERT INTO generacije(model_id,naziv,slug,od_god,do_god)
-      SELECT id,'Golf V','golf-v',2004,2008 FROM modeli WHERE slug='golf';
-    UPDATE donori SET katalog_gen=(SELECT id FROM generacije WHERE slug='golf-v')`);
+  assert.equal(v.podaci.naziv,'VW Golf V');
+  assert.equal(v.podaci.generacija,'Golf V');
+  assert.equal(lista[0].podaci.naziv,v.podaci.naziv);
   const [opcija] = await opcijeDonora(db);
   assert.deepEqual([opcija.generacija,opcija.od_god,opcija.do_god],['Golf V',2004,2008]);
   assert.equal((await ponudaVozila(db,null,null,opcija.generacija,'VW')).length,2);
@@ -66,4 +78,7 @@ test('Galerija se preuzima po vozilu, filteri i redoslijed koriste datum shopa',
   assert.deepEqual((await ponudaVozila(db,null,null,'golf vi')).map(v=>v.id),[2]);
   assert.equal((await ponudaVozila(db,null,null,'Golf'))[0].ukupno,2);
   assert.equal((await ponudaVozila(db,null,1,'Golf V','VW')).length,0);
+  await db.exec("UPDATE generacije SET arhivirana=true WHERE slug='golf-v'");
+  assert.deepEqual(await ponudaVozila(db,1,null,''),[]);
+  assert.equal((await opcijeDonora(db)).length,1);
 });

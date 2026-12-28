@@ -6,7 +6,7 @@ import { useApp } from '../store.jsx';
 import { DioKartica, Mrvice, Ucitavanje, Prazno } from '../components/Zajednicko.jsx';
 import Pretraga, { polja } from '../components/Pretraga.jsx';
 
-export function ListaDijelova({ fiksno = {} }) {
+export function ListaDijelova({ fiksno = {}, nazivDonora }) {
   const [sp, setSp] = useSearchParams();
   const { valuta } = useApp();
   const { snimak, mreza, zapamti } = usePovratak();
@@ -57,7 +57,7 @@ export function ListaDijelova({ fiksno = {} }) {
           </Prazno></div>
         ) : (
           <>
-            <div className="mreza-dijelova" ref={mreza} onClickCapture={zapamti({ podaci, kljuc })}>{podaci.dijelovi.map((d) => <DioKartica key={d.id} d={d} />)}</div>
+            <div className="mreza-dijelova" ref={mreza} onClickCapture={zapamti({ podaci, kljuc })}>{podaci.dijelovi.map((d) => <DioKartica key={d.id} d={d} nazivDonora={nazivDonora} />)}</div>
             {podaci.strana_ukupno > 1 && (
               <div className="stranice">
                 <button className="dugme obrub malo" disabled={podaci.strana <= 1} onClick={() => postavi({ strana: podaci.strana - 1 })}>← Nazad</button>
