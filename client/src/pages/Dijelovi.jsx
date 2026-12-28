@@ -1,19 +1,39 @@
 import { usePovratak } from '../povratak.js';
-import { useEffect, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { api, qs } from '../api.js';
 import { useApp } from '../store.jsx';
 import { DioKartica, Mrvice, Ucitavanje, Prazno } from '../components/Zajednicko.jsx';
 import Pretraga, { polja } from '../components/Pretraga.jsx';
 
+function PretragaVozila({ upit, postavi }) {
+  const [unos, postaviUnos] = useState(upit);
+  useEffect(() => { postaviUnos(upit); }, [upit]);
+  useEffect(() => {
+    if (unos.trim() === upit) return;
+    const timer = setTimeout(() => postavi({ q: unos.trim() }, true), 300);
+    return () => clearTimeout(timer);
+  }, [unos, upit, postavi]);
+  return <form className="pretraga-donora" role="search" onSubmit={e => {
+    e.preventDefault();
+    postavi({ q: unos.trim() }, true);
+  }}>
+    <input type="search" className="unos" aria-label="Pretraži dijelove ovog vozila"
+      placeholder="Naziv, OEM, šifra ili ID" value={unos} onChange={e => postaviUnos(e.target.value)} />
+    <button className="dugme">Traži</button>
+  </form>;
+}
+
 export function ListaDijelova({ fiksno = {}, nazivDonora }) {
   const [sp, setSp] = useSearchParams();
-  const { valuta } = useApp();
+  const navigate = useNavigate();
+  const { valuta, korisnik } = useApp();
+  const mozeTraziti = korisnik?.uloga === 'otpad' || (korisnik?.uloga === 'kupac' && !!korisnik.servis);
   const { snimak, mreza, zapamti } = usePovratak();
   const [podaci, setPodaci] = useState(snimak?.podaci || null);
   const [greska, setGreska] = useState(false);
   const filteri = {
-    ...Object.fromEntries([...polja,'godiste','sifra','internet_id','oem'].map(k => [k, sp.get(k) || ''])),
+    ...Object.fromEntries((fiksno.donor ? (mozeTraziti ? ['q'] : []) : [...polja,'godiste','sifra','internet_id','oem']).map(k => [k, sp.get(k) || ''])),
     sort: sp.get('sort') || 'novo', strana: sp.get('strana') || '1', ...fiksno,
   };
   const kljuc = qs(filteri);
@@ -30,16 +50,18 @@ export function ListaDijelova({ fiksno = {}, nazivDonora }) {
     return () => { aktivno = false; kontroler.abort(); };
   }, [kljuc]);
 
-  const postavi = (izmjene) => {
+  const postavi = useCallback((izmjene, zamijeni = false) => {
     const n = new URLSearchParams(sp);
     for (const [k, v] of Object.entries(izmjene)) v ? n.set(k, v) : n.delete(k);
     if (!('strana' in izmjene)) n.delete('strana');
-    setSp(n);
-  };
+    if (fiksno.donor) navigate({ search: n.toString(), hash: '#rezultati-pretrage' }, { replace: zamijeni });
+    else setSp(n);
+  }, [sp, setSp, navigate, fiksno.donor]);
   return (
     <>
       {!fiksno.donor && <Pretraga key={valuta} />}
       <section id="rezultati-pretrage">
+        {fiksno.donor && mozeTraziti && <PretragaVozila key={fiksno.donor} upit={filteri.q} postavi={postavi} />}
         <div className="traka">
           <span className="tiho" aria-live="polite">{podaci ? `${podaci.ukupno.toLocaleString('bs-BA')} ${podaci.ukupno % 10 === 1 && podaci.ukupno % 100 !== 11 ? 'rezultat' : 'rezultata'}` : ' '}</span>
           <select className="unos" style={{ width: 'auto' }} value={filteri.sort} onChange={(e) => postavi({ sort: e.target.value })}>

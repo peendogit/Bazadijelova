@@ -768,3 +768,12 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 @media (max-width: 420px) {
   .mjesto-polja { grid-template-columns: minmax(0,1fr); }
 }
+
+.dio-kartica .listaj { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .dio-kartica .listaj { display: block; opacity: 0; pointer-events: none; }
+  .dio-kartica:hover .listaj, .dio-kartica .listaj:focus-visible { opacity: 1; pointer-events: auto; }
+  .dio-kartica .listaj:hover { background: var(--plava-tamna); }
+}
+.pretraga-donora { display: flex; gap: 8px; margin-bottom: 14px; }
+.pretraga-donora .unos { min-width: 0; font-size: 16px; }

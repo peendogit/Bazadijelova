@@ -52,7 +52,7 @@ Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde koris
 ## Rezultati i fotografije
 
 - Na kartici je samo interna šifra gore lijevo na poluprozirnoj podlozi. Internet ID je na oglasu gore desno, a Šifra u otpadu prva u karakteristikama kad postoji.
-- Kartice imaju prevlačenje i brojač za više slika, bez strelica i na desktopu. Koriste postojeće adrese fotografija i učitavaju samo prikazanu sliku. Na oglasu zadrži listanje, strelice na računaru i otvaranje galerije dodirom. U otvorenoj galeriji slika prati prst i klizi pri prelazu. Provjeri zum, rotaciju i tastaturu.
+- Kartice imaju prevlačenje i brojač za više slika, sa strelicama na računaru kada je miš iznad kartice. Koriste postojeće adrese fotografija i učitavaju samo prikazanu sliku. Na oglasu zadrži listanje, strelice na računaru i otvaranje galerije dodirom. U otvorenoj galeriji slika prati prst i klizi pri prelazu. Provjeri zum, rotaciju i tastaturu.
 - `client/src/povratak.js` pamti do deset posjeta u memoriji kartice preglednika. Nazad iz oglasa vraća filtere, sortiranje, stranicu i položaj rezultata na početnoj i detaljnoj pretrazi. Nakon dvije minute ponovo se traže svježi podaci.
 
 ## Primopredaja

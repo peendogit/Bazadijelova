@@ -225,6 +225,11 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const dodaj = (sql, v) => { p.push(v); uslovi.push(sql.replace('?', `$${p.length}`)); };
 
   const tekst = String(req.query.q || '').trim();
+  if (req.query.donor && tekst) {
+    const k = req.korisnik;
+    if (!(k?.uloga === 'otpad' || (k?.uloga === 'kupac' && k.servis)))
+      return res.status(403).json({ greska: 'Prijavite se kao servis ili otpad.' });
+  }
   if (req.query.tip) {
     // Izbor s liste traži samo izvorni tip ili njegov odobreni sinonim.
     // Bez izvornog tipa prihvati samo cijeli naziv, nikad procjenu za poštarinu.
@@ -262,6 +267,17 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
       sql = `(${sql} OR ${TIP_DIJELA} = ANY(ARRAY
         (SELECT ${normTip('n')} FROM javni_tipovi t CROSS JOIN LATERAL unnest(t.nazivi) AS imena(n)
          WHERE t.id = ANY($${k}::int[]))))`;
+    }
+    if (req.query.donor) {
+      const sifra = p.push(tekst);
+      const pogodak = poInternetId(tekst);
+      const ili = [sql, `lower(d.spec->>'interna_sifra')=lower($${sifra})`];
+      if (pogodak) ili.push(pogodak);
+      if (oem) {
+        const i = p.push(oem);
+        ili.push(`d.oem_norm=$${i}`, `${drugiOem}=$${i}`);
+      }
+      sql = '(' + ili.join(' OR ') + ')';
     }
     uslovi.push(sql);
   }

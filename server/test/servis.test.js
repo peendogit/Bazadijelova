@@ -8,6 +8,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pool } from '../db/index.js';
 import auth from '../routes/auth.js';
 import admin from '../routes/admin.js';
+import javno from '../routes/javno.js';
 import kupac from '../routes/kupac.js';
 import otpad from '../routes/otpad.js';
 import { telegramAkcija } from '../lib/telegram-akcije.js';
@@ -31,7 +32,7 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   };
   t.mock.method(pool,'query',query);
   t.mock.method(pool,'connect',async()=>({query,release(){}}));
-  const app=express().use(express.json()).use('/auth',auth).use('/admin',admin).use('/moj-otpad',otpad).use(kupac)
+  const app=express().use(express.json()).use('/auth',auth).use('/admin',admin).use('/moj-otpad',otpad).use(kupac).use(javno)
     .use((e,req,res,next)=>res.status(e.status||500).json({greska:e.message}));
   const server=app.listen(0,'127.0.0.1');
   t.after(()=>server.close());
@@ -56,6 +57,17 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   }
   const k=await registruj(1), drugi=await registruj(2);
   await poziv('/narudzbe','',{},'POST',401);
+  await db.exec(`INSERT INTO donori(otpad_id,izvor_id,podaci) VALUES(1,'a','{}'),(1,'b','{}');
+    UPDATE dijelovi SET donor_id=id, spec='{"interna_sifra":"AB01","drugi_oem":"123-45"}' WHERE id IN (1,2);`);
+  await poziv('/dijelovi?donor=1&q=Far','',undefined,'GET',403);
+  assert.equal((await poziv('/dijelovi?donor=1')).data.ukupno,1);
+  for (const cookie of [o,k]) {
+    for (const q of ['Far','AB01','12345']) {
+      const rez = (await poziv('/dijelovi?donor=1&q='+q,cookie)).data;
+      assert.deepEqual(rez.dijelovi.map(d=>d.id),[1]);
+    }
+    assert.equal((await poziv('/dijelovi?donor=1&q=Motor',cookie)).data.ukupno,0);
+  }
   const profilOtpada=(await poziv('/auth/ja',o)).data;
   assert.equal(profilOtpada.provjera,'odobren');
   assert.equal(profilOtpada.servis.naziv,'A');
