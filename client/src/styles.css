@@ -723,7 +723,6 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .primljena-stavka { margin: 8px 0; padding: 10px; background: var(--polje); border-radius: 8px; overflow-wrap: anywhere; }
 .sifra-narudzbe { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-bottom: 4px; }
 .sifra-narudzbe strong { font: 700 1.2rem monospace; user-select: all; }
-.sifra-narudzbe .dugme { min-height: 40px; margin-left: auto; }
 
 .primljene-narudzbe { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .primljena-narudzba { border: 1px solid var(--linija); border-radius: 10px; overflow-wrap: anywhere; }
@@ -777,3 +776,12 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 }
 .pretraga-donora { display: flex; gap: 8px; margin-bottom: 14px; }
 .pretraga-donora .unos { min-width: 0; font-size: 16px; }
+
+.nar-cijena { margin-left: auto; font-size: 1.35rem; color: var(--plava-tamna); line-height: 1.2; }
+.nar-postarina { text-align: right; }
+.nar-kontakt { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.nar-kontakt .kontakt-otpada { margin: 0 0 0 auto; }
+.nar-kontakt .kontakt-otpada a { width: 38px; min-height: 38px; border-radius: 10px; }
+.nar-kontakt .kontakt-otpada .pozovi { margin: 0; background: var(--plava-svijetla); color: var(--plava); }
+.nar-kopiraj { display: inline-grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 8px; background: transparent; color: var(--plava); cursor: pointer; }
+.nar-kopiraj:hover { background: var(--plava-svijetla); }

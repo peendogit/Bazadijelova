@@ -1,3 +1,5 @@
+import Kontakt from '../components/Kontakt.jsx';
+import { usePovratak } from '../povratak.js';
 import Mjesto from "../components/Mjesto.jsx";
 import { prikaziDatum } from '../datum.mjs';
 import MojNalog from "./MojNalog.jsx";
@@ -371,6 +373,12 @@ function PanelDijelovi({ onPromjena }) {
 // ---------- Narudžbe ----------
 
 function PanelNarudzbe({ onPromjena }) {
+  const { snimak, zapamti } = usePovratak();
+  function zapamtiStavku(e) {
+    if (!e.target.closest('.naruceni-dio')) return;
+    const otvorene = Array.from(e.currentTarget.querySelectorAll('details[open]'), el => el.dataset.narudzba);
+    zapamti({ otvorene })(e);
+  }
   const { cijena, obavijest } = useApp();
   async function kopirajSifru(sifra) {
     try {
@@ -422,41 +430,49 @@ function PanelNarudzbe({ onPromjena }) {
       </div>
       {greska && <p role="alert" className="greska">Učitavanje narudžbi nije uspjelo. Pokušajte ponovo.</p>}
       {!greska && !lista?.length && <p className="tiho">Još nema narudžbi.</p>}
-      <div className="primljene-narudzbe">
+      <div className="primljene-narudzbe" onClickCapture={zapamtiStavku}>
         {lista?.map(n => (
-          <details key={n.id} className="primljena-narudzba">
+          <details key={n.id} className="primljena-narudzba" data-narudzba={n.id}
+            open={snimak?.otvorene?.includes(String(n.id))}>
             <summary>
               <span className="nar-red">
                 <strong>#{n.id} · {n.ime}</strong>
                 <span className={`status status-${n.status}`}>{STATUS_NAR[n.status]}</span>
               </span>
-              <span className="nar-adresa">
-                {n.nacin === 'licno' ? <><I.Lokacija />Lično preuzimanje</> : <>
-                  <I.Kamion />
-                  <span className="nar-primalac">
-                    <span className="tiho malo">Adresa za slanje</span>
-                    <b>{n.naziv_primaoca || n.primalac || n.ime}</b>
-                    <span>{n.adresa}</span>
-                    <span>{[n.postanski_broj,n.grad].filter(Boolean).join(" ")}</span>
-                    <span>{n.telefon}</span>
-                  </span>
-                </>}
+              <span className="nar-red">
+                <span className="tiho malo">{prikaziDatum(n.kreiran, true)} · Stavke ({n.stavke?.length ?? 0})</span>
+                <strong className="nar-cijena">{cijena(Number(n.ukupno_km) + Number(n.dostava_km || 0))}</strong>
               </span>
-              <span className="nar-red malo">
-                <span className="tiho">{prikaziDatum(n.kreiran, true)} · Stavke ({n.stavke?.length ?? 0})</span>
-                <b>{cijena(Number(n.ukupno_km) + Number(n.dostava_km || 0))}{n.dostava_po_dogovoru && ' + poštarina po dogovoru'}</b>
-              </span>
+              {n.dostava_po_dogovoru && <span className="tiho malo nar-postarina">+ poštarina po dogovoru</span>}
             </summary>
             <div className="nar-sadrzaj">
-            {n.telefon && <a className="naruceni-dio" href={`tel:${n.telefon}`}>{n.telefon}</a>}
+              <div className="nar-kontakt">
+                <div className="nar-primalac">
+                  <span className="nar-adresa tiho malo">
+                    {n.nacin === 'licno' ? <><I.Lokacija />Lično preuzimanje</> : <><I.Kamion />Adresa za slanje</>}
+                  </span>
+                  <b>{n.naziv_primaoca || n.primalac || n.ime}</b>
+                  {n.nacin !== 'licno' && <>
+                    <span>{n.adresa}</span>
+                    <span>{[n.postanski_broj,n.grad].filter(Boolean).join(' ')}</span>
+                  </>}
+                  <span>{n.telefon}</span>
+                </div>
+                {n.telefon && <Kontakt ikonice telefon={n.telefon} grad={n.grad} viber={n.telefon} whatsapp={n.telefon} />}
+              </div>
               {(n.stavke || []).map(s => (
-                <div key={s.id} className="primljena-stavka">
+                <div key={s.id} data-dio={`stavka-${s.id}`} className="primljena-stavka">
                   {s.interna_sifra ? (
                     <div className="sifra-narudzbe">
                       <span className="tiho malo">Interna šifra</span>
                       <strong>{s.interna_sifra}</strong>
-                      <button className="dugme obrub malo" onClick={() => kopirajSifru(s.interna_sifra)}
-                        aria-label={`Kopiraj šifru ${s.interna_sifra}`}>Kopiraj</button>
+                      <button type="button" className="nar-kopiraj" title="Kopiraj šifru" onClick={() => kopirajSifru(s.interna_sifra)}
+                        aria-label={`Kopiraj šifru ${s.interna_sifra}`}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                          <rect x="8" y="8" width="13" height="13" rx="2" />
+                          <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1" />
+                        </svg>
+                      </button>
                     </div>
                   ) : <span className="tiho malo">Interna šifra nije dostupna</span>}
                   <div className="malo">

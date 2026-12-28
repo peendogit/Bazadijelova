@@ -14,7 +14,7 @@ function brojZaPoruku(telefon, grad) {
   return /^[1-9]\d{7,14}$/.test(broj) ? broj : '';
 }
 
-export default function Kontakt({ telefon, grad, poruka, viber, whatsapp, kratko }) {
+export default function Kontakt({ telefon, grad, poruka, viber, whatsapp, kratko, ikonice }) {
   const broj = brojZaPoruku(telefon, grad);
   // Stariji profili imaju samo javni mobilni broj.
   const mobilni = kratko && !viber && !whatsapp && /^38[17]6\d{7,8}$/.test(broj) ? broj : '';
@@ -23,8 +23,8 @@ export default function Kontakt({ telefon, grad, poruka, viber, whatsapp, kratko
   if (!telefon && !vb && !wa) return null;
   return (
     <span className="kontakt-otpada">
-      {telefon && <a className="pozovi" href={'tel:' + (broj ? '+' + broj : telefon)}>
-        <Telefon width="17" height="17" />{kratko ? "Telefon" : <span>Pozovi <b>{telefon}</b></span>}
+      {telefon && <a className="pozovi" aria-label={ikonice ? 'Pozovi' : undefined} title={ikonice ? 'Pozovi' : undefined} href={'tel:' + (broj ? '+' + broj : telefon)}>
+        <Telefon width="17" height="17" />{ikonice ? null : kratko ? "Telefon" : <span>Pozovi <b>{telefon}</b></span>}
       </a>}
       {vb &&
         <a className="kontakt-viber" aria-label="Viber" title="Viber" href={'viber://chat?number=%2B' + vb + (poruka ? '&draft='+encodeURIComponent(poruka) : '')}>
