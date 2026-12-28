@@ -155,6 +155,8 @@ CREATE TABLE IF NOT EXISTS uvozi (
   kreiran    TIMESTAMPTZ DEFAULT NOW()
 );
 
+ALTER TABLE uvozi ADD COLUMN IF NOT EXISTS stanje_programa JSONB;
+
 -- ===== v2.1: povezivanje programa, Telegram, paketi, ocjene, zahtjevi =====
 
 ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS telegram_chat_id TEXT;

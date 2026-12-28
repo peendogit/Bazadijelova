@@ -535,6 +535,50 @@ function PanelUpiti({ onPromjena }) {
 }
 
 // ---------- Uvoz zaliha ----------
+function ProvjeraZaliha() {
+  const [stanje, postavi] = useState(null);
+  const [radi, cekaj] = useState(false);
+  const [greska, prijavi] = useState(false);
+  async function provjeri() {
+    cekaj(true);
+    prijavi(false);
+    try { postavi(await api('/moj-otpad/provjera-zaliha')); }
+    catch { postavi(null); prijavi(true); }
+    finally { cekaj(false); }
+  }
+  const broj = n => n == null ? '—' : n.toLocaleString('bs-BA');
+  return <section className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
+    <div className="traka">
+      <h3>Provjera zaliha</h3>
+      <button className="dugme obrub malo" disabled={radi} onClick={provjeri}>{radi ? 'Provjeravam…' : 'Uporedi stanje'}</button>
+    </div>
+    <p className="tiho malo">Poredi broj oglasa iz posljednjeg uvoza s trenutnom ponudom na Bazi. Provjera ne mijenja zalihe.</p>
+    {greska && <p role="alert">Provjera nije uspjela. Pokušajte ponovo.</p>}
+    {stanje && <div aria-live="polite">
+      <p>{stanje.program?.brojevi ? 'Uvoz iz programa · ' + prikaziDatum(stanje.program.vrijeme, 'sekunde')
+        : 'Brojevi iz programa biće dostupni nakon narednog potpunog uvoza.'}</p>
+      {['dijelovi','tockovi'].map(k => {
+        const izvor = stanje.program?.brojevi?.[k];
+        const { aktivni=0, prodani=0, bez_sifre=0 } = stanje.grupe?.[k] || {};
+        return <div key={k} className="primljena-stavka">
+          <b>{k === 'dijelovi' ? 'Dijelovi bez točkova' : 'Felne, gume i rezervni točkovi'}</b>
+          <div>Program <b>{broj(izvor)}</b> · Baza <b>{broj(aktivni)}</b></div>
+          {izvor != null && <div>{aktivni === izvor ? 'Brojevi se poklapaju.' :
+            'Na Bazi ' + broj(Math.abs(aktivni-izvor)) + (aktivni > izvor ? ' više' : ' manje')}</div>}
+          {izvor == null && stanje.program?.brojevi && <div>Program nije poslao listu točkova.</div>}
+          {bez_sifre > 0 && <div>Aktivni bez izvorne šifre · {broj(bez_sifre)}</div>}
+          {prodani > 0 && <div>Prodani na Bazi uz pozitivnu količinu · {broj(prodani)}</div>}
+        </div>;
+      })}
+      {stanje.stavke?.length > 0 && <details>
+        <summary>Provjeri prodane artikle ({stanje.stavke.length} prikazano, najviše 50)</summary>
+        <p className="tiho malo">Ovi artikli imaju količinu u evidenciji, ali su prodani na Bazi. Provjerite šifre u programu prije izmjene stanja.</p>
+        {stanje.stavke.map(d => <div key={d.id} className="primljena-stavka"><b>{d.sifra || 'Bez interne šifre'}</b> · {d.naziv}</div>)}
+      </details>}
+    </div>}
+  </section>;
+}
+
 
 function PanelUvoz({ profil, onPromjena }) {
   const [uvozi, setUvozi] = useState([]);
@@ -551,6 +595,7 @@ function PanelUvoz({ profil, onPromjena }) {
   return (
     <>
       <PoveziProgram izvor={profil.izvor} onPromjena={() => { ucitajUvoze(); onPromjena(); }} />
+      <ProvjeraZaliha />
       <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
         <h2>Automatska sinhronizacija (API)</h2>
         <p className="tiho malo" style={{ marginTop: 0 }}>

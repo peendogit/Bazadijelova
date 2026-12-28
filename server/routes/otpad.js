@@ -484,6 +484,27 @@ r.post('/zahtjevi/:id/ponuda', asyncH(async (req, res) => {
 
 // ---------- Uvoz zaliha ----------
 
+// Provjera samo na zahtjev vlasnika, bez povlačenja ili izmjene zaliha.
+r.get('/provjera-zaliha', asyncH(async (req, res) => {
+  const { rows: [stanje] } = await q(`
+    WITH grupe AS (
+      SELECT CASE WHEN spec->>'tocak' IN ('felne','gume','rezervni') THEN 'tockovi' ELSE 'dijelovi' END vrsta,
+        count(*) FILTER (WHERE status='aktivan')::int aktivni,
+        count(*) FILTER (WHERE status='aktivan' AND vanjska_sifra IS NULL)::int bez_sifre,
+        count(*) FILTER (WHERE prodan_na_sajtu AND status='prodan' AND vanjska_sifra IS NOT NULL)::int prodani
+      FROM dijelovi WHERE otpad_id=$1 AND kolicina>0 GROUP BY 1
+    )
+    SELECT (SELECT json_object_agg(vrsta,g) FROM grupe g) grupe,
+      (SELECT json_build_object('vrijeme',kreiran,'brojevi',stanje_programa)
+       FROM uvozi WHERE otpad_id=$1 AND izvor='program' ORDER BY id DESC LIMIT 1) program,
+      (SELECT json_agg(x) FROM (
+        SELECT id,naziv,spec->>'interna_sifra' sifra FROM dijelovi
+        WHERE otpad_id=$1 AND prodan_na_sajtu AND status='prodan' AND kolicina>0 AND vanjska_sifra IS NOT NULL
+        ORDER BY id DESC LIMIT 50
+      ) x) stavke`, [otpadId(req)]);
+  res.set('Cache-Control','private, no-store').json(stanje);
+}));
+
 r.get('/uvozi', asyncH(async (req, res) => {
   const { rows } = await q(`SELECT * FROM uvozi WHERE otpad_id = $1 ORDER BY kreiran DESC LIMIT 20`, [otpadId(req)]);
   res.json(rows);

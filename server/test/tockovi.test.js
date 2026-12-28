@@ -25,7 +25,9 @@ test('Točkovi: CSV, odgovarajuće mjere, odvojene zalihe i ponovni uvoz', async
     return db.transaction(tx=>uveziDijelove(tx,1,rows,{potpuno:true,izvor:'program'}));
   }
   const sve=[felna(1,'57,1'),felna(2,66.6),felna(3,54),felna(4,null),felna(5,57.1,'Rezervni točak'),guma];
+  const stanje = async () => (await db.query('SELECT stanje_programa FROM uvozi ORDER BY id DESC LIMIT 1')).rows[0].stanje_programa;
   await uvoz(sve);
+  assert.deepEqual(await stanje(),{dijelovi:1,tockovi:6});
   const lista=f=>ponuda(db,{tocak:'felne',...f});
   assert.equal((await lista({})).ukupno,4);
   assert.deepEqual((await lista({vozilo:golf.id})).dijelovi.map(x=>x.rang),[1,2,3]);
@@ -35,6 +37,7 @@ test('Točkovi: CSV, odgovarajuće mjere, odvojene zalihe i ponovni uvoz', async
   assert.deepEqual((await opcije(db,'felne')).polja.sirina_j,['6.5']);
   assert.equal((await uvoz(sve)).nepromijenjenih,7);
   await uvoz();
+  assert.deepEqual(await stanje(),{dijelovi:1,tockovi:null});
   assert.equal((await lista({})).ukupno,4);
   await uvoz([felna(1,60)]);
   assert.equal((await lista({})).ukupno,1);

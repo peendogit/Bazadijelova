@@ -214,6 +214,9 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
 
   }
   const videneSifre = new Set();
+  // Broji oglase prije ograničenja paketa i lokalnih prodaja, ne broj komada.
+  const stanje = izvor === 'program' && potpuno
+    ? { dijelovi: 0, tockovi: redovi.potpuniTockovi ? 0 : null } : null;
 
   for await (const [i, sirovo, otisci] of saOtiscima()) {
     if (napredak && i % 1000 === 0) napredak(i, redovi.length);
@@ -249,6 +252,10 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const tip = (r.tip && nadjiTip(tipovi, r.tip)) || nadjiTip(tipovi, r.naziv);
     const katId = r.kategorija || !tip?.kategorija_id ? nadjiKategoriju(kat, r.kategorija, r.naziv) : tip.kategorija_id;
     const kolicina = Math.max(0, Math.round(broj(r.kolicina) ?? 1));
+    if (stanje && kolicina > 0) {
+      if (!r.tocak) stanje.dijelovi++;
+      else if (stanje.tockovi !== null) stanje.tockovi++;
+    }
     if (kolicina > 0 && !otisci.get(sifra)?.prodan_na_sajtu && !aktivneSifre.has(sifra)) {
       if (slobodno <= 0) { rez.preko_limita++; continue; }
       slobodno--;
@@ -322,8 +329,8 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   if (rez.preko_limita) rez.greske.unshift(`${rez.preko_limita} dijelova nije dodano: dostignut limit besplatnog paketa (${paket.limit}).`);
   rez.greske = rez.greske.slice(0, 50);
   await db.query(
-    `INSERT INTO uvozi (otpad_id, izvor, novih, azuriranih, prodanih, gresaka, greske) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [otpadId, izvor, rez.novih, rez.azuriranih, rez.prodanih, rez.gresaka, rez.greske]
+    `INSERT INTO uvozi (otpad_id, izvor, novih, azuriranih, prodanih, gresaka, greske, stanje_programa) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [otpadId, izvor, rez.novih, rez.azuriranih, rez.prodanih, rez.gresaka, rez.greske, stanje]
   );
   return rez;
 }

@@ -120,7 +120,14 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await poziv('/moj-otpad/narudzbe',k,undefined,'GET',403);
   const put=(tijelo,status=200)=>poziv('/moj-otpad/narudzbe/'+n.id,o,tijelo,'PUT',status);
   await put({status:'otkazana'},400);
+  await db.exec("UPDATE dijelovi SET vanjska_sifra='test-1' WHERE id=1");
   await tg('123','potvrdjena',n.id);
+  const provjera = '/moj-otpad/provjera-zaliha';
+  await poziv(provjera,k,undefined,'GET',403);
+  const stanjeZaliha = (await poziv(provjera+'?otpad=2',o)).data;
+  assert.equal(stanjeZaliha.grupe.dijelovi.aktivni,1);
+  assert.equal(stanjeZaliha.grupe.dijelovi.prodani,1);
+  assert.equal(stanjeZaliha.stavke[0].sifra,'00A7');
   assert.equal(await brojNovih(),0);
   await put({status:'potvrdjena'},409);
   await put({postarina:12});
