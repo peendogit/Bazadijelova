@@ -431,6 +431,7 @@ ALTER TABLE upiti ADD COLUMN IF NOT EXISTS ponuda_km NUMERIC(10,2);
 ALTER TABLE upiti ADD COLUMN IF NOT EXISTS vrijedi_do TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_zadnja_ponuda ON upiti(otpad_id,dio_id,odgovoreno DESC,id DESC) WHERE za_cijenu AND ponuda_km IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_servis_cijena ON upiti(korisnik_id,dio_id,id DESC) WHERE za_cijenu;
+CREATE INDEX IF NOT EXISTS idx_upiti_novi ON upiti(otpad_id) INCLUDE (za_cijenu) WHERE status='novi';
 ALTER TABLE narudzbe ADD COLUMN IF NOT EXISTS razlog TEXT;
 ALTER TABLE narudzbe ADD COLUMN IF NOT EXISTS posiljka TEXT;
 ALTER TABLE narudzbe ADD COLUMN IF NOT EXISTS naknadna_dostava NUMERIC(10,2);

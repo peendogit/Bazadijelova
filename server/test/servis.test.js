@@ -63,9 +63,13 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await poziv('/servis/cijena',k,{dio_id:1});
   const upiti=async()=> (await poziv('/moj-otpad/upiti',o)).data;
   assert.equal((await upiti()).length,1);
+  const brojevi=async ()=>(await poziv('/moj-otpad/narudzbe/broj',o)).data;
+  assert.equal((await brojevi()).novih_za_cijenu,1);
+  assert.equal((await brojevi()).novih_narudzbi,0);
   const tg=(chat,akcija,id,tekst)=>db.transaction(tx=>telegramAkcija(tx,chat,akcija,id,tekst));
   await assert.rejects(tg('456','cijena',1,'75'));
   await tg('123','cijena',1,'75,00');
+  assert.equal((await brojevi()).novih_za_cijenu,0);
   await poziv('/moj-otpad/upiti/1',o,{cijena:80},'PUT',409);
   const provjeri=async k=>(await poziv('/servis/cijene',k,{stavke:[1]})).data[0];
   assert.equal(Number((await provjeri(k)).cijena),75);

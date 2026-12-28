@@ -33,21 +33,15 @@ function useOsvjezavanje(ucitaj, ms) {
   }, [ucitaj, ms]);
 }
 
-export default function Panel() {
+export default function Panel({ brojevi, osvjeziBrojeve }) {
   const { korisnik } = useApp();
   const { pathname } = useLocation();
   const tabovi = useRef(null);
   const [profil, setProfil] = useState(null);
   const osvjezi = useCallback(() => api('/moj-otpad/profil').then(setProfil).catch(() => {}), []);
   useEffect(() => { osvjezi(); }, [osvjezi]);
-  const brojNarudzbi = useCallback(async signal => {
-    try {
-      const { novih_narudzbi } = await api('/moj-otpad/narudzbe/broj', { signal });
-      if (!signal.aborted) setProfil(p => !p || p.statistika.novih_narudzbi === novih_narudzbi
-        ? p : {...p, statistika:{...p.statistika, novih_narudzbi}});
-    } catch { /* Zadrži posljednji uspješan broj. */ }
-  }, []);
-  useOsvjezavanje(brojNarudzbi, 10000);
+  const nakonObrade = () => { osvjeziBrojeve(); osvjezi(); };
+  const s = { ...profil?.statistika, ...brojevi };
   useLayoutEffect(() => {
     const traka = tabovi.current;
     const tab = traka?.querySelector("a.active");
@@ -57,9 +51,8 @@ export default function Panel() {
     if (red.left < okvir.left || red.right > okvir.right) {
       traka.scrollLeft += red.left - okvir.left - (okvir.width - red.width) / 2;
     }
-  }, [pathname, !!profil, profil?.statistika.novih_narudzbi, profil?.statistika.novih_upita]);
+  }, [pathname, !!profil, s.novih_narudzbi, s.novih_upita]);
   if (!profil) return <Ucitavanje />;
-  const s = profil.statistika;
 
   return (
     <>
@@ -88,9 +81,9 @@ export default function Panel() {
         <Route path="zahtjevi" element={<PanelZahtjevi />} />
         <Route path="potraznja" element={<PanelPotraznja />} />
         <Route path="posta" element={<StranicaPosta />} />
-        <Route path="narudzbe" element={<PanelNarudzbe onPromjena={osvjezi} />} />
+        <Route path="narudzbe" element={<PanelNarudzbe onPromjena={nakonObrade} />} />
         {korisnik.provjera === "odobren" && <Route path="kupovine" element={<MojNalog panel />} />}
-        <Route path="upiti" element={<PanelUpiti onPromjena={osvjezi} />} />
+        <Route path="upiti" element={<PanelUpiti onPromjena={nakonObrade} />} />
         <Route path="uvoz" element={<PanelUvoz profil={profil} onPromjena={osvjezi} />} />
         <Route path="uparivanje" element={<Uparivanje />} />
         <Route path="profil" element={<PanelProfil profil={profil} onSnimljeno={osvjezi} />} />

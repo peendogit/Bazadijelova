@@ -737,3 +737,20 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 .nar-adresa svg { width: 18px; height: 18px; flex: none; color: var(--plava); }
 .nar-sadrzaj { border-top: 1px solid var(--linija); padding: 12px; }
 .nar-sadrzaj .dugme { min-height: 40px; }
+
+.otpad-razmak { height: calc(74px + env(safe-area-inset-bottom)); }
+.otpad-novo {
+  position: fixed; z-index: 32; right: 20px; bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex; max-width: calc(100vw - 16px); padding: 3px; background: #173c69;
+  color: white; border-radius: 18px; box-shadow: 0 4px 18px #102b5040;
+}
+.otpad-novo a { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 12px; color: white; font-weight: 600; font-size: .9rem; border-radius: 15px; }
+.otpad-novo a:hover, .otpad-novo a:focus-visible { background: var(--plava); }
+.otpad-novo a + a { box-shadow: -1px 0 #ffffff45; }
+.otpad-novo b { min-width: 24px; text-align: center; padding: 3px 6px; border-radius: 20px; background: #ffbf52; color: #182637; }
+body:has(.otpad-novo) .snimi-traka { bottom: calc(72px + env(safe-area-inset-bottom)); }
+body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-bottom)); }
+@media (max-width: 640px) {
+  .otpad-novo { width: max-content; right: 50%; transform: translateX(50%); }
+  .otpad-novo a { padding-inline: 8px; font-size: .85rem; }
+}

@@ -1,3 +1,4 @@
+import ObavijestiOtpada, { useBrojeviOtpada } from "./components/ObavijestiOtpada.jsx";
 import Tockovi from './pages/Tockovi.jsx';
 import Vozila from './pages/Vozila.jsx';
 import { usePolozaj } from "./povratak.js";
@@ -32,7 +33,8 @@ function Zasticeno({ uloge, children }) {
 }
 
 export default function App() {
-  const { poruka } = useApp();
+  const { poruka, korisnik } = useApp();
+  const [brojevi, osvjeziBrojeve] = useBrojeviOtpada(korisnik);
   const { pathname } = useLocation();
   usePolozaj();
 
@@ -66,7 +68,7 @@ export default function App() {
           <Route path="/prijava" element={<Prijava />} />
           <Route path="/registracija" element={<Registracija />} />
           <Route path="/moj-nalog" element={<Zasticeno><MojNalog /></Zasticeno>} />
-          <Route path="/panel/*" element={<Zasticeno uloge={['otpad']}><Panel /></Zasticeno>} />
+          <Route path="/panel/*" element={<Zasticeno uloge={['otpad']}><Panel key={korisnik?.id} brojevi={brojevi} osvjeziBrojeve={osvjeziBrojeve} /></Zasticeno>} />
           <Route path="/admin" element={<Zasticeno uloge={['admin']}><Admin /></Zasticeno>} />
           <Route path="*" element={<div className="kartica kartica-tijelo prazno-stanje"><h2>Stranica ne postoji</h2><Link to="/">Na početnu</Link></div>} />
         </Routes>
@@ -77,6 +79,7 @@ export default function App() {
           © {new Date().getFullYear()} {SRBIJA ? <>bazadelova.com · <a href="https://bazadijelova.com">BiH</a></> : <>bazadijelova.com · <a href="https://bazadelova.com">Srbija</a></>}
         </div>
       </footer>
+      <ObavijestiOtpada brojevi={brojevi} />
       {poruka && <div className="obavijest">{poruka}</div>}
     </>
   );

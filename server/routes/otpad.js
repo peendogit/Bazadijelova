@@ -389,7 +389,7 @@ r.post('/slike', slikeUpload.array('slike', 10), (req, res) => {
 r.get('/upiti', asyncH(async (req, res) => {
   const { rows } = await q(`
     SELECT u.*, d.naziv dio, d.oem, CASE WHEN u.za_cijenu AND u.status='novi' THEN ${prijedlog} END prijedlog FROM upiti u LEFT JOIN dijelovi d ON d.id = u.dio_id
-    WHERE u.otpad_id = $1 ORDER BY (u.status = 'novi') DESC, u.kreiran DESC LIMIT 200`, [otpadId(req)]);
+    WHERE u.otpad_id = $1 ORDER BY (u.status = 'novi') DESC, (u.status = 'novi' AND u.za_cijenu) DESC, u.kreiran DESC LIMIT 200`, [otpadId(req)]);
   res.json(rows);
 }));
 
@@ -412,7 +412,9 @@ r.put('/upiti/:id', asyncH(async (req, res) => {
 
 r.get('/narudzbe/broj', asyncH(async (req,res) => {
   const { rows: [broj] } = await q(
-    "SELECT count(*)::int novih_narudzbi FROM narudzbe WHERE otpad_id=$1 AND status='nova'",
+    `SELECT (SELECT count(*)::int FROM narudzbe WHERE otpad_id=$1 AND status='nova') novih_narudzbi,
+            count(*)::int novih_upita, (count(*) FILTER (WHERE za_cijenu))::int novih_za_cijenu
+       FROM upiti WHERE otpad_id=$1 AND status='novi'`,
     [otpadId(req)]);
   res.set('Cache-Control','private, no-store').json(broj);
 }));
