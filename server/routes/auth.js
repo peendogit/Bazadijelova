@@ -1,4 +1,4 @@
-import { podaciServisa } from '../lib/servis.js';
+import { postanskiBroj, podaciServisa } from '../lib/servis.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
@@ -44,10 +44,10 @@ r.post('/registracija', registracije, asyncH(async (req, res) => {
       const { rows: [zauzet] } = await db.query(`SELECT 1 FROM otpadi WHERE slug = $1`, [slug]);
       if (zauzet) slug = `${slug}-${crypto.randomBytes(2).toString('hex')}`;
       const { rows: [o] } = await db.query(
-        `INSERT INTO otpadi (naziv, slug, grad, adresa, telefon, email, api_kljuc, ceka_odobrenje, jib)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8) RETURNING id`,
+        `INSERT INTO otpadi (naziv, slug, grad, adresa, telefon, email, api_kljuc, ceka_odobrenje, jib, postanski_broj)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8,$9) RETURNING id`,
         [otpad.naziv, slug, otpad.grad, otpad.adresa || null, telefon || null, email,
-         crypto.randomBytes(24).toString('hex'), jib]
+         crypto.randomBytes(24).toString('hex'), jib, postanskiBroj(otpad.postanski_broj)]
       );
       otpadId = o.id;
       ulogaK = 'otpad';

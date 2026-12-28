@@ -44,12 +44,13 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   };
   const a=(await poziv('/auth/prijava','',{email:'a@example.org',lozinka})).cookie;
   const o=(await poziv('/auth/prijava','',{email:'o@example.org',lozinka})).cookie;
-  const profil={tip:'servis',naziv:'Servis',ime:'Test',telefon:'123456789',grad:'Grad',adresa:'Ulica',lozinka};
+  const profil={tip:'servis',naziv:'Servis',ime:'Test',telefon:'123456789',grad:'Bijeljina',postanski_broj:'76300',adresa:'Ulica',lozinka};
   await poziv('/auth/registracija','',{...profil,email:'x@example.org'},'POST',400);
   async function registruj(i){
     const {data,cookie}=await poziv('/auth/registracija','',{...profil,email:i+'@example.org',jib:'123456789012'+i});
     await poziv('/servis/cijena',cookie,{dio_id:1},'POST',403);
     const {id,servis}=data.korisnik;
+    assert.equal(servis.postanski_broj,'76300');
     await poziv('/admin/servisi/'+id,a,{servis,jib:servis.jib,provjera:'odobren'},'PUT');
     return cookie;
   }
@@ -74,7 +75,8 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   const provjeri=async k=>(await poziv('/servis/cijene',k,{stavke:[1]})).data[0];
   assert.equal(Number((await provjeri(k)).cijena),75);
   assert.equal((await provjeri(drugi)).cijena,null);
-  const korpa={ime:'Test',telefon:'123',grad:'Grad',adresa:'Ulica',nacin:'dostava',stavke:[1],cijene:{1:75,3:25},dostava:null};
+  const korpa={ime:'Test',telefon:'123',grad:'Bijeljina',postanski_broj:'76300',primalac:'Pogrešan',adresa:'Ulica',nacin:'dostava',stavke:[1],cijene:{1:75,3:25},dostava:null};
+  await poziv('/narudzbe',k,{...korpa,postanski_broj:'12'},'POST',400);
   await poziv('/narudzbe',o,korpa,'POST',403);
   await poziv('/narudzbe',drugi,korpa,'POST',409);
   await poziv('/narudzbe',k,{...korpa,stavke:[1,3]},'POST',400);
@@ -98,6 +100,8 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   const primljene = async () => (await poziv('/moj-otpad/narudzbe',o)).data;
   assert.equal(await brojNovih(),1);
   assert.equal((await primljene())[0].id,n.id);
+  assert.equal((await primljene())[0].naziv_primaoca,'Servis');
+  assert.equal((await primljene())[0].postanski_broj,'76300');
   assert.equal((await primljene())[0].stavke[0].dio_id,1);
   await db.exec(`UPDATE dijelovi SET spec=COALESCE(spec,'{}'::jsonb) || '{"interna_sifra":"00A7"}'::jsonb WHERE id=1`);
   assert.equal((await primljene())[0].stavke[0].interna_sifra,"00A7");
@@ -137,6 +141,7 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   const [upit]=(await poziv('/moji-upiti',o)).data;
   await tg('456','cijena',upit.id,'25');
   const kupovina=(await poziv('/narudzbe',o,{...korpa,stavke:[3]})).data.narudzbe[0];
+  assert.equal((await poziv('/moje-narudzbe',o)).data[0].primalac,'A');
   assert.equal((await poziv('/moje-narudzbe',o)).data[0].id,kupovina.id);
   assert.ok(!(await primljene()).some(x=>x.id===kupovina.id));
   await db.exec("UPDATE otpadi SET odobren=false,ceka_odobrenje=true WHERE id=1");

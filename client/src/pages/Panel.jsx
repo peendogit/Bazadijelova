@@ -1,3 +1,4 @@
+import Mjesto from "../components/Mjesto.jsx";
 import { prikaziDatum } from '../datum.mjs';
 import MojNalog from "./MojNalog.jsx";
 import { lokacija } from "../mapa.js";
@@ -432,8 +433,12 @@ function PanelNarudzbe({ onPromjena }) {
               <span className="nar-adresa">
                 {n.nacin === 'licno' ? <><I.Lokacija />Lično preuzimanje</> : <>
                   <I.Kamion />
-                  <span><span className="tiho malo">Adresa za slanje </span>
-                    <b>{[n.adresa, n.grad].filter(Boolean).join(', ') || 'Nije unesena'}</b>
+                  <span className="nar-primalac">
+                    <span className="tiho malo">Adresa za slanje</span>
+                    <b>{n.naziv_primaoca || n.primalac || n.ime}</b>
+                    <span>{n.adresa}</span>
+                    <span>{[n.postanski_broj,n.grad].filter(Boolean).join(" ")}</span>
+                    <span>{n.telefon}</span>
                   </span>
                 </>}
               </span>
@@ -916,7 +921,7 @@ function TelegramVeza({ telegram, onPromjena }) {
 function PanelProfil({ profil, onSnimljeno }) {
   const { obavijest } = useApp();
   const [f, setF] = useState(() => Object.fromEntries(
-    ['naziv', 'grad', 'adresa', 'telefon', 'viber','whatsapp','jib','ponuda_dana','email', 'mapa_link', 'opis', 'dostava_info'].map((k) => [k, k === "mapa_link" ? lokacija(profil) : profil[k] ?? ""])
+    ['naziv', 'grad', 'postanski_broj', 'adresa', 'telefon', 'viber','whatsapp','jib','ponuda_dana','email', 'mapa_link', 'opis', 'dostava_info'].map((k) => [k, k === "mapa_link" ? lokacija(profil) : profil[k] ?? ""])
   ));
   const [licno, setLicno] = useState(profil.licno_preuzimanje);
   const [greska, setGreska] = useState('');
@@ -937,8 +942,8 @@ function PanelProfil({ profil, onSnimljeno }) {
       <label className="oznaka">Naziv otpada</label>
       <input className="unos" value={f.naziv} onChange={p('naziv')} required />
       <div className="red-polja">
-        <div><label className="oznaka">Grad</label><input className="unos" value={f.grad} onChange={p('grad')} /></div>
-        <div><label className="oznaka">Adresa</label><input className="unos" value={f.adresa} onChange={p('adresa')} /></div>
+        <Mjesto pocetno={f} promjena={v=>setF(staro=>({...staro,...v}))} />
+        <div><label className="oznaka">Ulica i broj</label><input className="unos" value={f.adresa} onChange={p('adresa')} /></div>
       </div>
       <div className="red-polja">
         <label className="oznaka">JIB / PIB<input className="unos" inputMode="numeric" pattern="[0-9]{9}|[0-9]{13}" title="JIB ima 13 cifara, PIB ima 9" required={!!profil.jib} value={f.jib} onChange={p('jib')}/></label>

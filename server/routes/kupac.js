@@ -1,5 +1,5 @@
 import { internetId } from '../../internet-id.mjs';
-import { samoServis, cijena, ponuda, odbij, obradiNarudzbu } from '../lib/servis.js';
+import { postanskiBroj, samoServis, cijena, ponuda, odbij, obradiNarudzbu } from '../lib/servis.js';
 // Upiti i narudžbe odobrenih servisa
 import { Router } from 'express';
 import { q, transakcija } from '../db/index.js';
@@ -103,6 +103,8 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
   if (!ids.length) return res.status(400).json({ greska: 'Korpa je prazna.' });
   if (!ime?.trim() || !telefon?.trim()) return res.status(400).json({ greska: 'Unesite ime i telefon.' });
   const nacinP = nacin === 'licno' ? 'licno' : 'dostava';
+  const broj = nacinP === 'dostava' ? postanskiBroj(req.body.postanski_broj) : null;
+  if (nacinP === 'dostava' && !broj) odbij('Unesite poštanski broj za dostavu.',400);
   if (nacinP === 'dostava' && (!adresa?.trim() || !grad?.trim())) return res.status(400).json({ greska: 'Unesite adresu i grad za dostavu.' });
 
   const rezultat = await transakcija(async (db) => {
@@ -144,10 +146,10 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
       if (req.body.dostava !== (poDogovoru ? null : Number(dostava))) odbij('Poštarina se promijenila. Osvježite korpu.');
       const { rows: [n] } = await db.query(
         `INSERT INTO narudzbe (otpad_id, korisnik_id, ime, telefon, email, adresa, grad, nacin, napomena, ukupno_km, dostava_km, token,
-           kurir, tezina_kg, dostava_po_dogovoru)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+           kurir, tezina_kg, dostava_po_dogovoru, primalac, postanski_broj)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
         [otpadId, req.korisnik?.id || null, ime, telefon, email || null, adresa || null, grad || null,
-         nacinP, napomena || null, ukupno, dostava, token(), kurir, p && !p.nepoznato ? p.tezina_kg : null, poDogovoru]
+         nacinP, napomena || null, ukupno, dostava, token(), kurir, p && !p.nepoznato ? p.tezina_kg : null, poDogovoru, req.korisnik.servis.naziv, broj]
       );
       for (const d of lista) {
         await db.query(

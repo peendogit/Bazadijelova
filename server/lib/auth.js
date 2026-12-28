@@ -8,7 +8,7 @@ import { zabiljeziAdmina } from './dnevnik.js';
 // otpada prati odobrenje prodavca, bez zasebnog zahtjeva za servis.
 export const profilOtpada = `CASE WHEN k.uloga='otpad' AND o.odobren THEN
   json_build_object('naziv',o.naziv,'ime',COALESCE(NULLIF(k.ime,''),o.naziv),
-    'telefon',COALESCE(NULLIF(k.telefon,''),o.telefon),'grad',o.grad,'adresa',o.adresa)
+    'telefon',COALESCE(NULLIF(k.telefon,''),o.telefon),'postanski_broj',o.postanski_broj,'grad',o.grad,'adresa',o.adresa)
   END AS kupovina`;
 
 const razvojna = randomBytes(32);

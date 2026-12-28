@@ -1,3 +1,4 @@
+import Mjesto from "./Mjesto.jsx";
 import { prikaziDatum } from '../datum.mjs';
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
@@ -18,8 +19,9 @@ export function ProfilServisa() {
   }
   return <details className="info"><summary>{k.provjera==='odbijen'?'Servis nije odobren · Dopuni podatke':'Prijavi servis za provjeru'}</summary>
     <form className="b2b-polja" onSubmit={snimi}>
-      {Object.entries({naziv:'Naziv servisa',jib:'JIB / PIB',ime:'Kontakt osoba',telefon:'Telefon',grad:'Grad',adresa:'Adresa'}).map(([name,label])=>
+      {Object.entries({naziv:'Naziv servisa',jib:'JIB / PIB',ime:'Kontakt osoba',telefon:'Telefon',adresa:'Ulica i broj'}).map(([name,label])=>
         <label key={name}>{label}<input className="unos" required name={name} defaultValue={k.servis?.[name]||k[name]||''}/></label>)}
+      <Mjesto pocetno={k.servis || {}} />
       <button className="dugme">Pošalji na provjeru</button>
       {greska && <p role="alert">{greska}</p>}
     </form></details>;
@@ -41,7 +43,7 @@ export function Servisi() {
     {greska && <p className="greska">{greska}</p>}
     {lista.map(k=><article key={k.id} className="kartica kartica-tijelo">
       <div className="traka"><h3>{k.servis.naziv}</h3><b>{{ceka:'Čeka provjeru',odobren:'Odobren',odbijen:'Odbijen'}[k.provjera]}</b></div>
-      <b>JIB / PIB {k.servis.jib}</b><p>{k.servis.adresa}, {k.servis.grad}<br/>{k.servis.ime} · {k.servis.telefon}<br/>{k.email}</p>
+      <b>JIB / PIB {k.servis.jib}</b><p>{k.servis.adresa}, {k.servis.postanski_broj} {k.servis.grad}<br/>{k.servis.ime} · {k.servis.telefon}<br/>{k.email}</p>
       <div className="akcije">{k.provjera!=='odobren' && <button className="dugme" onClick={()=>provjeri(k,'odobren')}>Odobri</button>}
         {k.provjera!=='odbijen' && <button className="dugme obrub" onClick={()=>provjeri(k,'odbijen')}>{k.provjera==='odobren'?'Ukini pristup':'Odbij'}</button>}</div>
     </article>)}

@@ -754,3 +754,17 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
   .otpad-novo { width: max-content; right: 50%; transform: translateX(50%); }
   .otpad-novo a { padding-inline: 8px; font-size: .85rem; }
 }
+
+.mjesto-polja { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) 125px; gap: 10px; margin: 10px 0; }
+.mjesto-polja > div { position: relative; min-width: 0; }
+.mjesto-polja label { display: block; font-size: .88rem; font-weight: 600; }
+.mjesto-polja .unos { display: block; margin-top: 5px; font-size: 16px; }
+.poste-izbor { position: absolute; z-index: 15; width: max(100%, 220px); max-height: 210px; overflow: auto; background: white; border: 1px solid var(--linija); border-radius: 10px; box-shadow: var(--sjena); }
+.mjesto-polja > div:last-child .poste-izbor { right: 0; }
+.poste-izbor button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: none; background: white; color: var(--tekst); text-align: left; }
+.poste-izbor button:hover, .poste-izbor button:focus { background: var(--plava-svijetla); }
+.poste-izbor b { color: var(--plava); }
+.nar-primalac { display: grid; gap: 2px; }
+@media (max-width: 420px) {
+  .mjesto-polja { grid-template-columns: minmax(0,1fr); }
+}

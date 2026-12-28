@@ -2,7 +2,7 @@ import { mapaLink } from "../lib/mapa.js";
 import { pregled, izmjena } from '../lib/uparivanje.js';
 import { procitajInternetId } from '../../internet-id.mjs';
 import { specifikacije } from '../lib/specifikacije.js';
-import { obradiNarudzbu, odgovori, prijedlog } from '../lib/servis.js';
+import { postanskiBroj, obradiNarudzbu, odgovori, prijedlog } from '../lib/servis.js';
 // Panel otpada: dijelovi, upiti, narudžbe, profil, uvoz zaliha
 import { Router } from 'express';
 import multer from 'multer';
@@ -270,11 +270,11 @@ r.put('/profil', asyncH(async (req, res) => {
   const { rows: [o] } = await q(
     `UPDATE otpadi SET naziv = COALESCE($2, naziv), grad = $3, adresa = $4, telefon = $5, email = $6,
        mapa_link = COALESCE($7, mapa_link), opis = $8, dostava_info = $9,
-       licno_preuzimanje = COALESCE($10, licno_preuzimanje), viber=$11, whatsapp=$12, ponuda_dana=COALESCE($13,ponuda_dana), jib=COALESCE($14,jib)
+       licno_preuzimanje = COALESCE($10, licno_preuzimanje), viber=$11, whatsapp=$12, ponuda_dana=COALESCE($13,ponuda_dana), jib=COALESCE($14,jib), postanski_broj=COALESCE($15,postanski_broj)
      WHERE id = $1 RETURNING *`,
     [otpadId(req), b.naziv || null, b.grad || null, b.adresa || null, b.telefon || null, b.email || null,
      b.mapa_link == null ? null : mapaLink(mapa) || "", b.opis || null, b.dostava_info || null,
-     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null,dana,jib||null]
+     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null,dana,jib||null,postanskiBroj(b.postanski_broj)]
   );
   res.json(o);
 }));
@@ -421,13 +421,14 @@ r.get('/narudzbe/broj', asyncH(async (req,res) => {
 
 r.get('/narudzbe', asyncH(async (req, res) => {
   const { rows } = await q(`
-    SELECT n.*, (
+    SELECT n.*, COALESCE(n.primalac, CASE WHEN k.uloga='otpad' THEN kupac.naziv ELSE k.servis->>'naziv' END) naziv_primaoca, (
       SELECT json_agg(to_jsonb(s) || jsonb_build_object('interna_sifra', d.spec->>'interna_sifra') ORDER BY s.id)
       FROM narudzba_stavke s
       LEFT JOIN dijelovi d ON d.id = s.dio_id AND d.otpad_id = n.otpad_id
       WHERE s.narudzba_id = n.id
     ) stavke
-    FROM narudzbe n WHERE n.otpad_id = $1
+    FROM narudzbe n LEFT JOIN korisnici k ON k.id=n.korisnik_id
+    LEFT JOIN otpadi kupac ON kupac.id=k.otpad_id WHERE n.otpad_id = $1
     ORDER BY (n.status = 'nova') DESC, n.kreiran DESC, n.id DESC LIMIT 200`, [otpadId(req)]);
   res.set('Cache-Control','private, no-store').json(rows);
 }));

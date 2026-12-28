@@ -1,3 +1,4 @@
+import Mjesto from "../components/Mjesto.jsx";
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { internetId } from '../../../internet-id.mjs';
@@ -65,13 +66,14 @@ function KorpaOtpada({lista,rez,osvjezi,gotovo}) {
     </div>
     <div className="n-red"><span>Dijelovi s cijenom</span><b>{cijena(suma)}</b></div>
     {!preuzimanje && <p>{!p?'Provjera dostave…':dostava===null?'Dostava po dogovoru. Otpad može naknadno upisati informativni iznos.':'Poštarina · '+cijena(dostava)}</p>}
-    <details><summary>Podaci za slanje · izmijeni za ovu narudžbu</summary>
+    <details open={!preuzimanje && !k.servis.postanski_broj}><summary>Podaci za slanje · izmijeni za ovu narudžbu</summary>
       <div className="b2b-polja">
-        {Object.entries({ime:'Kontakt osoba',telefon:'Telefon',email:'Email',adresa:'Adresa',grad:'Grad',napomena:'Napomena'}).map(([key,label])=>
+        {Object.entries({ime:'Kontakt osoba',telefon:'Telefon',email:'Email',adresa:'Ulica i broj',napomena:'Napomena'}).map(([key,label])=>
           <label key={key}>{label}<input className="unos" name={key} defaultValue={k.servis[key]||k[key]||''}/></label>)}
+        <Mjesto pocetno={k.servis} obavezno={!preuzimanje} />
       </div>
     </details>
-    <p>{k.servis.naziv} · {k.servis.grad}</p>
+    <p>{k.servis.naziv}</p>
     {greska && <p className="greska" role="alert">{greska}</p>}
     <div className="traka"><b>{spremna ? cijena(suma+(dostava||0))+(dostava===null?' + dostava po dogovoru':''):'Potrebne su sve cijene'}</b>
       <button className="dugme" disabled={radi || !spremna}>{radi?'Slanje…':'Poruči'}</button>

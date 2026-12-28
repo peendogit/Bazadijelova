@@ -1,3 +1,4 @@
+import Mjesto from "../components/Mjesto.jsx";
 import Lozinka from '../components/Lozinka.jsx';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -64,7 +65,7 @@ export function Registracija() {
     try {
       const r = await api('/auth/registracija', {
         metoda: 'POST',
-        tijelo: { ...f, tip, otpad: tip === 'otpad' ? { naziv: f.naziv, grad: f.grad, adresa: f.adresa } : undefined },
+        tijelo: { ...f, tip, otpad: tip === 'otpad' ? { naziv: f.naziv, grad: f.grad, postanski_broj: f.postanski_broj, adresa: f.adresa } : undefined },
       });
       prijava(r.korisnik);
       nav(pocetnaZa(r.korisnik));
@@ -85,8 +86,8 @@ export function Registracija() {
             <label className="oznaka">{tip==='otpad'?'Naziv otpada':'Naziv servisa'}</label>
             <input className="unos" value={f.naziv} onChange={p('naziv')} required />
             <div className="red-polja">
-              <div><label className="oznaka">Grad</label><input className="unos" value={f.grad} onChange={p('grad')} required /></div>
-              <div><label className="oznaka">Adresa</label><input className="unos" value={f.adresa} onChange={p('adresa')} required={tip==='servis'} /></div>
+              <Mjesto pocetno={f} promjena={v=>setF(staro=>({...staro,...v}))} />
+              <div><label className="oznaka">Ulica i broj</label><input className="unos" value={f.adresa} onChange={p('adresa')} required={tip==='servis'} /></div>
             </div>
         <label className="oznaka">Kontakt osoba</label>
         <input className="unos" value={f.ime} onChange={p('ime')} required />

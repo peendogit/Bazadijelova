@@ -4,8 +4,14 @@ export function odbij(poruka, status=409) {
   throw Object.assign(new Error(poruka), { status });
 }
 
+export function postanskiBroj(v) {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string' || !/^[0-9]{5}$/.test(v.trim())) odbij('Poštanski broj mora imati pet cifara.',400);
+  return v.trim();
+}
+
 export function podaciServisa(b) {
-  const profil = {};
+  const profil = { postanski_broj: postanskiBroj(b.postanski_broj) };
   for (const k of ['naziv','jib','grad','adresa','ime','telefon']) {
     const v = typeof b[k] === 'string' && b[k].trim();
     if (!v || v.length>160) odbij('Popunite sve podatke servisa.',400);
