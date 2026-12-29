@@ -1,3 +1,4 @@
+import useNazad from '../../components/useNazad.js';
 import { prikaziDatum, datumZaApi } from '../../datum.mjs';
 import Lozinka from '../../components/Lozinka.jsx';
 import AdminProfil from '../../components/AdminProfil.jsx';
@@ -13,6 +14,14 @@ export default function Pregled({ api, trazi, setTrazi }) {
   const [profil, setProfil] = useState(null);
   const [opcije, setOpcije] = useState(null);
   const [nalog, setNalog] = useState(null);
+  // Meni i obrasci dijele jedan unos u istoriji dok mijenjamo sadržaj prozora.
+  const [saljem, setSaljem] = useState(false);
+  useNazad(!!(opcije || profil || nalog), () => {
+    if (nalog && saljem) return;
+    setOpcije(null);
+    setProfil(null);
+    setNalog(null);
+  });
   const [otpadi, setOtpadi] = useState(null);
   const [stat, setStat] = useState(null);
   const ucitaj = () => {
@@ -51,7 +60,7 @@ export default function Pregled({ api, trazi, setTrazi }) {
   return (
     <>
       {profil && <AdminProfil otpad zapis={profil} api={api} osvjezi={ucitaj} zatvori={()=>setProfil(null)} />}
-      {opcije && <Modal naslov={opcije.naziv} onZatvori={()=>setOpcije(null)}>
+      {opcije && <Modal koristiNazad={false} naslov={opcije.naziv} onZatvori={()=>setOpcije(null)}>
         <div className="ao-meni">
           <button onClick={()=>{setOpcije(null);setProfil(opcije);}}><Postavke/>Uredi profil</button>
           {opcije.nalozi && <button onClick={()=>{setOpcije(null);setNalog(opcije);}}>
@@ -66,7 +75,7 @@ export default function Pregled({ api, trazi, setTrazi }) {
           }}><Zatvori/>Blokiraj otpad</button>}
         </div>
       </Modal>}
-      {nalog && <PristupOtpadu o={nalog} api={api} osvjezi={ucitaj} zatvori={()=>setNalog(null)} />}
+      {nalog && <PristupOtpadu saljem={saljem} setSaljem={setSaljem} o={nalog} api={api} osvjezi={ucitaj} zatvori={()=>setNalog(null)} />}
       {stat && (
         <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
           <div className="brojke">
@@ -124,9 +133,8 @@ export default function Pregled({ api, trazi, setTrazi }) {
   );
 }
 
-function PristupOtpadu({ o, api, zatvori, osvjezi }) {
+function PristupOtpadu({ o, api, zatvori, osvjezi, saljem, setSaljem }) {
   const novi = o.nalozi.length === 0;
-  const [saljem, setSaljem] = useState(false);
   const [greska, setGreska] = useState('');
   const [gotovo, setGotovo] = useState('');
   async function snimi(e) {
@@ -148,7 +156,7 @@ function PristupOtpadu({ o, api, zatvori, osvjezi }) {
       setSaljem(false);
     }
   }
-  return <Modal naslov={novi ? 'Kreiraj nalog' : 'Promijeni lozinku'} onZatvori={()=>{ if (!saljem) zatvori(); }}>
+  return <Modal koristiNazad={false} naslov={novi ? 'Kreiraj nalog' : 'Promijeni lozinku'} onZatvori={()=>{ if (!saljem) zatvori(); }}>
     <strong>{o.naziv} · #{o.id} · {o.grad}</strong>
     {gotovo ? <>
       <p role="status" className="uspjeh">{novi ? `Nalog je kreiran za ${gotovo}.` : `Lozinka je promijenjena za ${gotovo}. Sve sesije tog naloga su završene.`}</p>

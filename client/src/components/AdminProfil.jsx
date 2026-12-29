@@ -31,7 +31,7 @@ export default function AdminProfil({ zapis, otpad = false, api, osvjezi, zatvor
     return <label>{tekst}<input className="unos" name={name} defaultValue={p[name] ?? ''}
       maxLength={160} required {...dodatno}/></label>;
   }
-  return <Modal naslov={novi ? 'Dodaj ' + vrsta : 'Uredi profil · ' + p.naziv} onZatvori={zatvori}>
+  return <Modal koristiNazad={!otpad} naslov={novi ? 'Dodaj ' + vrsta : 'Uredi profil · ' + p.naziv} onZatvori={zatvori}>
     <form onSubmit={snimi} autoComplete="off">
       <fieldset disabled={snima} className="b2b-polja admin-profil">
         {polje('naziv', otpad ? 'Naziv otpada' : 'Naziv servisa')}

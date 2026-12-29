@@ -80,8 +80,8 @@ export function DioKartica({ d, nazivDonora }) {
   );
 }
 
-export function Modal({ naslov, onZatvori, children }) {
-  useNazad(true, onZatvori);
+export function Modal({ naslov, onZatvori, children, koristiNazad = true }) {
+  useNazad(koristiNazad, onZatvori);
   return (
     <div className="modal-pozadina" onMouseDown={(e) => e.target === e.currentTarget && onZatvori()}>
       <div className="modal" role="dialog" aria-modal="true">
