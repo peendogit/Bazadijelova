@@ -1,3 +1,4 @@
+import { javnaLista } from '../lib/javni-kes.js';
 import { mjeriPretragu } from '../lib/nadzor.js';
 import { bezKvacica, izvorModela, opisDijela, katalogUslov } from '../lib/indeksi-pretrage.js';
 import { vozilaZaFelnu, opcije as opcijeTockova, ponuda as ponudaTockova } from '../lib/tockovi.js';
@@ -22,7 +23,7 @@ const r = Router();
 r.use(mjeriPretragu);
 r.get('/tockovi/opcije', asyncH(async (req,res)=>{
   if (typeof req.query.tocak!=='string' || !Object.hasOwn(vrsteTockova,req.query.tocak)) return res.status(400).json({greska:'Nepoznata vrsta točka.'});
-  res.json(await opcijeTockova({query:q},req.query.tocak));
+  return javnaLista(req,res,'tocak:'+req.query.tocak,60,()=>opcijeTockova({query:q},req.query.tocak));
 }));
 r.get('/tockovi', asyncH(async (req,res)=>res.json(await ponudaTockova({query:q},req.query))));
 r.get('/donori', asyncH(async (req, res) => {
@@ -30,7 +31,7 @@ r.get('/donori', asyncH(async (req, res) => {
   res.json({ ukupno: rows[0]?.ukupno || 0, vozila: rows.slice(0,24), dalje: rows.length > 24 ? rows[23].id : null });
 }));
 
-r.get('/donori/opcije', asyncH(async (_req,res) => res.json(await opcijeDonora({query:q}))));
+r.get('/donori/opcije', asyncH((req,res) => javnaLista(req,res,'donori',60,()=>opcijeDonora({query:q}))));
 r.get('/donori/:id', asyncH(async (req, res) => {
   const [v] = await ponudaVozila({ query: q }, int(req.params.id,0), null, '');
   if (!v) return res.status(404).json({ greska: 'Vozilo nije u ponudi.' });
@@ -45,14 +46,14 @@ const TIP_DIJELA = normTip("COALESCE(NULLIF(d.spec->>'tip_izvora', ''), d.naziv)
 // ---------- Katalog ----------
 
 // Izbor vozila bez brojanja oglasa za svaku generaciju.
-r.get('/vozila', asyncH(async (_req, res) => {
+r.get('/vozila', asyncH((req, res) => javnaLista(req,res,'vozila',300,async () => {
   const { rows } = await q(`
     SELECT m.slug, m.naziv marka, mo.naziv model, g.id, g.naziv, g.od_god AS od, g.do_god AS "do"
     FROM marke m LEFT JOIN modeli mo ON mo.marka_id = m.id
     LEFT JOIN generacije g ON g.model_id = mo.id AND NOT g.arhivirana
     ORDER BY m.naziv, mo.naziv, g.od_god DESC`);
-  res.json(rows);
-}));
+  return rows;
+})));
 
 r.get('/marke', asyncH(async (_req, res) => {
   const { rows } = await q(`
@@ -80,10 +81,10 @@ r.get('/marke/:slug', asyncH(async (req, res) => {
   res.json({ ...marka, modeli });
 }));
 
-r.get('/tipovi', asyncH(async (_req, res) => {
+r.get('/tipovi', asyncH((req, res) => javnaLista(req,res,'tipovi',120,async () => {
   const { rows } = await q('SELECT id, naziv, nazivi FROM javni_tipovi ORDER BY naziv', []);
-  res.json(rows);
-}));
+  return rows;
+})));
 
 // Poštarina za stavke iz korpe: { stavke: [id...] } → po otpadu: težina i cijena svake pošte
 r.post('/postarina', asyncH(async (req, res) => {
@@ -91,10 +92,10 @@ r.post('/postarina', asyncH(async (req, res) => {
   res.json(ids.length ? (await izracunaj(ids)).map(({ tezina_kg, ...ponuda }) => ponuda) : []);
 }));
 
-r.get('/kategorije', asyncH(async (_req, res) => {
+r.get('/kategorije', asyncH((req, res) => javnaLista(req,res,'kategorije',300,async () => {
   const { rows } = await q(`SELECT id, naziv, slug, ikona FROM kategorije ORDER BY redoslijed`);
-  res.json(rows);
-}));
+  return rows;
+})));
 
 // Generacija: podaci + kategorije sa brojem dijelova
 r.get('/generacije/:id', asyncH(async (req, res) => {
@@ -203,21 +204,7 @@ async function ucitajFiltere() {
     strane: strane.map(x => ({ ...x, tip: mapa.get(slugify(x.tip)) || x.tip })).filter(x => x.tip && x.strana) };
 }
 
-// Samo prijedlozi. Istovremene posjete dijele jedan upit za istu aplikaciju.
-const filteri = new WeakMap();
-r.get('/filteri', asyncH(async (req, res) => {
-  const app = req.app || req;
-  let zapis = filteri.get(app);
-  if (!zapis || zapis.do <= Date.now()) {
-    zapis = { do: Date.now() + 60000, podaci: ucitajFiltere() };
-    filteri.set(app, zapis);
-  }
-  try { res.json(await zapis.podaci); }
-  catch (e) {
-    if (filteri.get(app) === zapis) filteri.delete(app);
-    throw e;
-  }
-}));
+r.get('/filteri', asyncH((req,res) => javnaLista(req,res,'filteri',60,ucitajFiltere)));
 
 r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   const uslovi = [AKTIVAN];

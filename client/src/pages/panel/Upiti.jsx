@@ -1,6 +1,8 @@
+import { useStranica } from '../../useStranica.js';
+import Stranice from '../../components/Stranice.jsx';
 // Panel otpada: upiti kupaca
 import { prikaziDatum } from '../../datum.mjs';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
 import { Ucitavanje } from '../../components/Zajednicko.jsx';
@@ -9,18 +11,19 @@ import { Ucitavanje } from '../../components/Zajednicko.jsx';
 // ---------- Upiti ----------
 
 function PanelUpiti({ onPromjena }) {
-  const [lista, setLista] = useState(null);
+  const [broj, idi] = useState(1);
+  const {lista, jos, greska, ucitaj} = useStranica('/moj-otpad/upiti',broj);
   const [odgovori, setOdgovori] = useState({});
-  const ucitaj = () => api('/moj-otpad/upiti').then(setLista).catch(() => setLista([]));
-  useEffect(() => { ucitaj(); const t=setInterval(ucitaj,15000);return ()=>clearInterval(t); }, []);
   async function snimi(u, status) {
     try {await api(`/moj-otpad/upiti/${u.id}`, { metoda: 'PUT', tijelo: u.za_cijenu ? {cijena:odgovori[u.id]} : { odgovor: odgovori[u.id] || null, status } });} catch(e){alert(e.message);}
     ucitaj(); onPromjena();
   }
-  if (!lista) return <Ucitavanje />;
+  const ponovi = <button className="dugme obrub malo" onClick={ucitaj}>Učitavanje nije uspjelo · Pokušaj ponovo</button>;
+  if (!lista) return greska ? ponovi : <Ucitavanje />;
   return (
     <div className="kartica kartica-tijelo">
       <h2>Upiti</h2>
+      {greska && ponovi}
       {!lista.length && <p className="tiho">Još nema upita.</p>}
       <div className="panel-upiti">
         {lista.map((u) => (
@@ -57,6 +60,7 @@ function PanelUpiti({ onPromjena }) {
           </article>
         ))}
       </div>
+      <Stranice broj={broj} jos={jos} idi={idi} naziv="Upiti" />
     </div>
   );
 }

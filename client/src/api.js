@@ -2,8 +2,9 @@ export const KURS_EUR = 1.95583;
 export const SRBIJA = typeof location !== 'undefined' && location.hostname.includes('bazadelova');
 export const IME_SAJTA = SRBIJA ? 'bazadelova' : 'bazadijelova';
 
-export async function api(putanja, { metoda = 'GET', tijelo, forma, signal } = {}) {
+export async function api(putanja, { metoda = 'GET', tijelo, forma, signal, potpisi } = {}) {
   const headers = metoda === 'GET' ? {} : { 'X-BD-App': '1' };
+  if (potpisi) headers['X-BD-Lista'] = potpisi;
   let body;
   if (forma) body = forma;
   else if (tijelo !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(tijelo); }

@@ -117,11 +117,17 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   const brojNovih = async () => (await poziv('/moj-otpad/narudzbe/broj',o)).data.novih_narudzbi;
   const primljene = async () => (await poziv('/moj-otpad/narudzbe',o)).data;
   assert.equal(await brojNovih(),1);
+  const promjene = async (parametri='',staro=[]) => (await fetch('http://127.0.0.1:'+server.address().port+
+    '/moj-otpad/narudzbe?izmjene=1&stranica=1'+parametri,{headers:{cookie:o,'X-BD-Lista':staro.join(',')}})).json();
+  const prvo = await promjene();
+  assert.equal(prvo.izmjene[0].id,n.id);
+  assert.deepEqual((await promjene('',prvo.potpisi)).izmjene,[]);
   assert.equal((await primljene())[0].id,n.id);
   assert.equal((await primljene())[0].naziv_primaoca,'Servis');
   assert.equal((await primljene())[0].postanski_broj,'76300');
   assert.equal((await primljene())[0].stavke[0].dio_id,1);
   await db.exec(`UPDATE dijelovi SET spec=COALESCE(spec,'{}'::jsonb) || '{"interna_sifra":"00A7"}'::jsonb WHERE id=1`);
+  assert.equal((await promjene('',prvo.potpisi)).izmjene[0].stavke[0].interna_sifra,'00A7');
   assert.equal((await primljene())[0].stavke[0].interna_sifra,"00A7");
   await poziv('/moj-otpad/narudzbe',k,undefined,'GET',403);
   const trazi = async (tekst, nalog=o) =>
@@ -153,10 +159,18 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal((await stranica('novo')).lista[0].id,red.id);
   assert.deepEqual(await stranica('ranije'),{lista:[],jos:false});
   await db.query("UPDATE narudzbe SET kreiran=now()-interval '8 days' WHERE id=$1",[red.id]);
+  assert.equal((await promjene()).broj,1);
+  assert.deepEqual((await promjene()).potpisi,[]);
+  assert.equal((await promjene('&arhiva=1')).izmjene[0].id,red.id);
+  assert.equal((await promjene('&q=%23'+red.id)).izmjene[0].id,red.id);
   assert.equal((await stranica('ranije')).lista[0].id,red.id);
   assert.equal((await stranica('novo')).lista.length,0);
   await db.query(`INSERT INTO upiti(otpad_id,korisnik_id,ime,poruka)
-    SELECT 1,$1,'Test','Pitanje' FROM generate_series(1,11)`,[red.korisnik_id]);
+    SELECT 1,$1,'Test','Pitanje' FROM generate_series(1,21)`,[red.korisnik_id]);
+  const upitiOtpada=(await poziv('/moj-otpad/upiti?stranica=1&izmjene=1',o)).data;
+  assert.equal(upitiOtpada.izmjene.length,20);
+  assert.equal(upitiOtpada.jos,true);
+  assert.ok((await poziv('/moj-otpad/upiti?stranica=2',o)).data.lista.length);
   const prva=(await poziv('/moji-upiti?stranica=1',k)).data;
   const drugaStrana=(await poziv('/moji-upiti?stranica=2',k)).data;
   assert.equal(prva.lista.length,10);

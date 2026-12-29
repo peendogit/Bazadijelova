@@ -1,3 +1,5 @@
+import compression from 'compression';
+import { ponistiListe } from './lib/javni-kes.js';
 import 'dotenv/config';
 import { pripremiIndekse } from './lib/indeksi-pretrage.js';
 import { primijeniListuVozila } from './lib/katalog-generacija.js';
@@ -37,8 +39,16 @@ app.get('/api/zdravlje', (_req, res) => res.json({ ok: true, kurs_eur: KURS_EUR 
 app.use('/api/auth', auth);
 app.use('/api/uvoz', cors(), apiUvoz);
 app.use('/api/moj-otpad', otpad);
-app.use('/api/admin', admin);
+app.use('/api/admin', (req,res,next) => {
+  if (req.method !== 'GET') res.once('finish', () => {
+    if (res.statusCode < 300) ponistiListe(app);
+  });
+  next();
+}, admin);
 app.use('/api', kupac);
+// Bez kompresije privatnih odgovora i izvornih fotografija.
+app.use(['/assets','/api/vozila','/api/tipovi','/api/filteri','/api/kategorije',
+  '/api/donori/opcije','/api/tockovi/opcije'], compression({level:4}));
 app.use('/api', javno);
 app.use('/api', (_req, res) => res.status(404).json({ greska: 'Nepoznata ruta.' }));
 

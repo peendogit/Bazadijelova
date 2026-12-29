@@ -1,8 +1,10 @@
+import { useStranica } from '../../useStranica.js';
+import Stranice from '../../components/Stranice.jsx';
 // Panel otpada: primljene narudžbe
 import Kontakt from '../../components/Kontakt.jsx';
 import { usePovratak } from '../../povratak.js';
 import { prikaziDatum } from '../../datum.mjs';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useApp } from '../../store.jsx';
@@ -10,25 +12,6 @@ import { Ucitavanje } from '../../components/Zajednicko.jsx';
 import * as I from '../../components/Ikone.jsx';
 
 const STATUS_NAR = { nova: 'Nova', potvrdjena: 'Potvrđena', poslana: 'Poslana', zavrsena: 'Završena', otkazana: 'Otkazana' };
-
-
-// Po povratku na telefon odmah provjeri nova stanja, bez čekanja na interval.
-function useOsvjezavanje(ucitaj, ms) {
-  useEffect(() => {
-    const kontroler = new AbortController();
-    const provjeri = () => {
-      if (!document.hidden) ucitaj(kontroler.signal);
-    };
-    provjeri();
-    const timer = setInterval(provjeri, ms);
-    document.addEventListener('visibilitychange', provjeri);
-    return () => {
-      kontroler.abort();
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', provjeri);
-    };
-  }, [ucitaj, ms]);
-}
 
 
 // ---------- Narudžbe ----------
@@ -68,28 +51,24 @@ function PanelNarudzbe({ onPromjena }) {
   const [unos, setUnos] = useState(snimak?.pojam || '');
   const [pojam, setPojam] = useState(unos);
   const [stranica, setStranica] = useState(snimak?.stranica || 1);
-  const [jos, setJos] = useState(false);
+
   const pretraga = useRef(null);
   useEffect(() => {
     if (unos.trim() === pojam) return;
     const timer = setTimeout(() => {
       setPojam(unos.trim());
       setStranica(1);
-      setLista(null);
-      setJos(false);
     }, 300);
     return () => clearTimeout(timer);
   }, [unos, pojam]);
   function idiNa(broj) {
-    setLista(null);
-    setJos(false);
     setStranica(broj);
     pretraga.current.scrollIntoView({block:'center'});
   }
   function zapamtiStavku(e) {
     if (!e.target.closest('.naruceni-dio')) return;
     const otvorene = Array.from(e.currentTarget.querySelectorAll('details[data-narudzba][open]'), el => el.dataset.narudzba);
-    zapamti({ otvorene, pojam, stranica, poslate: !!e.currentTarget.querySelector('.nar-poslate[open]') })(e);
+    zapamti({ otvorene, pojam, stranica, strArhive, poslate: !!e.currentTarget.querySelector('.nar-poslate[open]') })(e);
   }
   const { cijena, obavijest } = useApp();
   async function kopirajSifru(sifra) {
@@ -100,23 +79,16 @@ function PanelNarudzbe({ onPromjena }) {
       obavijest('Označite šifru i kopirajte je ručno.');
     }
   }
-  const [lista, setLista] = useState(null);
-  const [greska, setGreska] = useState(false);
-  const zahtjev = useRef(0);
-  const ucitaj = useCallback(async signal => {
-    const id = ++zahtjev.current;
-    try {
-      const podaci = await api('/moj-otpad/narudzbe' + (pojam ? '?' + new URLSearchParams({q: pojam, stranica}) : ''), {signal});
-      if (!Array.isArray(podaci)) throw new Error();
-      if (id !== zahtjev.current || signal?.aborted) return;
-      setJos(!!pojam && podaci.length > 20);
-      setLista(pojam ? podaci.slice(0, 20) : podaci);
-      setGreska(false);
-    } catch {
-      if (id === zahtjev.current && !signal?.aborted) setGreska(true);
-    }
-  }, [pojam, stranica]);
-  useOsvjezavanje(ucitaj, 10000);
+  const [arhiva, otvori] = useState(!!snimak?.poslate);
+  const [strArhive, idiArhiva] = useState(snimak?.strArhive || 1);
+  const ruta = '/moj-otpad/narudzbe';
+  const {lista, jos, brojArhive, greska, ucitaj:aktivne} = useStranica(
+    ruta + (pojam ? '?q=' + encodeURIComponent(pojam) : ''), stranica, 10000);
+  const stare = useStranica(arhiva && !pojam ? ruta+'?arhiva=1' : null, strArhive);
+  function ucitaj() {
+    aktivne();
+    if (arhiva) stare.ucitaj();
+  }
   async function status(n, s) {
     const tijelo={status:s, prethodni:n.status};
     if(s==='otkazana'){
@@ -134,9 +106,6 @@ function PanelNarudzbe({ onPromjena }) {
     try { await api(`/moj-otpad/narudzbe/${n.id}`, { metoda: 'PUT', tijelo }); } catch (e) { alert(e.message); return; }
     ucitaj(); onPromjena();
   }
-  const granica = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const zaArhivu = n => !pojam && n.status === 'poslana' && Date.parse(n.kreiran) < granica;
-  const poslate = lista?.filter(zaArhivu) ?? [];
   const prikaziNarudzbu = n => (
     <details key={n.id} className="primljena-narudzba" data-status={n.status} data-narudzba={n.id}
       open={snimak?.otvorene?.includes(String(n.id))}>
@@ -211,20 +180,19 @@ function PanelNarudzbe({ onPromjena }) {
         style={{marginBottom: 12, fontSize: 16}} onChange={e => setUnos(e.target.value)} />
       {greska && <p role="alert" className="greska">Učitavanje narudžbi nije uspjelo. Pokušajte ponovo.</p>}
       {!greska && !lista && <Ucitavanje />}
-      {!greska && lista && !lista.length && <p className="tiho">{pojam ? 'Nema rezultata za ovu pretragu.' : 'Još nema narudžbi.'}</p>}
+      {!greska && lista && !lista.length && !brojArhive &&  <p className="tiho">{pojam ? 'Nema rezultata za ovu pretragu.' : 'Još nema narudžbi.'}</p>}
       <div className="primljene-narudzbe" onClickCapture={zapamtiStavku}>
-        {lista?.filter(n => !zaArhivu(n)).map(prikaziNarudzbu)}
-        {poslate.length > 0 && (
-          <details className="nar-poslate" open={snimak?.poslate}>
-            <summary>Poslate narudžbe starije od 7 dana ({poslate.length})</summary>
-            <div className="primljene-narudzbe">{poslate.map(prikaziNarudzbu)}</div>
+        {lista?.map(prikaziNarudzbu)}
+        <Stranice broj={stranica} jos={jos} idi={idiNa} naziv="Primljene narudžbe" />
+        {brojArhive > 0 && (
+          <details className="nar-poslate" open={arhiva} onToggle={e=>otvori(e.currentTarget.open)}>
+            <summary>Poslate narudžbe starije od 7 dana ({brojArhive})</summary>
+            {stare.greska && <button className="dugme obrub malo" onClick={stare.ucitaj}>Pokušaj ponovo</button>}
+            {arhiva && !stare.greska && !stare.lista && <Ucitavanje />}
+            <div className="primljene-narudzbe">{stare.lista?.map(prikaziNarudzbu)}</div>
+            <Stranice broj={strArhive} jos={stare.jos} idi={idiArhiva} naziv="Arhiva" />
           </details>
         )}
-        {pojam && (jos || stranica > 1) && <nav className="nar-red" aria-label="Rezultati pretrage narudžbi">
-          <button className="dugme obrub malo" disabled={stranica === 1} onClick={() => idiNa(stranica-1)}>← Nazad</button>
-          <b>{stranica}</b>
-          <button className="dugme obrub malo" disabled={!jos} onClick={() => idiNa(stranica+1)}>Dalje →</button>
-        </nav>}
       </div>
     </div>
   );

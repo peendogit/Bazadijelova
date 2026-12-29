@@ -460,3 +460,6 @@ INSERT INTO katalog_posta(naziv) VALUES
   ('BH PostExpress'), ('Pošte Srpske – Brza pošta'), ('HP Mostar – Brza pošta'),
   ('In Time'), ('Intereuropa Ekspress'), ('DHL Express'), ('FedEx'), ('TNT Express'), ('UPS')
 ON CONFLICT DO NOTHING;
+CREATE INDEX IF NOT EXISTS idx_panel_narudzbe ON narudzbe(otpad_id,(status='nova') DESC,kreiran DESC,id DESC);
+CREATE INDEX IF NOT EXISTS idx_panel_arhiva ON narudzbe(otpad_id,kreiran DESC,id DESC) WHERE status='poslana';
+CREATE INDEX IF NOT EXISTS idx_panel_upiti ON upiti(otpad_id,(status='novi') DESC,((status='novi') AND za_cijenu) DESC,kreiran DESC,id DESC);

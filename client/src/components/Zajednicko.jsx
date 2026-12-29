@@ -1,3 +1,4 @@
+import SlikaRezultata from './SlikaRezultata.jsx';
 import { nazivVozila } from '../../../model.mjs';
 import useNazad from './useNazad.js';
 import useListanje from './useListanje.js';
@@ -42,7 +43,7 @@ function SlikeKartice({ d }) {
   return <div className="dio-slika">
     <Link to={dioUrl(d)} className="pregled-slike" draggable={false}
       {...listanje}>
-      {n ? <img src={slike[i]} alt={d.naziv} draggable={false} loading="lazy" /> : <I.Dio />}
+      {n ? <SlikaRezultata src={slike[i]} alt={d.naziv} draggable={false} /> : <I.Dio />}
     </Link>
     {d.interna_sifra && <span className="sifra-slike">{d.interna_sifra}</span>}
     {n > 1 && <>

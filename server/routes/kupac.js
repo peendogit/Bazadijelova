@@ -1,3 +1,4 @@
+import { posaljiStranicu } from '../lib/stranica.js';
 import { internetId } from '../../internet-id.mjs';
 import { postanskiBroj, samoServis, cijena, ponuda, odbij, obradiNarudzbu } from '../lib/servis.js';
 // Upiti i narudžbe odobrenih servisa
@@ -181,7 +182,8 @@ async function stranicaNaloga(req, res, sql, stariLimit = 100) {
   const { rows } = await q(sql + ' LIMIT $2 OFFSET $3', [
     req.korisnik.id, paginiraj ? velicina + 1 : stariLimit, paginiraj ? (broj - 1) * velicina : 0
   ]);
-  res.json(paginiraj ? { lista: rows.slice(0, velicina), jos: rows.length > velicina } : rows);
+  if (paginiraj) return posaljiStranicu(req,res,rows,velicina);
+  res.json(rows);
 }
 
 r.get('/moje-narudzbe', prijavljen, asyncH(async (req, res) => {

@@ -1,3 +1,4 @@
+import { posaljiStranicu } from '../lib/stranica.js';
 import { mapaLink } from "../lib/mapa.js";
 import { pregled, izmjena } from '../lib/uparivanje.js';
 import { procitajInternetId } from '../../internet-id.mjs';
@@ -409,9 +410,13 @@ r.post('/slike', slikeUpload.array('slike', 10), (req, res) => {
 // ---------- Upiti ----------
 
 r.get('/upiti', asyncH(async (req, res) => {
+  const paginiraj = req.query.stranica !== undefined;
+  const strana = Math.min(1000000, Math.max(1, parseInt(req.query.stranica, 10) || 1));
   const { rows } = await q(`
     SELECT u.*, d.naziv dio, d.oem, CASE WHEN u.za_cijenu AND u.status='novi' THEN ${prijedlog} END prijedlog FROM upiti u LEFT JOIN dijelovi d ON d.id = u.dio_id
-    WHERE u.otpad_id = $1 ORDER BY (u.status = 'novi') DESC, (u.status = 'novi' AND u.za_cijenu) DESC, u.kreiran DESC LIMIT 200`, [otpadId(req)]);
+    WHERE u.otpad_id = $1 ORDER BY (u.status = 'novi') DESC, (u.status = 'novi' AND u.za_cijenu) DESC, u.kreiran DESC, u.id DESC
+    LIMIT $2 OFFSET $3`, [otpadId(req), paginiraj ? 21 : 200, (strana-1)*20]);
+  if (paginiraj) return posaljiStranicu(req,res,rows,20);
   res.json(rows);
 }));
 
@@ -444,6 +449,10 @@ r.get('/narudzbe/broj', asyncH(async (req,res) => {
 r.get('/narudzbe', asyncH(async (req, res) => {
   const pojam = String(req.query.q || '').trim().slice(0, 100);
   const stranica = Math.min(1000000, Math.max(1, parseInt(req.query.stranica, 10) || 1));
+  const paginiraj = req.query.izmjene === '1';
+  const arhiva = paginiraj && !pojam && req.query.arhiva === '1';
+  const starije = "(n.status='poslana' AND n.kreiran < NOW() - interval '7 days')";
+  const grupa = !paginiraj || pojam ? '' : arhiva ? 'AND '+starije : 'AND NOT '+starije;
   const uslov = !pojam ? '' : /^#\d+$/.test(pojam) ? 'AND n.id::text = substring($2 from 2)' : `
     AND (n.id::text = $2
       OR strpos(lower(concat_ws(' ', n.ime, COALESCE(n.primalac, kupac.naziv, k.servis->>'naziv'),
@@ -465,10 +474,15 @@ r.get('/narudzbe', asyncH(async (req, res) => {
     ) stavke
     FROM narudzbe n LEFT JOIN korisnici k ON k.id=n.korisnik_id
     LEFT JOIN otpadi kupac ON kupac.id=k.otpad_id WHERE n.otpad_id = $1
-    ${uslov}
+    ${uslov} ${grupa}
     ORDER BY (n.status = 'nova') DESC, n.kreiran DESC, n.id DESC
-    ${pojam ? 'LIMIT 21 OFFSET $3' : 'LIMIT 200'}`,
-    pojam ? [otpadId(req), pojam, (stranica - 1) * 20] : [otpadId(req)]);
+    ${pojam ? 'LIMIT 21 OFFSET $3' : paginiraj ? 'LIMIT 21 OFFSET $2' : 'LIMIT 200'}`,
+    pojam ? [otpadId(req), pojam, (stranica - 1) * 20] : paginiraj ? [otpadId(req),(stranica-1)*20] : [otpadId(req)]);
+  if (paginiraj) {
+    const broj = !pojam && !arhiva ? (await q(`SELECT count(*)::int AS n FROM narudzbe n
+      WHERE n.otpad_id=$1 AND ${starije}`,[otpadId(req)])).rows[0].n : 0;
+    return posaljiStranicu(req,res,rows,20,{broj});
+  }
   res.set('Cache-Control','private, no-store').json(rows);
 }));
 

@@ -1,7 +1,9 @@
+import { useStranica } from '../useStranica.js';
+import Stranice from '../components/Stranice.jsx';
 import { prikaziDatum } from '../datum.mjs';
 import { ProfilServisa, odobren } from '../components/Servis.jsx';
 import Kontakt from '../components/Kontakt.jsx';
-import { useEffect, useState, useRef, useReducer } from 'react';
+import { useState, useRef } from 'react';
 import { Korpa, Kamion, Zatvori, Poruka, Lupa, Postavke } from '../components/Ikone.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, SRBIJA, IME_SAJTA } from '../api.js';
@@ -13,47 +15,21 @@ const STATUSI = { nova: 'Nova', potvrdjena: 'Potvrđena', poslana: 'Poslana', za
 function Lista({ putanja, parametar, prazno, children }) {
   const [params, promijeni] = useSearchParams();
   const broj = Math.max(1, parseInt(params.get(parametar), 10) || 1);
-  const [podaci, postavi] = useState(null);
-  const [greska, prijavi] = useState(false);
-  const [rev, osvjezi] = useReducer(x => x + 1, 0);
+  const {lista, jos, greska, ucitaj:osvjezi} = useStranica(putanja, broj);
   const vrh = useRef(null);
-  useEffect(() => {
-    const kontroler = new AbortController();
-    let radi = false;
-    async function ucitaj() {
-      if (radi) return;
-      radi = true;
-      try {
-        const rezultat = await api(putanja + (putanja.includes('?') ? '&' : '?') + 'stranica=' + broj, {signal: kontroler.signal});
-        if (!kontroler.signal.aborted) {
-          postavi({ ...rezultat, broj });
-          prijavi(false);
-        }
-      } catch {
-        if (!kontroler.signal.aborted) prijavi(true);
-      } finally { radi = false; }
-    }
-    ucitaj();
-    const t = setInterval(() => { if (!document.hidden) ucitaj(); }, 15000);
-    return () => { clearInterval(t); kontroler.abort(); };
-  }, [putanja, broj, rev]);
   function idi(na) {
     const novi = new URLSearchParams(params);
     novi.set(parametar, na);
     promijeni(novi, {replace: true, preventScrollReset: true});
     vrh.current.scrollIntoView({block:'start'});
   }
-  const spremno = podaci?.broj === broj;
+  const spremno = !!lista;
   return <div className="nalog-lista" ref={vrh}>
     {greska && <button className="dugme obrub malo" onClick={osvjezi}>Učitavanje nije uspjelo · Pokušaj ponovo</button>}
     {!spremno && !greska && <Ucitavanje />}
     {spremno && <>
-      {podaci.lista.length ? podaci.lista.map(x => children(x, osvjezi)) : <p className="tiho">{broj > 1 ? 'Nema više stavki.' : prazno}</p>}
-      {(broj > 1 || podaci.jos) && <nav className="nar-red" aria-label={parametar}>
-        <button className="dugme obrub malo" disabled={broj === 1} onClick={() => idi(broj-1)}>← Nazad</button>
-        <b>{broj}</b>
-        <button className="dugme obrub malo" disabled={!podaci.jos} onClick={() => idi(broj+1)}>Dalje →</button>
-      </nav>}
+      {lista.length ? lista.map(x => children(x, osvjezi)) : <p className="tiho">{broj > 1 ? 'Nema više stavki.' : prazno}</p>}
+      <Stranice broj={broj} jos={jos} idi={idi} naziv={parametar} />
     </>}
   </div>;
 }

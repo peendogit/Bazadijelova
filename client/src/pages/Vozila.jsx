@@ -1,3 +1,4 @@
+import SlikaRezultata from '../components/SlikaRezultata.jsx';
 import Izbor, { lista, normalno } from '../components/Izbor.jsx';
 import Galerija from '../components/Galerija.jsx';
 import { useEffect, useState } from 'react';
@@ -9,7 +10,7 @@ import { ListaDijelova } from './Dijelovi.jsx';
 
 function Podaci({ v }) {
   return <>
-    {v.podaci.slika ? <img src={v.podaci.slika} alt="" loading="lazy" /> : <Auto width="48" />}
+    {v.podaci.slika ? <SlikaRezultata src={v.podaci.slika} alt="" /> : <Auto width="48" />}
     <div>
       <strong>{prikazModela(v.podaci.naziv)}</strong>
       <div>{v.podaci.opis}</div>

@@ -38,9 +38,19 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   await uveziDijelove(db,1,[{...red,tezina:5}],{izvor:'program'});
   await uveziDijelove(db,2,[{sifra:'44',naziv:'Far',interna_sifra:'C4JG'}],{izvor:'api'});
   await uveziDijelove(db,1,[{...red,tezina:5,cijena:55}],{izvor:'program'});
+  const app = {};
   const api = (path, query={},params={},body={}) => new Promise((resolve,reject) => {
     const handler = javno.stack.find(s=>s.route?.path===path).route.stack.at(-1).handle;
-    handler({query,params,body,headers:{'user-agent':'curl'},get:()=> 'curl'}, {json:resolve},reject);
+    handler({app,query,params,body,headers:{'user-agent':'curl'},get:()=> 'curl'}, {
+      json:resolve,
+      set(k,v) {
+        assert.equal(k,'Cache-Control');
+        assert.match(v,/^public, max-age=\d+$/);
+        return this;
+      },
+      type(t) { assert.equal(t,'json'); return this; },
+      send(tekst) { resolve(JSON.parse(tekst)); }
+    },reject);
   });
   const lista = query => api('/dijelovi',query);
   const puni = internetId(1, 1);
@@ -75,6 +85,7 @@ test('odvojeni otpadi, stalni internet ID i cijena dostave', async t => {
   assert.deepEqual(await predlozi('AB98'), ['AB981','AB987']);
   await db.exec("UPDATE dijelovi SET oem_norm=NULL WHERE id=1");
   const filteri = await api('/filteri');
+  assert.deepEqual(await api('/filteri'),filteri);
   assert.deepEqual(filteri.strane,[{tip:'Far',strana:'Lijeva'}]);
   const [oglas] = (await lista({oznaka:'AB987'})).dijelovi;
   const detalj = await api('/dijelovi/:id',{}, {id:String(oglas.id)});
