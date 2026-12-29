@@ -93,7 +93,7 @@ const tabovi = [
 ];
 
 export default function MojNalog({ panel = false }) {
-  const { cijena, korisnik, valuta, setValuta } = useApp();
+  const { cijena, korisnik, valuta, setValuta, obavijest } = useApp();
   const [params, promijeni] = useSearchParams();
   const servis = !panel && korisnik.uloga === 'kupac';
   const tab = tabovi.find(([id]) => id === params.get('tab'))?.[0]
@@ -105,6 +105,14 @@ export default function MojNalog({ panel = false }) {
     try {await api('/moje-narudzbe/'+n.id+'/otkazi',{metoda:'PUT',tijelo:{otpad_id:n.otpad_id,razlog,prethodni:n.status}});}
     catch(e){alert(e.message);}
     osvjezi();
+  }
+  async function kopirajBroj(broj) {
+    try {
+      await navigator.clipboard.writeText(broj);
+      obavijest('Broj pošiljke kopiran');
+    } catch {
+      obavijest('Označite broj pošiljke i kopirajte ga ručno.');
+    }
   }
   const narudzba = (n, osvjezi) => (
     <div className="nalog-kartica" key={n.id}>
@@ -119,12 +127,21 @@ export default function MojNalog({ panel = false }) {
       </div>
       <div className="tiho malo nalog-postarina">
         {n.nacin === 'licno' ? 'Lično preuzimanje'
-          : n.naknadna_dostava != null ? 'Poštarina (informativno) · ' + cijena(n.naknadna_dostava)
+          : n.naknadna_dostava != null ? 'Poštarina · ' + cijena(n.naknadna_dostava)
           : n.dostava_po_dogovoru ? 'Poštarina po dogovoru'
           : 'Uključena poštarina · ' + cijena(n.dostava_km)}
       </div>
       {n.nacin !== 'licno' && <Kurir naziv={n.kurir} />}
-      {n.posiljka && <p>Broj pošiljke · {n.posiljka}</p>}
+      {n.posiljka && <p style={{display: 'flex', alignItems: 'center'}}>
+        <span>Broj pošiljke · <b>{n.posiljka}</b></span>
+        <button type="button" className="nar-kopiraj" style={{flexShrink: 0}}
+          title="Kopiraj broj pošiljke" aria-label="Kopiraj broj pošiljke" onClick={() => kopirajBroj(n.posiljka)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <rect x="8" y="8" width="13" height="13" rx="2" />
+            <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1" />
+          </svg>
+        </button>
+      </p>}
       {n.razlog && <p>Razlog otkazivanja · {n.razlog}</p>}
       {odobren(korisnik) && ['nova','potvrdjena'].includes(n.status) && <button className="dugme obrub malo" onClick={()=>otkazi(n, osvjezi)}>Otkaži narudžbu</button>}
       <Kanali zapis={n} />
