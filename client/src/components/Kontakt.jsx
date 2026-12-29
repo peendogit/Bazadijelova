@@ -1,4 +1,5 @@
-import { Telefon } from './Ikone.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { Telefon, Poruka } from './Ikone.jsx';
 import { gradovi } from '../gradovi.js';
 import { SRBIJA } from '../api.js';
 
@@ -43,4 +44,37 @@ export default function Kontakt({ telefon, grad, poruka, viber, whatsapp, kratko
         </a>}
     </span>
   );
+}
+
+export function MeniKontakt({ o, poruka, kratko }) {
+  const [otvoren, postavi] = useState(false);
+  const meni = useRef(null);
+  useEffect(() => {
+    if (!otvoren) return;
+    const vani = e => {
+      if (!meni.current?.contains(e.target)) postavi(false);
+    };
+    const izlaz = e => {
+      if (e.key === 'Escape') {
+        postavi(false);
+        meni.current?.querySelector('button').focus();
+      }
+    };
+    document.addEventListener('pointerdown', vani);
+    document.addEventListener('focusin', vani);
+    document.addEventListener('keydown', izlaz);
+    return () => {
+      document.removeEventListener('pointerdown', vani);
+      document.removeEventListener('focusin', vani);
+      document.removeEventListener('keydown', izlaz);
+    };
+  }, [otvoren]);
+  return <div ref={meni} className="meni-kontakt">
+    <button type="button" className="dugme" aria-expanded={otvoren} onClick={()=>postavi(!otvoren)}>
+      <Poruka/>{kratko ? "Kontakt" : "Kontaktiraj otpad"}
+    </button>
+    <div className="kanali" aria-hidden={!otvoren} onClick={()=>postavi(false)}>
+      <Kontakt kratko telefon={o.telefon} viber={o.viber} whatsapp={o.whatsapp} grad={o.grad} poruka={poruka}/>
+    </div>
+  </div>;
 }

@@ -1,6 +1,6 @@
 import { prikaziDatum } from '../datum.mjs';
 import { ProfilServisa, odobren } from '../components/Servis.jsx';
-import Kontakt from '../components/Kontakt.jsx';
+import Kontakt, { MeniKontakt } from '../components/Kontakt.jsx';
 import { useEffect, useState, useRef, useReducer } from 'react';
 import { Korpa, Kamion, Zatvori, Poruka, Lupa, Postavke } from '../components/Ikone.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -61,7 +61,7 @@ function Lista({ putanja, parametar, prazno, children }) {
 function Kanali({ zapis: n }) {
   return <div className="kanali">
     <Kontakt kratko telefon={n.otpad_telefon} grad={n.otpad_grad} viber={n.otpad_viber} whatsapp={n.otpad_whatsapp}
-      poruka={n.stavke ? 'Narudžba #' + n.id : n.dio} />
+      poruka={n.dio} />
   </div>;
 }
 
@@ -117,7 +117,13 @@ export default function MojNalog({ panel = false }) {
   const narudzba = (n, osvjezi) => (
     <div className="nalog-kartica" key={n.id}>
       <div className="nar-red" style={{ marginBottom: 4 }}>
-        <b>#{n.id} · {n.otpad}</b>
+        <div className="nalog-prodavac">
+          <b>#{n.id} · {n.otpad}</b>
+          {(n.otpad_telefon || n.otpad_viber || n.otpad_whatsapp) &&
+            <MeniKontakt kratko poruka={`Narudžba #${n.id}`} o={{
+              telefon: n.otpad_telefon, grad: n.otpad_grad, viber: n.otpad_viber, whatsapp: n.otpad_whatsapp
+            }} />}
+        </div>
         <Status status={n.status} />
       </div>
       {(n.stavke || []).map((s) => <div key={s.id} className="malo">{s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv} · {cijena(s.cijena_km)}</div>)}
@@ -144,7 +150,6 @@ export default function MojNalog({ panel = false }) {
       </p>}
       {n.razlog && <p>Razlog otkazivanja · {n.razlog}</p>}
       {odobren(korisnik) && ['nova','potvrdjena'].includes(n.status) && <button className="dugme obrub malo" onClick={()=>otkazi(n, osvjezi)}>Otkaži narudžbu</button>}
-      <Kanali zapis={n} />
       {['poslana', 'zavrsena'].includes(n.status) && n.token && (
         <Link to={`/ocjena/${n.token}`} className="malo">{n.ocjena ? `Vaša ocjena: ${'★'.repeat(n.ocjena)} (izmijeni)` : '★ Ocijenite otpad'}</Link>
       )}
