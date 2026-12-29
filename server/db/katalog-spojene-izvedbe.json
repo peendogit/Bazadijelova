@@ -173,5 +173,9 @@
 {"marka": "Renault", "model": "Megane", "iz": "Megane II (2.0 Turbo, RS)", "u": "Megane II"},
 {"marka": "Volkswagen", "model": "Corrado", "iz": "Corrado (G60, 16V)", "u": "Corrado"},
 {"marka": "Volkswagen", "model": "Corrado", "iz": "Corrado (VR6)", "u": "Corrado"},
-{"marka": "Mitsubishi", "model": "Carisma", "iz": "Carisma facelift (2000-2004)", "u": "Carisma facelift"}
+{"marka": "Mitsubishi", "model": "Carisma", "iz": "Carisma facelift (2000-2004)", "u": "Carisma facelift"},
+{"marka": "Citroën", "model": "DS3", "iz_marka": "DS", "iz_model": "DS 3", "iz": "DS3 (Citroën)", "u": "DS3"},
+{"marka": "Citroën", "model": "DS3", "iz_marka": "DS", "iz_model": "DS 3", "iz": "DS3 facelift", "u": "DS3 facelift"},
+{"marka": "Citroën", "model": "DS4", "iz_marka": "DS", "iz_model": "DS 4", "iz": "DS4 I", "u": "DS4"},
+{"marka": "Citroën", "model": "DS5", "iz_marka": "DS", "iz_model": "DS 5", "iz": "DS5", "u": "DS5"}
 ]

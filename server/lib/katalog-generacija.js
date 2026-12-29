@@ -45,7 +45,7 @@ export async function primijeniListuVozila(db) {
       AND (g.kljuc_liste=x.kljuc OR (g.kljuc_liste IS NULL AND m.naziv=x.marka AND mo.naziv=x.model AND g.naziv=x.naziv))`,
       [JSON.stringify(zaArhivu)]);
   }
-  if (await novaVerzija(db, 'dopuna-2237')) {
+  if (await novaVerzija(db, 'dopuna-2291')) {
     await uskladiGeneracije(db);
     await spojiIzvedbe(db);
   }
@@ -60,7 +60,8 @@ export async function spojiIzvedbe(db, mapa = spojene) {
   await db.query('UPDATE generacije SET arhivirana = false WHERE arhivirana AND NOT rucno AND kljuc_liste = ANY($1::text[])',
     [[...lista]]);
   for (const s of mapa) {
-    const iz = kljucListe({ marka: s.marka, model: s.model, naziv: s.iz });
+    // iz_marka/iz_model: izvedba je bila pod drugom markom (npr. DS3 pod DS, sada pod Citroënom).
+    const iz = kljucListe({ marka: s.iz_marka || s.marka, model: s.iz_model || s.model, naziv: s.iz });
     const u = kljucListe({ marka: s.marka, model: s.model, naziv: s.u });
     if (!lista.has(u)) continue;
     const { rows: [cilj] } = await db.query(
