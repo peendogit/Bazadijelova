@@ -205,7 +205,7 @@ export default function MojNalog({ panel = false }) {
                 </div>
                 <div className="malo">{u.poruka}</div>
                 {u.za_cijenu && <div className="info">
-                  {u.ponuda_km ? Date.parse(u.vrijedi_do)>Date.now() ? cijena(u.ponuda_km)+' · važi do '+prikaziDatum(u.vrijedi_do, 'sekunde') : 'Ponuda je istekla' : 'Čekamo cijenu'}
+                  {u.ponuda_km ? Date.parse(u.vrijedi_do)>Date.now() ? <><b className="dobijena-cijena">{cijena(u.ponuda_km)}</b> · važi do {prikaziDatum(u.vrijedi_do, 'sekunde')}</> : 'Ponuda je istekla' : 'Čekamo cijenu'}
                   {u.dio_id && <Link to={'/dio/'+u.dio_id}> · Otvori dio</Link>}
                 </div>}
                 {u.odgovor && <div className="info"><b>Odgovor:</b> {u.odgovor}</div>}

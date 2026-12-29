@@ -879,3 +879,4 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .nalog-prodavac .meni-kontakt { flex: none; min-width: 0; position: static; }
 .nalog-prodavac .dugme { padding: 7px 10px; min-height: 38px; font-size: .85rem; gap: 5px; }
 .nalog-prodavac .kanali { max-width: calc(100vw - 82px); }
+.dobijena-cijena { color: #000; }
