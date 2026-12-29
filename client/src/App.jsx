@@ -15,13 +15,29 @@ import { Otpadi, Otpad } from './pages/Otpadi.jsx';
 import Korpa from './pages/Korpa.jsx';
 import Sacuvano from './pages/Sacuvano.jsx';
 import { Prijava, Registracija } from './pages/Prijava.jsx';
-import MojNalog from './pages/MojNalog.jsx';
-import Panel from './pages/Panel.jsx';
-import Admin from './pages/Admin.jsx';
 import { Trazim, Zahtjev } from './pages/Trazim.jsx';
 import Ocjena from './pages/Ocjena.jsx';
 import ZaOtpade from './pages/ZaOtpade.jsx';
 import { SRBIJA } from './api.js';
+import { lazy, Suspense } from 'react';
+import { Ucitavanje } from './components/Zajednicko.jsx';
+
+// Panel otpada, admin i nalog učitavaju se tek kad se otvore, pa kupac ne preuzima njihov kod.
+// Ako je u međuvremenu objavljena nova verzija i stari dio više ne postoji, stranica se jednom osvježi.
+function lijeno(uvoz) {
+  return lazy(() => uvoz().then((m) => {
+    try { sessionStorage.removeItem('bd-osvjezeno'); } catch { /* nije dostupno */ }
+    return m;
+  }, (e) => {
+    let vec = false;
+    try { vec = sessionStorage.getItem('bd-osvjezeno') === '1'; sessionStorage.setItem('bd-osvjezeno', '1'); } catch { vec = true; }
+    if (!vec) { location.reload(); return new Promise(() => {}); }
+    throw e;
+  }));
+}
+const MojNalog = lijeno(() => import('./pages/MojNalog.jsx'));
+const Panel = lijeno(() => import('./pages/Panel.jsx'));
+const Admin = lijeno(() => import('./pages/Admin.jsx'));
 
 function Zasticeno({ uloge, children }) {
   const { korisnik, ucitan } = useApp();
@@ -47,6 +63,7 @@ export default function App() {
           <Link aria-current={pathname === "/vozila" ? "page" : undefined} to="/vozila">Vozila</Link>
           <Link aria-current={pathname.startsWith("/tockovi") ? "page" : undefined} to="/tockovi/felne">Točkovi</Link>
         </nav>}
+        <Suspense fallback={<Ucitavanje />}>
         <Routes>
           <Route path="/tockovi/:vrsta?" element={<Tockovi />} />
           <Route path="/vozila" element={<Vozila />} />
@@ -72,6 +89,7 @@ export default function App() {
           <Route path="/admin" element={<Zasticeno uloge={['admin']}><Admin /></Zasticeno>} />
           <Route path="*" element={<div className="kartica kartica-tijelo prazno-stanje"><h2>Stranica ne postoji</h2><Link to="/">Na početnu</Link></div>} />
         </Routes>
+        </Suspense>
       </main>
       <footer className="podnozje">
         <div><Link to="/otpadi">Otpadi</Link><Link to="/trazim">Tražim dio</Link><Link to="/za-otpade">Prodajete dijelove?</Link></div>
