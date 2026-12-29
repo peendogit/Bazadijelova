@@ -57,12 +57,16 @@ Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde koris
 
 ## Primopredaja
 
-Poruku za novi chat uvijek napiši u jednom ograđenom tekstualnom bloku radi kopiranja jednim klikom. Koristi latinicu i ijekavicu.
+Prije poruke za novi chat ažuriraj AGENTS.md i provjeri origin/main. Poruku uvijek napiši u jednom ograđenom tekstualnom bloku radi kopiranja jednim klikom. Koristi latinicu i ijekavicu.
 
-### Stanje nakon funkcionalnog commita `2d05605`
+### Stanje nakon funkcionalnog commita `f03b9a3`
 
-- Na oba domena početna stranica učitava `index-Drves0gz.js` iz posljednjeg lokalnog builda, a `/api/zdravlje` vraća HTTP 200. Prošlo je svih 35 serverskih testova i build klijenta. Prije nastavka provjeri novije commitove na `origin/main`.
-- Posljednja prijava korisnika je da otpad ne vidi narudžbu. Lokalno je ponovljen zastoj brojača. Nakon izmjene probna narudžba se pojavila u otvorenom panelu, brojač se ažurirao i kupac je vidio potvrdu. Konkretna narudžba u produkciji nije provjerena. Ako se problem ponovi, provjeri broj narudžbe i ID prodavca u odnosu na otpad prijavljenog naloga.
+- Oba domena učitavaju `index-Kk8gGQDR.js`, a `/api/zdravlje` vraća HTTP 200. Glavni JavaScript je oko 78 kB uz gzip. Svih 40 serverskih testova prošlo je uz optimizaciju. Kasnije izmjene su samo na klijentu. Posljednji build i provjera poštarine na 320, 390 i 1366 px prošli su s probnim podacima.
+- Optimizovana verzija je na main. Početna i pretraga dijelova učitavaju se odmah. Za ostale stranice i tabove koristi `client/src/lijeno.js` i jedinstven naziv modula. Novi tabovi panela idu u `client/src/pages/panel/`. Admin.jsx sadrži zajednički spisak tabova za telefon i desktop. Pregled, Pošta i Servisi su u `client/src/pages/admin/`.
+- Narudžbe i upiti koriste serversku paginaciju i prenos promjena kroz `useStranica.js`. Poslane narudžbe starije od sedam dana učitavaju se otvaranjem arhive. Pretraga obuhvata i arhivu. Javne liste imaju kratki keš, slike se učitavaju blizu vidljivog dijela ekrana.
+- U administraciji je JIB dostupan u profilu. Promjena Pro paketa je u „Više opcija“. Meni i uređivanje otpada dijele jedan unos u istoriji kako bi Nazad zatvorilo obrazac i sačuvalo listu. Provjereno lokalno s probnim nalozima.
+- Na artiklu je poštarina ispod cijene, iznad dugmadi. Kuriri i cijene su odmah vidljivi i mogu se skupiti. Bez cjenovnika prikazuje se „po dogovoru“.
+- Ranije je prijavljeno da otpad ne vidi narudžbu. Lokalno je ponovljen zastoj brojača. Nakon izmjene probna narudžba se pojavila u otvorenom panelu, brojač se ažurirao i kupac je vidio potvrdu. Konkretna narudžba u produkciji nije provjerena. Ako se problem ponovi, provjeri broj narudžbe i ID prodavca u odnosu na otpad prijavljenog naloga.
 - Primljene narudžbe su na `/panel/narudzbe`, uz osvježavanje svakih 10 sekundi dok je stranica vidljiva i pri povratku. Vlastite kupovine otpada su na `/panel/kupovine`. Odobreni otpadi mogu kupovati od drugih otpada. Servise odobrava centralni administrator. Za registraciju obje vrste naloga traži se JIB ili PIB.
 - Korpe su odvojene po otpadu. Privatne ponude podrazumijevano traju tri dana. Otpad mijenja rok za nove ponude u profilu. Panel i Telegram dijele obradu narudžbi. Telegram je testiran preko pomoćnih funkcija, bez stvarnog slanja.
 - Admin razlikuje kontakt otpada i naloge za prijavu. Demo adrese su skrivene. Za Auto Otpad Delić provjeren je javni ID 1, a veza sa stvarnim nalogom nije potvrđena. Ne spajaj otpade po imenu i ne premještaj postojeće naloge, uvoz ili vozila.
