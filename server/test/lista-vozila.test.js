@@ -17,7 +17,7 @@ test('Nova lista čuva stare veze bez dodjele proizvoljne izvedbe', async t => {
   await db.transaction(primijeniListuVozila);
   const { rows:[broj] } = await db.query(`SELECT count(*) FILTER (WHERE NOT arhivirana)::int aktivnih,
     count(*) FILTER (WHERE arhivirana)::int starih FROM generacije`);
-  assert.deepEqual(broj,{aktivnih:2291,starih:0});
+  assert.deepEqual(broj,{aktivnih:2327,starih:0});
   const {rows} = await db.query('SELECT g.naziv FROM dijelovi d JOIN generacije g ON g.id=d.generacija_id');
   assert.deepEqual(rows,[{naziv:'Golf III'}]);
 });
@@ -36,7 +36,7 @@ test('Razdvojene izvedbe iste generacije spajaju se, a dijelovi prelaze na spoje
       SELECT 1,'Far',id,id FROM generacije WHERE naziv='407 (4-cil.)';
     INSERT INTO pravila_vozila(otpad_id,kljuc,generacija_id)
       SELECT 1,'407 1.6',id FROM generacije WHERE naziv='407 (4-cil.)';
-    DELETE FROM verzije_vozila WHERE verzija='dopuna-2291';`);
+    DELETE FROM verzije_vozila WHERE verzija='dopuna-2327';`);
   await db.transaction(primijeniListuVozila);
   const { rows:[d] } = await db.query(`SELECT g.naziv, g.arhivirana, d.auto_gen=g.id auto
     FROM dijelovi d JOIN generacije g ON g.id=d.generacija_id`);
@@ -58,7 +58,7 @@ test('Generacija prebačena na drugu marku (DS3 pod DS → Citroën DS3) nosi sv
     SELECT model_id,'DS3 (Citroën)',2009,2014,'ds3-citroen-2009-2014',$1 FROM generacije WHERE naziv='DS 3 Crossback'`, [kljuc]);
   await db.exec(`INSERT INTO otpadi(naziv,slug) VALUES ('Test','test');
     INSERT INTO dijelovi(otpad_id,naziv,generacija_id) SELECT 1,'Far',id FROM generacije WHERE naziv='DS3 (Citroën)';
-    DELETE FROM verzije_vozila WHERE verzija='dopuna-2291';`);
+    DELETE FROM verzije_vozila WHERE verzija='dopuna-2327';`);
   await db.transaction(primijeniListuVozila);
   const { rows:[d] } = await db.query(`SELECT m.naziv marka, g.naziv FROM dijelovi d JOIN generacije g ON g.id=d.generacija_id
     JOIN modeli mo ON mo.id=g.model_id JOIN marke m ON m.id=mo.marka_id`);

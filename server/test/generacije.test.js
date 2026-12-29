@@ -11,9 +11,9 @@ import { ucitajListu, uskladiGeneracije } from '../lib/katalog-generacija.js';
 const lista = ucitajListu();
 
 test('Lista generacija: bez duplikata, ispravne godine, nazivi iz programa', () => {
-  assert.equal(lista.length,2291);
+  assert.equal(lista.length,2327);
   assert.equal(new Set(lista.map(r=>r.marka)).size,60);
-  assert.equal(new Set(lista.map(r=>r.marka+'|'+r.model)).size,826);
+  assert.equal(new Set(lista.map(r=>r.marka+'|'+r.model)).size,834);
   const vidjeno = new Set();
   const slugovi = new Set();
   for (const r of lista) {
