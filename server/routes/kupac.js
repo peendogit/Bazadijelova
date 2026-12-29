@@ -1,3 +1,4 @@
+import radionica, { grupniUpit } from './radionica.js';
 import { posaljiStranicu } from '../lib/stranica.js';
 import { internetId } from '../../internet-id.mjs';
 import { postanskiBroj, samoServis, cijena, ponuda, odbij, obradiNarudzbu } from '../lib/servis.js';
@@ -16,6 +17,7 @@ import { obavijestiOtpad, obavijestiAdmina, poruke, posalji, BOT_IME, ukljucen a
 const token = () => crypto.randomBytes(12).toString('base64url');
 
 const r = Router();
+r.use('/servis/radionica', radionica);
 
 const servis = [prijavljen, samoServis];
 
@@ -71,7 +73,7 @@ r.put('/moje-narudzbe/:id/otkazi',servis,asyncH(async(req,res)=>{
 
 // Pitanje otpadu o konkretnom dijelu (ili općenito otpadu)
 r.post('/upiti', upiti, servis, asyncH(async (req, res) => {
-  const { dio_id, otpad_id, ime, telefon, email, poruka } = req.body || {};
+  const { dio_id, otpad_id, ime, telefon, email, poruka } = req.body?.popravka != null ? await grupniUpit(req.korisnik,req.body) : req.body || {};
   if (!ime || !poruka) return res.status(400).json({ greska: 'Unesite ime i poruku.' });
   if (!telefon && !email) return res.status(400).json({ greska: 'Ostavite telefon ili email da vam otpad može odgovoriti.' });
   let otpadId = int(otpad_id);

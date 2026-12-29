@@ -463,3 +463,17 @@ ON CONFLICT DO NOTHING;
 CREATE INDEX IF NOT EXISTS idx_panel_narudzbe ON narudzbe(otpad_id,(status='nova') DESC,kreiran DESC,id DESC);
 CREATE INDEX IF NOT EXISTS idx_panel_arhiva ON narudzbe(otpad_id,kreiran DESC,id DESC) WHERE status='poslana';
 CREATE INDEX IF NOT EXISTS idx_panel_upiti ON upiti(otpad_id,(status='novi') DESC,((status='novi') AND za_cijenu) DESC,kreiran DESC,id DESC);
+
+CREATE TABLE IF NOT EXISTS servis_popravke (
+  id SERIAL PRIMARY KEY,
+  korisnik_id INTEGER NOT NULL REFERENCES korisnici(id) ON DELETE CASCADE,
+  verzija INTEGER NOT NULL DEFAULT 1,
+  podaci JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS servis_popravke_lista ON servis_popravke(korisnik_id,id DESC);
+
+CREATE TABLE IF NOT EXISTS servis_omiljeni (
+  korisnik_id INTEGER NOT NULL REFERENCES korisnici(id) ON DELETE CASCADE,
+  otpad_id INTEGER NOT NULL REFERENCES otpadi(id) ON DELETE CASCADE,
+  PRIMARY KEY(korisnik_id,otpad_id)
+);

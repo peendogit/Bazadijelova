@@ -36,7 +36,7 @@ function PanelUpiti({ onPromjena }) {
               <span>{u.ime}{u.telefon && <> · <a href={`tel:${u.telefon}`}>{u.telefon}</a></>}</span>
               <span className="tiho">{prikaziDatum(u.kreiran, true)}</span>
             </div>
-            {u.poruka && <p>{u.poruka}</p>}
+            {u.poruka && <p style={{whiteSpace:'pre-line'}}>{u.poruka}</p>}
             {u.odgovor && <div className="info upit-odgovor"><b>Vaš odgovor</b><div>{u.odgovor}</div></div>}
             {u.ponuda_km != null && <div className="info upit-odgovor nar-red">
               <strong>{u.ponuda_km} KM</strong>

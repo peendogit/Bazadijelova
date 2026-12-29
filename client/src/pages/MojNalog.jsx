@@ -3,13 +3,16 @@ import Stranice from '../components/Stranice.jsx';
 import { prikaziDatum } from '../datum.mjs';
 import { ProfilServisa, odobren } from '../components/Servis.jsx';
 import Kontakt from '../components/Kontakt.jsx';
-import { useState, useRef } from 'react';
-import { Korpa, Kamion, Zatvori, Poruka, Lupa, Postavke } from '../components/Ikone.jsx';
+import { Suspense, useState, useRef } from 'react';
+import { Auto, Zastavica, Korpa, Kamion, Zatvori, Poruka, Lupa, Postavke } from '../components/Ikone.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, SRBIJA, IME_SAJTA } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 
+import { lijeno } from '../lijeno.js';
+
+const Radionica = lijeno('Radionica', () => import('./panel/Radionica.jsx'));
 const STATUSI = { nova: 'Nova', potvrdjena: 'Potvrđena', poslana: 'Poslana', zavrsena: 'Završena', otkazana: 'Otkazana', novi: 'Čeka odgovor', odgovoren: 'Odgovoreno', zatvoren: 'Zatvoreno' };
 
 function Lista({ putanja, parametar, prazno, children }) {
@@ -61,7 +64,7 @@ function Status({ status }) {
   </span>;
 }
 
-const tabovi = [
+const osnovni = [
   ['narudzbe', 'Narudžbe', Korpa],
   ['upiti', 'Upiti', Poruka],
   ['trazim', 'Tražim dio', Lupa],
@@ -72,6 +75,9 @@ export default function MojNalog({ panel = false }) {
   const { cijena, korisnik, valuta, setValuta, obavijest } = useApp();
   const [params, promijeni] = useSearchParams();
   const servis = !panel && korisnik.uloga === 'kupac';
+  const radionica = servis && odobren(korisnik);
+  const tabovi = radionica ? [...osnovni.slice(0,2), ['popravke','Popravke',Auto],
+    ['omiljeni','Omiljeni',Zastavica], ...osnovni.slice(2)] : osnovni;
   const tab = tabovi.find(([id]) => id === params.get('tab'))?.[0]
     ?? (odobren(korisnik) ? 'narudzbe' : 'nalog');
   const arhiva = params.has('ranije');
@@ -135,7 +141,7 @@ export default function MojNalog({ panel = false }) {
       {!panel && <div className="traka"><Mrvice stavke={[['Početna', '/'], ['Moj nalog']]} /></div>}
       <div className="kartica kartica-tijelo moj-nalog">
         {!panel && <h1>{korisnik.ime || korisnik.email}</h1>}
-        {servis && <nav className="servis-tabovi" aria-label="Panel servisa">
+        {servis && <nav className={radionica ? 'servis-tabovi prosireni' : 'servis-tabovi'} aria-label="Panel servisa">
           {tabovi.map(([id, naziv, Ikona]) => {
             const novi = new URLSearchParams(params);
             novi.set('tab', id);
@@ -144,6 +150,8 @@ export default function MojNalog({ panel = false }) {
             </Link>;
           })}
         </nav>}
+        {radionica && ['popravke','omiljeni'].includes(tab) &&
+          <Suspense fallback={<Ucitavanje />}><Radionica key={korisnik.id+tab} tab={tab} /></Suspense>}
         {servis && tab === 'nalog' && <>
           <h2>Podešavanja</h2>
           <ProfilServisa />
@@ -178,7 +186,7 @@ export default function MojNalog({ panel = false }) {
                   <b>{u.otpad}{u.dio ? ` · ${u.dio}` : ''}</b>
                   <span className={`status status-${u.status}`}>{STATUSI[u.status]}</span>
                 </div>
-                <div className="malo">{u.poruka}</div>
+                <div className="malo" style={{whiteSpace:'pre-line'}}>{u.poruka}</div>
                 {u.za_cijenu && <div className="info">
                   {u.ponuda_km ? Date.parse(u.vrijedi_do)>Date.now() ? <><b className="dobijena-cijena">{cijena(u.ponuda_km)}</b> · važi do {prikaziDatum(u.vrijedi_do, 'sekunde')}</> : 'Ponuda je istekla' : 'Čekamo cijenu'}
                   {u.dio_id && <Link to={'/dio/'+u.dio_id}> · Otvori dio</Link>}

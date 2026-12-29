@@ -1,0 +1,16 @@
+.radionica :is(fieldset,label,select,input) { min-width:0; margin:0; }
+.radionica label { display:grid; gap:4px; font-size:.92rem; }
+.radionica .unos { width:100%; font-size:16px; }
+.rad-stavka,.rad-iznosi { display:grid; gap:8px; align-items:end; }
+.rad-stavka { grid-template-columns:minmax(0,1fr) 80px 144px auto; border-top:1px solid var(--linija); padding:10px 0; }
+.rad-iznosi { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.rad-red { display:flex; align-items:center; flex-wrap:wrap; gap:8px; overflow-wrap:anywhere; }
+.rad-red a { flex:1; }
+.radionica .rad-izbor { display:flex; align-items:center; min-height:42px; gap:10px; }
+.rad-izbor input { width:20px; height:20px; flex:none; }
+.radionica summary { cursor:pointer; padding:8px 0; }
+@media(max-width:640px) {
+  .rad-stavka { grid-template-columns: minmax(0,2fr) minmax(0,3fr) auto; }
+  .rad-stavka label:first-child { grid-column:1/-1; }
+  .radionica .dugme { padding-inline:10px; }
+}

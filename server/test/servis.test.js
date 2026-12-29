@@ -291,4 +291,28 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await poziv(rp+'servisi/'+sid,a,{...ns,ime:''},'PUT',400);
   assert.equal((await db.query("SELECT otpad_id FROM dijelovi WHERE id=3")).rows[0].otpad_id,2);
 
+  await t.test('Privatne popravke, omiljeni otpadi i zajednički upit',async()=>{
+    const put='/servis/radionica/popravke', otp='/servis/radionica/otpadi';
+    const podaci={vozilo:'Golf',oznaka:'Interno',valuta:'KM',rad:'77',ostalo:'',
+      stavke:[{naziv:'Far',kom:2,cijena:'10,50'},{naziv:'Brava',kom:1,cijena:''}]};
+    await poziv(put,a,undefined,'GET',403);
+    await poziv(put,k,{...podaci,rad:'-1'},'POST',400);
+    const {id}=(await poziv(put,k,podaci)).data;
+    assert.deepEqual((await poziv(put,drugi)).data.lista,[]);
+    await poziv(put+'/'+id,drugi,{verzija:1},'DELETE',409);
+    await poziv(put+'/'+id,k,{verzija:1,podaci},'PUT');
+    await poziv(put+'/'+id,k,{verzija:1,podaci},'PUT',409);
+    await poziv(otp+'/1',k,{omiljen:true},'PUT');
+    assert.equal((await poziv(otp,k)).data[0].omiljen,true);
+    assert.ok((await poziv(otp,drugi)).data.every(x=>!x.omiljen));
+    const b={popravka:id,otpad_id:1,verzija:2,izbor:[1,2]};
+    await poziv('/upiti',drugi,b,'POST',409);
+    await poziv('/upiti',k,{...b,izbor:[3]},'POST',400);
+    const poslan=(await poziv('/upiti',k,b)).data;
+    const u=(await poziv('/moji-upiti',k)).data.find(x=>x.id===poslan.id);
+    assert.equal(u.poruka,'Molim cijene i dostupnost za Golf\n2 × Far\n1 × Brava');
+    await poziv(otp+'/1',k,{omiljen:false},'PUT');
+    await poziv(put+'/'+id,k,{verzija:2},'DELETE');
+    assert.deepEqual((await poziv(put,k)).data.lista,[]);
+  });
 });
