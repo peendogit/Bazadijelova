@@ -32,7 +32,7 @@ export default function Dio() {
   const o = d.otpad_info;
   const poruka = `Pozdrav, imam pitanje vezano za artikal:\n${window.location.origin}/dio/${d.id}`;
   const kontakt = (o.telefon || o.whatsapp || o.viber)
-    ? <MeniKontakt key={d.id} o={o} poruka={poruka}/> : null;
+    ? <MeniKontakt kratko={servis} key={d.id} o={o} poruka={poruka}/> : null;
   const dostupan = d.status === 'aktivan' && d.kolicina > 0;
   const vozilo = nazivVozila(d);
 
@@ -62,14 +62,14 @@ export default function Dio() {
               {servis && dostupan && !(d.cijena_km>0) ? <CijenaServisa id={d.id} rez={rez} osvjezi={osvjezi}/> : cijenaDijela(d.cijena_km)}
             </div>
             {!dostupan && <div className="greska">Dio nije dostupan.</div>}
-            <div className="akcije">
+            <div className={servis && kontakt ? "akcije akcije-kupovina" : "akcije"}>
               {vlastiti ? <Link className="dugme" to="/panel">Panel otpada</Link> : servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
                 <button className="dugme" disabled={!dostupan} onClick={()=>dodajUKorpu(d)}><I.Korpa/>Dodaj u korpu</button>
                 : kontakt || <span>Kontakt nije dostupan</span>}
+              {servis && kontakt}
               <button className="dugme obrub ikona-samo" onClick={() => prebaciSacuvano(d)} aria-label="Sačuvaj">
                 {jeSacuvan(d.id) ? <I.ZastavicaPuna style={{ color: 'var(--narandzasta)' }} /> : <I.Zastavica />}
               </button>
-              {servis && kontakt}
             </div>
             <table className="tabela-podataka">
               <tbody>
@@ -153,7 +153,7 @@ function MjereVozila({dio}) {
   </div>;
 }
 
-function MeniKontakt({ o, poruka }) {
+function MeniKontakt({ o, poruka, kratko }) {
   const [otvoren, postavi] = useState(false);
   const meni = useRef(null);
   useEffect(() => {
@@ -178,7 +178,7 @@ function MeniKontakt({ o, poruka }) {
   }, [otvoren]);
   return <div ref={meni} className="meni-kontakt">
     <button className="dugme" aria-expanded={otvoren} onClick={()=>postavi(!otvoren)}>
-      <I.Poruka/>Kontaktiraj otpad
+      <I.Poruka/>{kratko ? "Kontakt" : "Kontaktiraj otpad"}
     </button>
     <div className="kanali" aria-hidden={!otvoren} onClick={()=>postavi(false)}>
       <Kontakt kratko telefon={o.telefon} viber={o.viber} whatsapp={o.whatsapp} grad={o.grad} poruka={poruka}/>
