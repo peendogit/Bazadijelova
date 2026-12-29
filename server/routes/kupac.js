@@ -171,22 +171,37 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
   res.json({ ok: true, narudzbe: rezultat.map(({ _n, _stavke, ...n }) => n) });
 }));
 
+// Stariji klijenti bez parametra stranica očekuju niz.
+async function stranicaNaloga(req, res, sql, stariLimit = 100) {
+  const broj = Number(req.query.stranica);
+  const paginiraj = req.query.stranica !== undefined;
+  if (paginiraj && (!Number.isSafeInteger(broj) || broj < 1 || broj > 10000000))
+    return res.status(400).json({ greska: 'Neispravna stranica.' });
+  const velicina = 10;
+  const { rows } = await q(sql + ' LIMIT $2 OFFSET $3', [
+    req.korisnik.id, paginiraj ? velicina + 1 : stariLimit, paginiraj ? (broj - 1) * velicina : 0
+  ]);
+  res.json(paginiraj ? { lista: rows.slice(0, velicina), jos: rows.length > velicina } : rows);
+}
+
 r.get('/moje-narudzbe', prijavljen, asyncH(async (req, res) => {
-  const { rows } = await q(`
-    SELECT n.*, o.naziv otpad, o.telefon otpad_telefon, o.grad otpad_grad,
+  await stranicaNaloga(req, res, `
+    SELECT n.*, o.naziv otpad, o.telefon otpad_telefon, o.grad otpad_grad, o.viber otpad_viber, o.whatsapp otpad_whatsapp,
       (SELECT ocjena FROM ocjene WHERE narudzba_id = n.id) ocjena,
       (SELECT json_agg(s ORDER BY s.id) FROM narudzba_stavke s WHERE s.narudzba_id = n.id) stavke
     FROM narudzbe n JOIN otpadi o ON o.id = n.otpad_id
-    WHERE n.korisnik_id = $1 ORDER BY n.kreiran DESC LIMIT 100`, [req.korisnik.id]);
-  res.json(rows);
+    WHERE n.korisnik_id = $1
+      ${req.query.period === 'ranije' ? "AND n.kreiran < now() - interval '7 days'" :
+        req.query.period === 'novo' ? "AND n.kreiran >= now() - interval '7 days'" : ''}
+    ORDER BY n.kreiran DESC, n.id DESC`);
 }));
 
 r.get('/moji-upiti', prijavljen, asyncH(async (req, res) => {
-  const { rows } = await q(`
-    SELECT u.*, o.naziv otpad, d.naziv dio FROM upiti u
+  await stranicaNaloga(req, res, `
+    SELECT u.*, o.naziv otpad, o.telefon otpad_telefon, o.grad otpad_grad, o.viber otpad_viber, o.whatsapp otpad_whatsapp, d.naziv dio FROM upiti u
     JOIN otpadi o ON o.id = u.otpad_id LEFT JOIN dijelovi d ON d.id = u.dio_id
-    WHERE u.korisnik_id = $1 ORDER BY u.kreiran DESC LIMIT 100`, [req.korisnik.id]);
-  res.json(rows);
+    WHERE u.korisnik_id = $1
+    ORDER BY u.kreiran DESC, u.id DESC`);
 }));
 
 // ---------- Ocjene (link iz narudžbe) ----------
@@ -274,10 +289,10 @@ r.put('/zahtjevi/:token', asyncH(async (req, res) => {
 }));
 
 r.get('/moji-zahtjevi', prijavljen, asyncH(async (req, res) => {
-  const { rows } = await q(`
+  await stranicaNaloga(req, res, `
     SELECT z.token, z.naziv, z.status, z.kreiran, (SELECT COUNT(*)::int FROM ponude p WHERE p.zahtjev_id = z.id) broj_ponuda
-    FROM zahtjevi z WHERE z.korisnik_id = $1 ORDER BY z.kreiran DESC LIMIT 50`, [req.korisnik.id]);
-  res.json(rows);
+    FROM zahtjevi z WHERE z.korisnik_id = $1
+    ORDER BY z.kreiran DESC, z.id DESC`, 50);
 }));
 
 export default r;

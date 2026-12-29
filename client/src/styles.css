@@ -824,3 +824,27 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .primljena-narudzba .status-poslana, .nar-poslate > summary { background: #e6f6ef; color: #12704a; }
 .nar-poslate > summary { cursor: pointer; padding: 13px 15px; border-radius: 10px; font-weight: 600; }
 .nar-poslate[open] > summary { margin-bottom: 10px; }
+
+.moj-nalog h2 { margin: 24px 0 12px; }
+.nalog-lista { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); scroll-margin-top: 110px; }
+.nalog-kartica {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; overflow-wrap: anywhere;
+  padding: clamp(11px, 2vw, 19px); border-radius: 14px; border: 1px solid var(--linija);
+}
+.nalog-kartica > .nar-red:first-child { padding-bottom: 10px; border-bottom: 1px solid var(--linija); }
+.nalog-kartica .status { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; padding: 5px 9px; }
+.nalog-kartica .status svg { width: 23px; height: 23px; }
+.nalog-kartica .status-poslana { color: #12704a; background: #e6f6ef; }
+.nalog-kartica .nar-cijena { font-size: 1.48rem; }
+.nalog-kartica .kanali { max-width: 430px; }
+.nalog-kartica .dugme { justify-self: start; }
+.nalog-kartica .info, .nalog-kartica p { margin: 2px 0; }
+.nalog-arhiva {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  margin: 12px 0; padding: 10px 14px; border: 0; border-radius: 10px; cursor: pointer;
+  background: var(--plava-svijetla); color: var(--plava-tamna); text-align: left; font: inherit; font-weight: 600;
+}
+.nalog-arhiva span { font-size: 1.3rem; }
+@media (min-width: 700px) {
+  .nalog-kartica .kanali .kontakt-otpada a { flex-direction: row; height: 42px; font-size: .88rem; gap: 7px; }
+}

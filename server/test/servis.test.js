@@ -138,6 +138,21 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await put({status:'broj',posiljka:' ABC ',prethodni:'poslana'});
   await put({status:'broj',posiljka:'DEF'},409);
   const red=(await poziv('/moje-narudzbe',k)).data[0];
+  const stranica = async period => (await poziv('/moje-narudzbe?stranica=1&period='+period,k)).data;
+  assert.equal((await stranica('novo')).lista[0].id,red.id);
+  assert.deepEqual(await stranica('ranije'),{lista:[],jos:false});
+  await db.query("UPDATE narudzbe SET kreiran=now()-interval '8 days' WHERE id=$1",[red.id]);
+  assert.equal((await stranica('ranije')).lista[0].id,red.id);
+  assert.equal((await stranica('novo')).lista.length,0);
+  await db.query(`INSERT INTO upiti(otpad_id,korisnik_id,ime,poruka)
+    SELECT 1,$1,'Test','Pitanje' FROM generate_series(1,11)`,[red.korisnik_id]);
+  const prva=(await poziv('/moji-upiti?stranica=1',k)).data;
+  const drugaStrana=(await poziv('/moji-upiti?stranica=2',k)).data;
+  assert.equal(prva.lista.length,10);
+  assert.equal(prva.jos,true);
+  assert.ok(drugaStrana.lista.length);
+  assert.ok(drugaStrana.lista.every(u=>!prva.lista.some(v=>u.id===v.id)));
+  assert.equal((await poziv('/moji-zahtjevi?stranica=1',k)).data.jos,false);
   assert.equal(red.status,'poslana');
   assert.equal(red.posiljka,'ABC');
   assert.equal(Number(red.naknadna_dostava),12);

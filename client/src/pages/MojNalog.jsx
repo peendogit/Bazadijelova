@@ -1,81 +1,131 @@
 import { prikaziDatum } from '../datum.mjs';
 import { ProfilServisa, odobren } from '../components/Servis.jsx';
 import Kontakt from '../components/Kontakt.jsx';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, useRef, useReducer } from 'react';
+import { Korpa, Kamion, Zatvori } from '../components/Ikone.jsx';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 
 const STATUSI = { nova: 'Nova', potvrdjena: 'Potvrđena', poslana: 'Poslana', zavrsena: 'Završena', otkazana: 'Otkazana', novi: 'Čeka odgovor', odgovoren: 'Odgovoreno', zatvoren: 'Zatvoreno' };
 
+function Lista({ putanja, parametar, prazno, children }) {
+  const [params, promijeni] = useSearchParams();
+  const broj = Math.max(1, parseInt(params.get(parametar), 10) || 1);
+  const [podaci, postavi] = useState(null);
+  const [greska, prijavi] = useState(false);
+  const [rev, osvjezi] = useReducer(x => x + 1, 0);
+  const vrh = useRef(null);
+  useEffect(() => {
+    const kontroler = new AbortController();
+    let radi = false;
+    async function ucitaj() {
+      if (radi) return;
+      radi = true;
+      try {
+        const rezultat = await api(putanja + (putanja.includes('?') ? '&' : '?') + 'stranica=' + broj, {signal: kontroler.signal});
+        if (!kontroler.signal.aborted) {
+          postavi({ ...rezultat, broj });
+          prijavi(false);
+        }
+      } catch {
+        if (!kontroler.signal.aborted) prijavi(true);
+      } finally { radi = false; }
+    }
+    ucitaj();
+    const t = setInterval(() => { if (!document.hidden) ucitaj(); }, 15000);
+    return () => { clearInterval(t); kontroler.abort(); };
+  }, [putanja, broj, rev]);
+  function idi(na) {
+    const novi = new URLSearchParams(params);
+    novi.set(parametar, na);
+    promijeni(novi, {replace: true, preventScrollReset: true});
+    vrh.current.scrollIntoView({block:'start'});
+  }
+  const spremno = podaci?.broj === broj;
+  return <div className="nalog-lista" ref={vrh}>
+    {greska && <button className="dugme obrub malo" onClick={osvjezi}>Učitavanje nije uspjelo · Pokušaj ponovo</button>}
+    {!spremno && !greska && <Ucitavanje />}
+    {spremno && <>
+      {podaci.lista.length ? podaci.lista.map(x => children(x, osvjezi)) : <p className="tiho">{broj > 1 ? 'Nema više stavki.' : prazno}</p>}
+      {(broj > 1 || podaci.jos) && <nav className="nar-red" aria-label={parametar}>
+        <button className="dugme obrub malo" disabled={broj === 1} onClick={() => idi(broj-1)}>← Nazad</button>
+        <b>{broj}</b>
+        <button className="dugme obrub malo" disabled={!podaci.jos} onClick={() => idi(broj+1)}>Dalje →</button>
+      </nav>}
+    </>}
+  </div>;
+}
+
+function Kanali({ zapis: n }) {
+  return <div className="kanali">
+    <Kontakt kratko telefon={n.otpad_telefon} grad={n.otpad_grad} viber={n.otpad_viber} whatsapp={n.otpad_whatsapp}
+      poruka={n.stavke ? 'Narudžba #' + n.id : n.dio} />
+  </div>;
+}
+
+function Status({ status }) {
+  const Ikona = { nova: Korpa, poslana: Kamion, otkazana: Zatvori }[status];
+  return <span className={`status status-${status}`}>
+    {Ikona ? <Ikona /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></svg>}
+    {STATUSI[status]}
+  </span>;
+}
+
 export default function MojNalog({ panel = false }) {
   const { cijena, korisnik } = useApp();
-  const [narudzbe, setNarudzbe] = useState(null);
-  const [upiti, setUpiti] = useState([]);
-  const [zahtjevi, setZahtjevi] = useState([]);
-  function osvjezi() {
-    api('/moje-narudzbe').then(setNarudzbe).catch(() => setNarudzbe([]));
-    api('/moji-upiti').then(setUpiti).catch(() => {});
-  }
-  async function otkazi(n) {
+  const [params, promijeni] = useSearchParams();
+  const arhiva = params.has('ranije');
+  async function otkazi(n, osvjezi) {
     const razlog=prompt('Unesite razlog otkazivanja');
     if(!razlog?.trim()) return;
     try {await api('/moje-narudzbe/'+n.id+'/otkazi',{metoda:'PUT',tijelo:{otpad_id:n.otpad_id,razlog,prethodni:n.status}});}
     catch(e){alert(e.message);}
     osvjezi();
   }
-  useEffect(() => {
-    osvjezi();
-    api('/moji-zahtjevi').then(setZahtjevi).catch(() => {});
-    const t=setInterval(osvjezi,15000);
-    return ()=>clearInterval(t);
-  }, []);
-  if (!narudzbe) return <Ucitavanje />;
+  const narudzba = (n, osvjezi) => (
+    <div className="nalog-kartica" key={n.id}>
+      <div className="nar-red" style={{ marginBottom: 4 }}>
+        <b>#{n.id} · {n.otpad}</b>
+        <Status status={n.status} />
+      </div>
+      {(n.stavke || []).map((s) => <div key={s.id} className="malo">{s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv} · {cijena(s.cijena_km)}</div>)}
+      <div className="nar-red">
+        <span className="tiho malo">{prikaziDatum(n.kreiran)}</span>
+        <strong className="nar-cijena">{cijena(Number(n.ukupno_km) + Number(n.dostava_km || 0))}</strong>
+      </div>
+      <div className="tiho malo">{n.dostava_po_dogovoru ? 'Dostava po dogovoru' : n.nacin==='licno' ? 'Lično preuzimanje' : 'Uključena dostava · '+cijena(n.dostava_km)}</div>
+      {n.naknadna_dostava!=null && <p>Poštarina (informativno) · {cijena(n.naknadna_dostava)}</p>}
+      {n.posiljka && <p>Broj pošiljke · {n.posiljka}</p>}
+      {n.razlog && <p>Razlog otkazivanja · {n.razlog}</p>}
+      {odobren(korisnik) && ['nova','potvrdjena'].includes(n.status) && <button className="dugme obrub malo" onClick={()=>otkazi(n, osvjezi)}>Otkaži narudžbu</button>}
+      <Kanali zapis={n} />
+      {['poslana', 'zavrsena'].includes(n.status) && n.token && (
+        <Link to={`/ocjena/${n.token}`} className="malo">{n.ocjena ? `Vaša ocjena: ${'★'.repeat(n.ocjena)} (izmijeni)` : '★ Ocijenite otpad'}</Link>
+      )}
+    </div>
+  );
   return (
     <>
       {!panel && <div className="traka"><Mrvice stavke={[['Početna', '/'], ['Moj nalog']]} /></div>}
-      <div className="kartica kartica-tijelo">
+      <div className="kartica kartica-tijelo moj-nalog">
         {!panel && <h1>{korisnik.ime || korisnik.email}</h1>}
         {!panel && <ProfilServisa/>}
         <h2 style={{ marginTop: 16 }}>{korisnik.uloga==='otpad' ? 'Moje kupovine' : 'Narudžbe'}</h2>
-        {!narudzbe.length && <p className="tiho">Još nemate narudžbi.</p>}
-        <div className="lista-stavki">
-          {narudzbe.map((n) => (
-            <div key={n.id}>
-              <div className="traka" style={{ marginBottom: 4 }}>
-                <b>#{n.id} · {n.otpad}</b>
-                <span className={`status status-${n.status}`}>{STATUSI[n.status]}</span>
-              </div>
-              {(n.stavke || []).map((s) => <div key={s.id} className="malo">{s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv} · {cijena(s.cijena_km)}</div>)}
-              <div className="tiho malo">{prikaziDatum(n.kreiran)} · ukupno {cijena(n.ukupno_km + n.dostava_km)}{n.dostava_po_dogovoru ? ' + dostava' : n.nacin==='licno' ? ' · lično preuzimanje' : ' · uključena dostava '+cijena(n.dostava_km)}</div>
-              {n.naknadna_dostava!=null && <p>Poštarina (informativno) · {cijena(n.naknadna_dostava)}</p>}
-              {n.posiljka && <p>Broj pošiljke · {n.posiljka}</p>}
-              {n.razlog && <p>Razlog otkazivanja · {n.razlog}</p>}
-              {odobren(korisnik) && ['nova','potvrdjena'].includes(n.status) && <button className="dugme obrub malo" onClick={()=>otkazi(n)}>Otkaži narudžbu</button>}
-              <Kontakt telefon={n.otpad_telefon} grad={n.otpad_grad} />
-              {['poslana', 'zavrsena'].includes(n.status) && n.token && (
-                <Link to={`/ocjena/${n.token}`} className="malo">{n.ocjena ? `Vaša ocjena: ${'★'.repeat(n.ocjena)} (izmijeni)` : '★ Ocijenite otpad'}</Link>
-              )}
-            </div>
-          ))}
-        </div>
-        <h2 style={{ marginTop: 22 }}>Tražim dio</h2>
-        {!zahtjevi.length && <p className="tiho">Niste objavili nijedan zahtjev. <Link to="/trazim">Objavi šta tražiš</Link></p>}
-        <div className="lista-stavki">
-          {zahtjevi.map((z) => (
-            <Link key={z.token} to={`/zahtjev/${z.token}`} className="traka" style={{ marginBottom: 0, color: 'inherit' }}>
-              <b>{z.naziv}</b>
-              <span className="tiho malo">{z.broj_ponuda} ponuda · {z.status === 'otvoren' ? 'otvoren' : 'zatvoren'}</span>
-            </Link>
-          ))}
-        </div>
-        <h2 style={{ marginTop: 22 }}>Upiti</h2>
-        {!upiti.length && <p className="tiho">Još niste slali upite.</p>}
-        <div className="lista-stavki">
-          {upiti.map((u) => (
-            <div key={u.id}>
-              <div className="traka" style={{ marginBottom: 4 }}>
+        <Lista putanja="/moje-narudzbe?period=novo" parametar="narudzbe" prazno="Nema narudžbi u posljednjih 7 dana.">{narudzba}</Lista>
+        <button className="nalog-arhiva" aria-expanded={arhiva} onClick={() => {
+          const novi = new URLSearchParams(params);
+          if (arhiva) novi.delete('ranije');
+          else novi.set('ranije', '1');
+          promijeni(novi, {replace:true, preventScrollReset:true});
+        }}>Narudžbe starije od 7 dana <span aria-hidden="true">{arhiva ? '−' : '+'}</span></button>
+        {arhiva && <Lista putanja="/moje-narudzbe?period=ranije" parametar="ranije" prazno="Nema starijih narudžbi.">{narudzba}</Lista>}
+        <h2>Upiti</h2>
+        <Lista putanja="/moji-upiti" parametar="upiti" prazno="Još niste slali upite.">
+          {u => (
+            <div className="nalog-kartica" key={u.id}>
+              <div className="nar-red" style={{ marginBottom: 4 }}>
                 <b>{u.otpad}{u.dio ? ` · ${u.dio}` : ''}</b>
                 <span className={`status status-${u.status}`}>{STATUSI[u.status]}</span>
               </div>
@@ -85,9 +135,19 @@ export default function MojNalog({ panel = false }) {
                 {u.dio_id && <Link to={'/dio/'+u.dio_id}> · Otvori dio</Link>}
               </div>}
               {u.odgovor && <div className="info"><b>Odgovor:</b> {u.odgovor}</div>}
+              <Kanali zapis={u} />
             </div>
-          ))}
-        </div>
+          )}
+        </Lista>
+        <h2>Tražim dio</h2>
+        <Lista putanja="/moji-zahtjevi" parametar="zahtjevi" prazno={<>Niste objavili nijedan zahtjev. <Link to="/trazim">Objavi šta tražiš</Link></>}>
+          {z => (
+            <Link key={z.token} to={`/zahtjev/${z.token}`} className="traka" style={{ marginBottom: 0, color: 'inherit' }}>
+              <b>{z.naziv}</b>
+              <span className="tiho malo">{z.broj_ponuda} ponuda · {z.status === 'otvoren' ? 'otvoren' : 'zatvoren'}</span>
+            </Link>
+          )}
+        </Lista>
       </div>
     </>
   );
