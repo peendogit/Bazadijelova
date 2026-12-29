@@ -1,7 +1,7 @@
 import { prikaziDatum, datumZaApi } from '../../datum.mjs';
 import Lozinka from '../../components/Lozinka.jsx';
 import AdminProfil from '../../components/AdminProfil.jsx';
-import { Postavke, Korisnik, Zatvori } from '../../components/Ikone.jsx';
+import { Postavke, Korisnik, Zatvori, Lista } from '../../components/Ikone.jsx';
 import { normalno } from '../../components/Izbor.jsx';
 import Kontakt from '../../components/Kontakt.jsx';
 import { useEffect, useState } from 'react';
@@ -32,6 +32,7 @@ export default function Pregled({ api, trazi, setTrazi }) {
       }
     }
     await api(`/admin/otpadi/${o.id}`, { metoda: 'PUT', tijelo: { paket: p, paket_do } });
+    setOpcije(null);
     ucitaj();
   }
 
@@ -56,6 +57,9 @@ export default function Pregled({ api, trazi, setTrazi }) {
           {opcije.nalozi && <button onClick={()=>{setOpcije(null);setNalog(opcije);}}>
             <Korisnik/>{opcije.nalozi.length ? 'Promijeni lozinku' : 'Kreiraj nalog'}
           </button>}
+          <button onClick={() => paket(opcije, opcije.paket === 'pro' ? 'besplatno' : 'pro').catch(e => alert(e.message))}>
+            <Lista/>{opcije.paket === 'pro' ? 'Ukini Pro' : 'Daj Pro'}
+          </button>
           {(opcije.odobren || opcije.ceka_odobrenje) && <button className="ao-blok" onClick={async ()=>{
             if (!confirm(`Blokirati pristup i sakriti otpad ${opcije.naziv}?`)) return;
             try { await odobri(opcije,false); setOpcije(null); } catch(e) { alert(e.message); }
@@ -90,14 +94,14 @@ export default function Pregled({ api, trazi, setTrazi }) {
             <tbody>
               {prikazani.map((o) => (
                 <tr key={o.id}>
-                  <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div><div className="malo">JIB / PIB {o.jib || '—'}</div></td>
+                  <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div></td>
                   <td className="malo ao-kontakt"><Kontakt telefon={o.telefon} grad={o.grad} />
                     <AdreseOtpada otpad={o} /></td>
                   <td className="ao-broj"><b>{Number(o.aktivnih).toLocaleString('bs-BA')}</b><span className="ao-oznaka">Dijelova</span></td>
                   <td className="ao-paket"><div>
                     {o.paket === 'pro' ? <b>Pro</b> : 'Besplatno'}
                     {o.paket === 'pro' && o.paket_do && <div className="tiho malo">do {prikaziDatum(o.paket_do)}</div>}
-                    </div><div><button className="dugme obrub malo" onClick={() => paket(o, o.paket === 'pro' ? 'besplatno' : 'pro')}>{o.paket === 'pro' ? 'Ukini Pro' : 'Daj Pro'}</button></div>
+                    </div>
                   </td>
                   <td className="malo ao-sync">
                     <span className="ao-oznaka">Sinhronizacija</span>
