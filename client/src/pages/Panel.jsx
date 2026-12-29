@@ -883,11 +883,17 @@ function CjenovnikPoste() {
   const [greska, setGreska] = useState('');
   const [izmjena, setIzmjena] = useState(false);
 
+  const [poste, setPoste] = useState([]);
   useEffect(() => {
-    api('/moj-otpad/postarina').then((s) => setSluzbe(s.length ? s.map((x) => ({ naziv: x.naziv, razredi: x.razredi.map((r) => ({ do_kg: String(r.do_kg), cijena_km: String(r.cijena_km) })) })) : [novaPosta()]))
-      .catch(() => setSluzbe([novaPosta()]));
+    Promise.all([api('/moj-otpad/postarina'), api('/moj-otpad/poste')]).then(([s, lista]) => {
+      setPoste(lista);
+      setSluzbe(s.length ? s.map(x => ({ naziv:x.naziv, razredi:x.razredi.map(r => ({
+        do_kg:String(r.do_kg), cijena_km:String(r.cijena_km)
+      })) })) : [novaPosta()]);
+    }).catch(() => setGreska('Učitavanje cjenovnika nije uspjelo. Osvježite stranicu.'));
   }, []);
-  if (!sluzbe) return null;
+  if (!sluzbe) return greska ? <div role="alert" className="greska">{greska}</div> : <Ucitavanje />;
+  const slobodne = poste.filter(naziv => !sluzbe.some(s => s.naziv === naziv));
 
   const mijenjaj = (fn) => { setSluzbe((s) => fn(structuredClone(s))); setIzmjena(true); };
   const setPolje = (i, j, k, v) => mijenjaj((s) => { s[i].razredi[j][k] = v; return s; });
@@ -906,13 +912,17 @@ function CjenovnikPoste() {
     <div className="kartica kartica-tijelo" style={{ marginBottom: 12 }}>
       <h2>Brza pošta</h2>
       <p className="tiho malo" style={{ marginTop: 0 }}>
-        Upišite pošte s kojima šaljete i cijenu za svaki razred težine. Sajt sabere težinu dijelova u paketu i kupcu pokaže tačnu poštarinu.
+        Izaberite pošte s kojima šaljete i cijenu za svaki razred težine. Sajt sabere težinu dijelova u paketu i kupcu pokaže tačnu poštarinu.
       </p>
       {sluzbe.map((s, i) => (
         <div key={i} className="posta-blok">
           <div className="posta-zaglavlje">
-            <input className="unos" value={s.naziv} placeholder="Naziv pošte, npr. Euro Express"
-              onChange={(e) => mijenjaj((x) => { x[i].naziv = e.target.value; return x; })} />
+            <select className="unos" style={{minWidth:0}} aria-label={`Brza pošta ${i + 1}`} value={s.naziv}
+              onChange={e => { const naziv = e.target.value; mijenjaj(x => { x[i].naziv = naziv; return x; }); }}>
+              <option value="" disabled>{poste.length ? 'Izaberite poštu' : 'Nema dostupnih pošta'}</option>
+              {s.naziv && !poste.includes(s.naziv) && <option value={s.naziv}>{s.naziv} (postojeća)</option>}
+              {poste.filter(n => n === s.naziv || slobodne.includes(n)).map(n => <option key={n}>{n}</option>)}
+            </select>
             <button type="button" className="ikona-dugme" aria-label="Obriši poštu" title="Obriši poštu"
               onClick={() => mijenjaj((x) => { x.splice(i, 1); return x.length ? x : [novaPosta()]; })}><I.Zatvori /></button>
           </div>
@@ -936,7 +946,7 @@ function CjenovnikPoste() {
         </div>
       ))}
       <div className="akcije">
-        <button type="button" className="dugme sekundarno" onClick={() => mijenjaj((x) => [...x, novaPosta()])}>+ Dodaj poštu</button>
+        <button type="button" className="dugme sekundarno" onClick={() => mijenjaj((x) => [...x, novaPosta()])} disabled={!slobodne.length || sluzbe.some(s => !s.naziv)}>+ Dodaj poštu</button>
         <button type="button" className="dugme" onClick={snimi} disabled={!izmjena}>Snimi cjenovnik</button>
       </div>
       {greska && <div className="greska">{greska}</div>}

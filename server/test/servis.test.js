@@ -201,6 +201,22 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal((await poziv('/moje-narudzbe',o)).data[0].id,kupovina.id);
   assert.ok(!(await primljene()).some(x=>x.id===kupovina.id));
   assert.deepEqual(await trazi("#"+kupovina.id),[]);
+  const poste='/admin/poste';
+  const tarife='/moj-otpad/postarina';
+  await poziv(poste,o,{naziv:'Test'},'POST',403);
+  await poziv(poste,a,{naziv:'X Express'},'POST',409);
+  const novaPosta=(await poziv(poste,a,{naziv:'Test Express'})).data;
+  assert.ok((await poziv('/moj-otpad/poste',o)).data.includes(novaPosta.naziv));
+  const tarifa={naziv:novaPosta.naziv,razredi:[{do_kg:2,cijena_km:7}]};
+  await poziv(tarife,o,{sluzbe:[tarifa]},'PUT');
+  await poziv(tarife,o,{sluzbe:[tarifa,tarifa]},'PUT',400);
+  await poziv(tarife,o,{sluzbe:[{...tarifa,naziv:'Proizvoljno'}]},'PUT',400);
+  assert.equal((await poziv(tarife,o)).data[0].razredi[0].cijena_km,7);
+  await poziv(poste+'/'+novaPosta.id,a,{aktivna:false},'PUT');
+  assert.ok(!(await poziv('/moj-otpad/poste',o)).data.includes(novaPosta.naziv));
+  await poziv(tarife,o,{sluzbe:[tarifa]},'PUT');
+  await poziv(tarife,o,{sluzbe:[]},'PUT');
+  await poziv(tarife,o,{sluzbe:[tarifa]},'PUT',400);
   await db.exec("UPDATE otpadi SET odobren=false,ceka_odobrenje=true WHERE id=1");
   await poziv('/servis/cijene',o,{stavke:[3]},'POST',403);
 

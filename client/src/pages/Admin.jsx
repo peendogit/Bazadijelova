@@ -18,7 +18,7 @@ import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 export default function Admin() {
   const [api] = useState(napraviAdminApi);
   const [sp, postavi] = useSearchParams();
-  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje', 'performanse', 'duplikati', 'servisi'];
+  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje', 'performanse', 'duplikati', 'servisi', 'poste'];
   const kartica = Math.max(0, tabovi.indexOf(sp.get('tab')));
   const id = sp.get('marka') || '';
   const markaId = /^[1-9]\d*$/.test(id) ? id : '';
@@ -67,7 +67,7 @@ export default function Admin() {
     <>
       <h1>Administracija</h1>
       {nalog && <PristupOtpadu o={nalog} api={api} osvjezi={ucitaj} zatvori={()=>setNalog(null)} />}
-      <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati','Servisi'].map((naziv, i) => (
+      <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati','Servisi','Brze pošte'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
       {kartica === 1 ? <AdminUpiti api={api} />
@@ -75,6 +75,7 @@ export default function Admin() {
         : kartica === 3 ? <JavniTipovi api={api} />
         : kartica === 4 ? <TipoviDijelova api={api} />
         : kartica === 5 ? <Dnevnik api={api} />
+        : kartica === 10 ? <BrzePoste api={api} />
         : kartica === 9 ? <Servisi />
         : kartica === 7 ? <Performanse />
         : !otpadi ? <Ucitavanje />
@@ -292,4 +293,43 @@ function PristupOtpadu({ o, api, zatvori, osvjezi }) {
       <button className="dugme puno" disabled={saljem}>{saljem ? 'Čuvamo…' : novi ? 'Kreiraj nalog' : 'Sačuvaj lozinku'}</button>
     </form>}
   </Modal>;
+}
+
+function BrzePoste({ api }) {
+  const [poste, setPoste] = useState(null);
+  const [naziv, setNaziv] = useState('');
+  const [greska, setGreska] = useState('');
+  const [snima, setSnima] = useState(false);
+  useEffect(() => {
+    api('/admin/poste').then(setPoste).catch(e => setGreska(e.message));
+  }, [api]);
+
+  async function snimi(p) {
+    setSnima(true);
+    setGreska('');
+    try {
+      const zapis = p
+        ? await api('/admin/poste/' + p.id, { metoda: 'PUT', tijelo: { aktivna: !p.aktivna } })
+        : await api('/admin/poste', { metoda: 'POST', tijelo: { naziv } });
+      setPoste(lista => [...lista.filter(x => x.id !== zapis.id), zapis].sort((a,b) => a.naziv.localeCompare(b.naziv)));
+      if (!p) setNaziv('');
+    } catch (e) { setGreska(e.message); }
+    finally { setSnima(false); }
+  }
+  return <section className="kartica kartica-tijelo">
+    <h2>Brze pošte</h2>
+    <p className="tiho malo">Otpadi biraju poštu sa ovog spiska i sami unose cijene. Skrivanje pošte ne mijenja postojeće cjenovnike.</p>
+    <form className="upit-unos" onSubmit={e => { e.preventDefault(); snimi(); }}>
+      <label>Naziv pošte<input className="unos" required maxLength={60} value={naziv} disabled={snima}
+        onChange={e => setNaziv(e.target.value)} /></label>
+      <button className="dugme" disabled={!poste || snima || !naziv.trim()}>Dodaj poštu</button>
+    </form>
+    {greska && <p className="greska" role="alert">{greska}</p>}
+    <div className="lista-stavki">
+      {poste?.map(p => <div key={p.id} className="nar-red">
+        <b style={{overflowWrap:'anywhere'}}>{p.naziv}{!p.aktivna && ' · Skrivena'}</b>
+        <button className="dugme obrub malo" disabled={snima} onClick={() => snimi(p)}>{p.aktivna ? 'Sakrij' : 'Prikaži'}</button>
+      </div>)}
+    </div>
+  </section>;
 }

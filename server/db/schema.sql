@@ -447,3 +447,16 @@ CREATE INDEX IF NOT EXISTS idx_narudzbe_nalog ON narudzbe(korisnik_id, kreiran D
 CREATE INDEX IF NOT EXISTS idx_upiti_nalog ON upiti(korisnik_id, kreiran DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_zahtjevi_nalog ON zahtjevi(korisnik_id, kreiran DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_primljene_narudzbe ON narudzbe(otpad_id, kreiran DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS katalog_posta (
+  id SERIAL PRIMARY KEY,
+  naziv TEXT NOT NULL CHECK (length(trim(naziv)) BETWEEN 1 AND 60),
+  aktivna BOOLEAN NOT NULL DEFAULT true
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_katalog_posta_naziv
+  ON katalog_posta (lower(regexp_replace(naziv, '[[:space:]-]+', '', 'g')));
+INSERT INTO katalog_posta(naziv) VALUES
+  ('X-Express'), ('EuroExpress'), ('Express One'), ('A2B Express'),
+  ('BH PostExpress'), ('Pošte Srpske – Brza pošta'), ('HP Mostar – Brza pošta'),
+  ('In Time'), ('Intereuropa Ekspress'), ('DHL Express'), ('FedEx'), ('TNT Express'), ('UPS')
+ON CONFLICT DO NOTHING;

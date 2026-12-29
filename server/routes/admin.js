@@ -13,6 +13,27 @@ import { izmijeniVozilo, listaMarki, modeliMarke } from '../lib/katalog-admin.js
 const r = Router();
 r.use(uloga('admin'), dnevnik);
 
+r.get('/poste', asyncH(async (req,res) => {
+  res.json((await q('SELECT id,naziv,aktivna FROM katalog_posta ORDER BY naziv')).rows);
+}));
+
+r.post('/poste', asyncH(async (req,res) => {
+  const naziv = typeof req.body?.naziv === 'string' ? req.body.naziv.trim().replace(/\s+/g,' ') : '';
+  if (!/\p{L}/u.test(naziv) || naziv.length > 60)
+    return res.status(400).json({greska:'Unesite naziv pošte do 60 znakova.'});
+  const {rows} = await q('INSERT INTO katalog_posta(naziv) VALUES ($1) ON CONFLICT DO NOTHING RETURNING *',[naziv]);
+  if (!rows.length) return res.status(409).json({greska:'Pošta već postoji na spisku.'});
+  res.json(rows[0]);
+}));
+
+r.put('/poste/:id', asyncH(async (req,res) => {
+  if (typeof req.body?.aktivna !== 'boolean') return res.status(400).json({greska:'Neispravan status.'});
+  const {rows} = await q('UPDATE katalog_posta SET aktivna=$2 WHERE id=$1 RETURNING *',[int(req.params.id),req.body.aktivna]);
+  if (!rows.length) return res.status(404).json({greska:'Pošta nije pronađena.'});
+  res.json(rows[0]);
+}));
+
+
 r.get('/servisi', asyncH(async (_req,res)=>{
   const { rows }=await q(`SELECT id,email,servis,provjera FROM korisnici
     WHERE uloga='kupac' AND servis IS NOT NULL ORDER BY (provjera='ceka') DESC,id DESC`);

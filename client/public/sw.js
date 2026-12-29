@@ -1,7 +1,7 @@
 // Service worker: omogućava instalaciju na telefon i brže otvaranje.
 // API (/api) se nikad ne kešira, tako da su cijene i stanje uvijek svježi.
-const VERZIJA = 'bd-v1';
-const OSNOVA = ['/', '/manifest.webmanifest', '/favicon.svg', '/ikona-192.png', '/ikona-512.png'];
+const VERZIJA = 'bd-v2';
+const OSNOVA = ['/', '/502.html', '/manifest.webmanifest', '/favicon.svg', '/ikona-192.png', '/ikona-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERZIJA).then((c) => c.addAll(OSNOVA)).catch(() => {}));
@@ -22,7 +22,14 @@ self.addEventListener('fetch', (e) => {
   // Stranice: uvijek s mreže; bez interneta pokaži zadnju sačuvanu
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then((r) => {
+      fetch(req).then(async (r) => {
+        if (r.status === 502) {
+          const stranica = await caches.match('/502.html');
+          return stranica ? new Response(stranica.body, {
+            status: 502, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+          }) : r;
+        }
+        if (!r.ok) return r;
         const kopija = r.clone();
         caches.open(VERZIJA).then((c) => c.put('/', kopija));
         return r;

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="bs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Privremeno nedostupno</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#fff,#eaf2fb);font:16px/1.5 system-ui,sans-serif;color:#153656;padding:18px}
+main{width:min(100%,490px);text-align:center;padding:clamp(22px,5vw,42px);border:1px solid #dae6f4;background:white;border-radius:24px;box-shadow:0 18px 55px #1c416616}
+header{font-weight:800;display:flex;justify-content:center;align-items:center;gap:9px;font-size:19px;letter-spacing:-.6px}
+.art{display:block;width:min(100%,300px);margin:22px auto 14px}
+small{color:#42648a;letter-spacing:2px;font-weight:700;font-size:12px}
+h1{font-size:clamp(23px,5vw,30px);letter-spacing:-.8px;line-height:1.15;margin:10px 0}
+p{color:#506882;margin:14px auto 24px;max-width:34ch}
+button,a{font:inherit;font-weight:650;display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;color:#235995;cursor:pointer;text-decoration:none}
+button{width:100%;gap:9px;border:0;background:#245f9f;color:white;margin-bottom:6px}
+button:hover{background:#194776}a:hover{background:#edf5ff}
+</style>
+<main>
+<header><svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2c5d96"/><circle cx="32" cy="32" r="17" fill="none" stroke="white" stroke-width="7"/><circle cx="32" cy="32" r="5" fill="#f59e0b"/><path d="M32 6v6M32 52v6M6 32h6M52 32h6" stroke="white" stroke-width="7" stroke-linecap="round"/></svg><span id="brand">bazadijelova.com</span></header>
+<svg class="art" viewBox="0 0 310 150" fill="none" aria-hidden="true">
+<rect x="32" y="9" width="246" height="126" rx="63" fill="#edf5ff"/>
+<g stroke="#b4d1ed" stroke-width="2" stroke-linecap="round"><path d="M12 134h285M22 141h49m173 0h33M35 50h20m-10-10v20m202-28h12m-6-6v12"/></g>
+<g stroke="#194979" stroke-width="4" stroke-linejoin="round">
+<path fill="#639bd3" d="M49 96V74l14-6 16-28q3-5 11-5h67q10 0 16 6l28 25 33 7q9 2 9 14v10H49Z"/>
+<path fill="white" d="M79 65l13-21h30v21zm53 0V44h24q6 0 10 4l18 17Z"/>
+<path d="M139 75h11m-105 37h190m-124 1-9 20m75-20 9 20" stroke-linecap="round"/>
+<circle cx="86" cy="94" r="17" fill="white"/><circle cx="196" cy="94" r="17" fill="white"/>
+<circle cx="86" cy="94" r="6" fill="#99bada"/><circle cx="196" cy="94" r="6" fill="#99bada"/>
+</g>
+<path d="M252 84h10l13 45h-36zM234 130h46" fill="#ffa71b" stroke="#d17b00" stroke-width="4" stroke-linejoin="round"/>
+<path d="M251 100h12m-16 14h20" stroke="white" stroke-width="6"/>
+</svg>
+<small>GREŠKA 502</small>
+<h1>Kratka pauza u radu</h1>
+<p>Stranica trenutno nije dostupna. Pokušajte ponovo za nekoliko trenutaka.</p>
+<button type="button" onclick="location.reload()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>Pokušaj ponovo</button>
+<a href="/">Početna stranica</a>
+</main>
+<script>if(location.hostname.includes('bazadelova'))document.getElementById('brand').textContent='bazadelova.com'</script>
+</html>

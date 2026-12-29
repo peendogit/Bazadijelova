@@ -71,6 +71,10 @@ r.get('/profil', asyncH(async (req, res) => {
 
 // ---------- Cjenovnik brze pošte ----------
 
+r.get('/poste', asyncH(async (req,res) => {
+  res.json((await q('SELECT naziv FROM katalog_posta WHERE aktivna ORDER BY naziv')).rows.map(p=>p.naziv));
+}));
+
 r.get('/postarina', asyncH(async (req, res) => {
   res.json(await cjenovnik(otpadId(req)));
 }));
@@ -82,11 +86,11 @@ r.put('/postarina', asyncH(async (req, res) => {
   const broj = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
   const ciste = [];
   for (const [i, s] of lista.entries()) {
-    const naziv = String(s.naziv || '').trim().slice(0, 60);
+    const naziv = String(s.naziv || '').trim();
     const razredi = (s.razredi || []).map((x) => ({ do_kg: broj(x.do_kg), cijena_km: broj(x.cijena_km) }))
       .filter((x) => x.do_kg !== null || x.cijena_km !== null);
     if (!naziv && !razredi.length) continue;
-    if (!naziv) return res.status(400).json({ greska: `Upišite naziv ${i + 1}. pošte.` });
+    if (!naziv) return res.status(400).json({ greska: `Izaberite poštu za cjenovnik broj ${i + 1}.` });
     for (const x of razredi) {
       if (x.do_kg === null || x.do_kg <= 0) return res.status(400).json({ greska: `${naziv}: upišite do koliko kg važi svaka cijena.` });
       if (x.cijena_km === null || x.cijena_km < 0) return res.status(400).json({ greska: `${naziv}: upišite cijenu za razred do ${x.do_kg} kg.` });
@@ -97,6 +101,14 @@ r.put('/postarina', asyncH(async (req, res) => {
     ciste.push({ naziv, razredi });
   }
   await transakcija(async (db) => {
+    // Zadržati ranije tarife samo na otpadu kojem pripadaju.
+    const {rows} = await db.query(`SELECT naziv FROM katalog_posta WHERE aktivna
+      UNION SELECT naziv FROM kurirske_sluzbe WHERE otpad_id=$1`, [otpadId(req)]);
+    const dostupne = new Set(rows.map(p => p.naziv));
+    for (const s of ciste) {
+      if (!dostupne.delete(s.naziv))
+        throw Object.assign(new Error('Izaberite dostupnu poštu sa spiska samo jednom.'), {status:400});
+    }
     await db.query(`DELETE FROM kurirske_sluzbe WHERE otpad_id = $1`, [otpadId(req)]);
     for (const [i, s] of ciste.entries()) {
       const { rows: [k] } = await db.query(

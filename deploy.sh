@@ -17,6 +17,8 @@ git reset -q --hard origin/main
 cd server && npm install --omit=dev --no-audit --no-fund && cd ..
 cd client && npm install --no-audit --no-fund && npm run build && cd ..
 
+bash server/scripts/nginx-502.sh || echo "Provjeriti postavke stranice 502 prema nginx.conf."
+
 if pm2 describe bazadijelova > /dev/null 2>&1; then
   pm2 restart bazadijelova --update-env
 else
