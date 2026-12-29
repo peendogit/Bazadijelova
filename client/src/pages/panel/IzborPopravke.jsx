@@ -59,3 +59,35 @@ export function BrziIzbor({stavke,dodaj}) {
       {sve?'Česti dijelovi':'Svi tipovi dijelova'}</button>}
   </div>;
 }
+
+const sabloni={
+  'Prednji udar':['Prednji branik','Hauba','Lijevi far','Desni far','Maska','Hladnjak vode'],
+  'Zadnji udar':['Zadnji branik','Gepek','Lijevo stop svjetlo','Desno stop svjetlo'],
+  'Bočni udar':['Prednja vrata','Zadnja vrata','Blatobran','Retrovizor','Prag'],
+  'Veliki servis':['Zupčasti remen','Španer','Pumpa vode','PK remen'],
+  'Zamjena motora':['Motor','Anlaser','Alternator','Turbina','Zamajac','Kvačilo']
+};
+
+export function Sabloni({stavke,dodaj}) {
+  const [tip,odaberi]=useState('');
+  const [izbor,oznaci]=useState([]);
+  const ima=n=>stavke.some(s=>normalno(s.naziv)===normalno(n));
+  const novi=izbor.filter(n=>!ima(n));
+  return <div>
+    <label>Šablon popravke<select className="unos" value={tip} onChange={e=>{
+      odaberi(e.target.value);
+      oznaci(sabloni[e.target.value]||[]);
+    }}>
+      <option value="">Izaberite po potrebi</option>
+      {Object.keys(sabloni).map(n=><option key={n}>{n}</option>)}
+    </select></label>
+    {tip && <div className="rad-brzo">
+      {sabloni[tip].map(n=><label className="rad-izbor" key={n}>
+        <input type="checkbox" disabled={ima(n)} checked={ima(n)||izbor.includes(n)}
+          onChange={e=>oznaci(e.target.checked?[...izbor,n]:izbor.filter(x=>x!==n))}/>{n}
+      </label>)}
+      <button type="button" className="dugme" disabled={!novi.length || novi.length+stavke.filter(s=>s.naziv||s.cijena||Number(s.kom)!==1).length>100}
+        onClick={()=>{dodaj(novi);odaberi('');}}>Dodaj označene ({novi.length})</button>
+    </div>}
+  </div>;
+}

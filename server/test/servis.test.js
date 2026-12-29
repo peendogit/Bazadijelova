@@ -311,6 +311,26 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
     const poslan=(await poziv('/upiti',k,b)).data;
     const u=(await poziv('/moji-upiti',k)).data.find(x=>x.id===poslan.id);
     assert.equal(u.poruka,'Molim cijene i dostupnost za Golf\n2 × Far\n1 × Brava');
+    const ruta=put+'/'+id+'/ponude?verzija=2';
+    await poziv(ruta,drugi,undefined,'GET',404);
+    await db.exec(`INSERT INTO dijelovi(otpad_id,naziv,model_izvora,cijena_km,tezina_kg)
+      VALUES (1,'Far','Golf',20,1),(1,'Far','Golf',10,2),(1,'Brava','Golf',40,3),
+      (1,'Far','Polo',1,1),(2,'Brava','Golf',5,1);
+      WITH sluzbe AS (INSERT INTO kurirske_sluzbe(otpad_id,naziv) VALUES(1,'Test'),(2,'Test') RETURNING id)
+      INSERT INTO kurir_cijene(sluzba_id,do_kg,cijena_km) SELECT id,10,10 FROM sluzbe;`);
+    const ponude=(await poziv(ruta,k)).data;
+    assert.equal(ponude.upiti[0].id,poslan.id);
+    assert.deepEqual(ponude.liste.map(l=>l.length),[2,2]);
+    assert.equal(ponude.najbolja.broj,2);
+    assert.equal(ponude.zajedno.broj,1);
+    assert.equal(ponude.primaoci.length,2);
+    assert.equal((await poziv(put+'?q=interno',k)).data.lista.length,1);
+    const karton='/servis/radionica/karton/'+id;
+    const nova=(await poziv(put,k,{...podaci,karton:id,km:'102000',marza:'15'})).data;
+    await poziv(put,drugi,{...podaci,karton:id},'POST',404);
+    assert.equal((await poziv(karton,k)).data.lista.length,2);
+    assert.equal((await poziv(karton,drugi)).data.lista.length,0);
+    await poziv(put+'/'+nova.id,k,{verzija:1},'DELETE');
     await poziv(otp+'/1',k,{omiljen:false},'PUT');
     await poziv(put+'/'+id,k,{verzija:2},'DELETE');
     assert.deepEqual((await poziv(put,k)).data.lista,[]);

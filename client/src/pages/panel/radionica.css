@@ -21,3 +21,10 @@
 .rad-stavka a { grid-column:1/-1; }
 .rad-ponuda { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; border-top:1px solid var(--linija); padding:10px 0; }
 .radionica .bd-izbor .unos { margin-top:4px; }
+.radionica .rad-plan { text-align:left; padding:14px; background:white; color:inherit; border:1px solid var(--linija); border-radius:12px; cursor:pointer; font:inherit; }
+.radionica .rad-plan[aria-pressed=true] { background:var(--plava-svijetla); border-color:var(--plava); color:var(--plava-tamna); }
+.radionica .dugme { max-width:100%; white-space:normal; overflow-wrap:anywhere; height:auto; min-height:42px; }
+.radionica input[type=file] { max-width:100%; }
+.radionica details > summary { color:var(--plava-tamna); font-weight:600; }
+.radionica details[open] > summary { margin-bottom:10px; }
+.radionica .rad-ponuda a { min-width:0; overflow-wrap:anywhere; }

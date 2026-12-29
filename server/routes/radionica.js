@@ -5,6 +5,8 @@ import { samoServis, odbij } from '../lib/servis.js';
 import { asyncH } from '../lib/util.js';
 import { VIDLJIV } from '../lib/zivo.js';
 
+import { nabavka } from '../lib/nabavka.js';
+
 const r = Router();
 r.use(prijavljen, samoServis, (req,res,next) => {
   if (req.korisnik.uloga !== 'kupac') return res.sendStatus(403);
@@ -26,23 +28,32 @@ function iznos(v) {
     odbij('Unesite pozitivan iznos sa najviše dvije decimale ili nulu.',400);
   return v;
 }
-function popravka({vozilo,oznaka,valuta,rad,ostalo,stavke}={}) {
+function popravka({vozilo,oznaka,valuta,rad,ostalo,stavke,km='',marza='',dostava=''}={}) {
   if (!['KM','EUR','RSD'].includes(valuta) || !Array.isArray(stavke) || !stavke.length || stavke.length>100)
     odbij('Provjerite valutu i listu dijelova (1–100).',400);
-  return {vozilo:tekst(vozilo,true), oznaka:tekst(oznaka), valuta, rad:iznos(rad), ostalo:iznos(ostalo),
+  if (typeof km!=='string' || !/^\d{0,7}$/.test(km)) odbij('Provjerite kilometražu.',400);
+  if (Number(iznos(marza).replace(',','.'))>1000) odbij('Provjerite procenat marže.',400);
+  return {km,marza,dostava:iznos(dostava),vozilo:tekst(vozilo,true), oznaka:tekst(oznaka), valuta, rad:iznos(rad), ostalo:iznos(ostalo),
     stavke:stavke.map(s=>({naziv:tekst(s?.naziv,true),kom:broj(s.kom,999),cijena:iznos(s.cijena)}))};
 }
 
 r.get('/popravke',asyncH(async(req,res)=>{
   const strana=broj(Number(req.query.strana ?? 1));
-  const {rows}=await q(`SELECT id,verzija,podaci FROM servis_popravke
-    WHERE korisnik_id=$1 ORDER BY id DESC LIMIT 11 OFFSET $2`,[req.korisnik.id,(strana-1)*10]);
+  const pojam=tekst(req.query.q??"");
+  const {rows}=await q(`SELECT id,verzija,podaci,kreirana,COALESCE(karton,id) karton FROM servis_popravke
+    WHERE korisnik_id=$1 AND ($3='' OR strpos(lower(concat_ws(' ',podaci->>'vozilo',podaci->>'oznaka')),lower($3))>0)
+    ORDER BY id DESC LIMIT 11 OFFSET $2`,[req.korisnik.id,(strana-1)*10,pojam]);
   res.json({lista:rows.slice(0,10),jos:rows.length>10});
 }));
 
 r.post('/popravke',asyncH(async(req,res)=>{
-  const {rows}=await q('INSERT INTO servis_popravke(korisnik_id,podaci) VALUES($1,$2) RETURNING id',
-    [req.korisnik.id,popravka(req.body)]);
+  const karton=req.body?.karton==null ? null : broj(req.body.karton);
+  const {rows}=await q(`INSERT INTO servis_popravke(korisnik_id,podaci,karton)
+    SELECT $1,$2,$3::integer WHERE $3::integer IS NULL OR EXISTS
+    (SELECT 1 FROM servis_popravke WHERE korisnik_id=$1 AND COALESCE(karton,id)=$3)
+    RETURNING id,verzija,podaci,kreirana,COALESCE(karton,id) karton`,
+    [req.korisnik.id,popravka(req.body),karton]);
+  if (!rows.length) odbij('Karton nije dostupan.',404);
   res.json(rows[0]);
 }));
 
@@ -77,6 +88,30 @@ r.put('/otpadi/:id',asyncH(async(req,res)=>{
     await q('DELETE FROM servis_omiljeni WHERE korisnik_id=$1 AND otpad_id=$2',args);
   } else odbij('Neispravan izbor.',400);
   res.json({ok:true});
+}));
+
+r.get('/karton/:id',asyncH(async(req,res)=>{
+  const strana=broj(Number(req.query.strana ?? 1));
+  const {rows}=await q(`SELECT id,verzija,podaci,kreirana,COALESCE(karton,id) karton
+    FROM servis_popravke WHERE korisnik_id=$1 AND COALESCE(karton,id)=$2
+    ORDER BY id DESC LIMIT 11 OFFSET $3`,[req.korisnik.id,broj(Number(req.params.id)),(strana-1)*10]);
+  res.json({lista:rows.slice(0,10),jos:rows.length>10});
+}));
+
+r.get('/popravke/:id/ponude',asyncH(async(req,res)=>{
+  const args=[req.korisnik.id,broj(Number(req.params.id))];
+  const {rows:[red]}=await q('SELECT verzija,podaci FROM servis_popravke WHERE korisnik_id=$1 AND id=$2',args);
+  if(!red) odbij('Popravka nije dostupna.',404);
+  if(red.verzija!==Number(req.query.verzija)) odbij('Popravka je izmijenjena. Osvježite listu.');
+  const {rows:upiti}=await q(`SELECT u.id,u.poruka,u.status,u.odgovor,u.otpad_id,o.naziv
+    FROM upiti u JOIN otpadi o ON o.id=u.otpad_id WHERE u.korisnik_id=$1 AND u.popravka_id=$2
+    ORDER BY u.id DESC LIMIT 200`,args);
+  try {
+    res.json({upiti,...await nabavka(red.podaci,args[0])});
+  } catch(e) {
+    if(e.code!=='57014') throw e;
+    odbij('Pretraga je preduga. Izaberite precizniji model ili manje dijelova.',422);
+  }
 }));
 
 export default r;

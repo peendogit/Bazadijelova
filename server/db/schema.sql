@@ -477,3 +477,11 @@ CREATE TABLE IF NOT EXISTS servis_omiljeni (
   otpad_id INTEGER NOT NULL REFERENCES otpadi(id) ON DELETE CASCADE,
   PRIMARY KEY(korisnik_id,otpad_id)
 );
+
+-- Karton nastaje uz prvu popravku. Stari zapisi nemaju pouzdan datum.
+ALTER TABLE servis_popravke ADD COLUMN IF NOT EXISTS karton INTEGER;
+ALTER TABLE servis_popravke ADD COLUMN IF NOT EXISTS kreirana TIMESTAMPTZ;
+ALTER TABLE servis_popravke ALTER COLUMN kreirana SET DEFAULT now();
+CREATE INDEX IF NOT EXISTS servis_karton ON servis_popravke(korisnik_id,COALESCE(karton,id),id DESC);
+ALTER TABLE upiti ADD COLUMN IF NOT EXISTS popravka_id INTEGER REFERENCES servis_popravke(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS upiti_popravke ON upiti(popravka_id,korisnik_id) WHERE popravka_id IS NOT NULL;

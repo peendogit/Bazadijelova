@@ -1,5 +1,5 @@
 import { Ponuda } from './IzborPopravke.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useApp } from '../../store.jsx';
@@ -7,6 +7,10 @@ import Stranice from '../../components/Stranice.jsx';
 import Popravka, { Trosak } from './Popravka.jsx';
 import './radionica.css';
 
+import { lijeno } from '../../lijeno.js';
+import PonudaServisa from './PonudaServisa.jsx';
+
+const Nabavka=lijeno('Nabavka',()=>import('./Nabavka.jsx'));
 const put='/servis/radionica/';
 const naziv=o=>[o.naziv,o.grad].filter(Boolean).join(' · ');
 
@@ -38,6 +42,9 @@ export default function Radionica({tab}) {
   const [br,strana]=useState(1);
   const [podaci,set]=useState(null);
   const [red,uredi]=useState(null);
+  const [nabavka,uporedi]=useState(null);
+  const [karton,otvori]=useState(null);
+  const [pojam,filtriraj]=useState('');
   const [upit,pitaj]=useState(null);
   const [radi,zauzmi]=useState(false);
   const [greska,g]=useState('');
@@ -49,22 +56,26 @@ export default function Radionica({tab}) {
     const ucitaj=path=>api(put+path,{signal:c.signal});
     set(null);
     g('');
-    Promise.all([ucitaj('otpadi'),omiljeni?null:ucitaj('popravke?strana='+br)])
+    Promise.all([ucitaj('otpadi'),omiljeni?null:ucitaj((karton?'karton/'+karton:'popravke')+'?strana='+br+'&q='+encodeURIComponent(pojam))])
       .then(([otpadi,p])=>{if(!c.signal.aborted) set({otpadi,...p});})
       .catch(e=>{if(!c.signal.aborted) g(e.message);});
     return ()=>c.abort();
-  },[br,rev,omiljeni]);
+  },[br,rev,omiljeni,karton,pojam]);
 
-  function nazad() { uredi(null); pitaj(null); g(''); }
+  function nazad() { uporedi(null); uredi(null); pitaj(null); g(''); }
   async function izvrsi(path,metoda,tijelo,poruka) {
     zauzmi(true);
     g('');
     try {
-      await api(path,{metoda,tijelo});
+      const rezultat=await api(path,{metoda,tijelo});
       nazad();
       if (poruka) obavijest(poruka);
       if (metoda==='DELETE' && podaci.lista.length===1 && br>1) strana(br-1);
-      if (path===put+'popravke') strana(1);
+      if (path===put+'popravke') {
+        strana(1);
+        filtriraj('');
+        uporedi(rezultat);
+      }
       if (path!=='/upiti') osvjezi(x=>x+1);
     } catch(e) { g(e.message); }
     finally { zauzmi(false); }
@@ -89,23 +100,47 @@ export default function Radionica({tab}) {
           </div>)}
         </div>;
       })}
-    </> : red ? <Popravka red={red} radi={radi} nazad={nazad} sacuvaj={p=>red.id?
+    </> : nabavka ? <Suspense fallback={<p>Učitavanje ponuda…</p>}>
+      <Nabavka red={nabavka} nazad={nazad} radi={radi} prenesi={p=>izvrsi(put+'popravke/'+nabavka.id,'PUT',
+        {verzija:nabavka.verzija,podaci:p},'Cijene su prenesene u popravku')}/>
+    </Suspense> : red ? <Popravka red={red} radi={radi} nazad={nazad} sacuvaj={p=>red.id?
       izvrsi(put+'popravke/'+red.id,'PUT',{verzija:red.verzija,podaci:p},'Popravka sačuvana'):
-      izvrsi(put+'popravke','POST',p,'Popravka sačuvana')}/>
+      izvrsi(put+'popravke','POST',{...p,karton:red.karton},'Popravka sačuvana')}/>
     : upit ? <Upit red={upit} otpadi={otpadi} radi={radi} nazad={nazad}
       posalji={b=>izvrsi('/upiti','POST',b,'Poslano · Odgovor pratite u tabu Upiti')}/>
     : <>
-      <button className="dugme" disabled={radi} onClick={()=>uredi({})}>+ Nova popravka</button>
+      {karton ? <>
+        <button className="dugme obrub" onClick={()=>{otvori(null);strana(1);}}>← Sve popravke</button>
+        <b>Karton vozila · istorija popravki</b>
+        {!!lista.length && <button className="dugme" onClick={()=>{
+          const {vozilo,oznaka,marza}=lista[0].podaci;
+          uredi({karton,podaci:{vozilo,oznaka,marza}});
+        }}>+ Nova popravka za ovo vozilo</button>}
+      </> : <>
+        <button className="dugme" disabled={radi} onClick={()=>uredi({})}>+ Nova popravka</button>
+        <form className="rad-red" onSubmit={e=>{e.preventDefault();strana(1);filtriraj(e.target.elements.pojam.value.trim());}}>
+          <input className="unos" type="search" name="pojam" aria-label="Vozilo ili interna oznaka" maxLength={100}
+            placeholder="Vozilo ili interna oznaka" defaultValue={pojam} style={{flex:1}}/>
+          <button className="dugme obrub">Traži</button>
+          {pojam && <button type="button" className="dugme obrub" onClick={()=>{strana(1);filtriraj('');}}>Sve</button>}
+        </form>
+      </>}
       {!lista.length && <p>Dodajte vozilo i spisak dijelova za obračun troška i slanje upita.</p>}
       {lista.map(x=><article key={x.id} className="nalog-kartica">
         <strong>{x.podaci.vozilo}</strong>
+        <small>#{x.id} {x.kreirana && ' · '+new Date(x.kreirana).toLocaleDateString('bs-BA')} {x.podaci.km && ' · '+x.podaci.km+' km'}</small>
         {x.podaci.oznaka && <small>Interno · {x.podaci.oznaka}</small>}
         <details><summary>Pronađi dijelove ({x.podaci.stavke.length})</summary>
           {x.podaci.stavke.map((s,i)=><div className="rad-ponuda" key={i}><span>{s.kom} × {s.naziv} · {s.cijena?s.cijena+' '+x.podaci.valuta+' / kom.':'Bez cijene'}</span><Ponuda vozilo={x.podaci.vozilo} naziv={s.naziv}/></div>)}
         </details>
         <Trosak p={x.podaci}/>
+        <PonudaServisa key={x.verzija} red={x}/>
         <div className="rad-red">
-          <button className="dugme" disabled={radi} onClick={()=>pitaj(x)}>Upit za dijelove</button>
+          <button className="dugme" disabled={radi} onClick={()=>uporedi(x)}>Uporedi ponude</button>
+          {!karton && <button className="dugme obrub" onClick={()=>{otvori(x.karton||x.id);strana(1);}}>Karton vozila</button>}
+        </div>
+        <div className="rad-red">
+          <button className="dugme obrub" disabled={radi} onClick={()=>pitaj(x)}>Upit jednom otpadu</button>
           <button className="dugme obrub" disabled={radi} onClick={()=>uredi(x)}>Uredi</button>
           <button className="dugme obrub" disabled={radi} onClick={()=>{
             if(confirm('Obrisati popravku za '+x.podaci.vozilo+'?')) izvrsi(put+'popravke/'+x.id,'DELETE',{verzija:x.verzija});

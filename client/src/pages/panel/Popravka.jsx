@@ -1,18 +1,18 @@
-import { Model, BrziIzbor, Ponuda } from './IzborPopravke.jsx';
+import { obracun, prikaz } from './obracun.mjs';
+import { Model, BrziIzbor, Ponuda, Sabloni } from './IzborPopravke.jsx';
 import { useState } from 'react';
 import { useApp } from '../../store.jsx';
 
 const stavka = () => ({naziv:'',kom:1,cijena:''});
-const centi = v => Math.round(Number(v.replace(',','.'))*100);
-const prikaz = (n,v) => (n/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+v;
 
 export function Trosak({p}) {
-  const dijelovi=p.stavke.reduce((z,s)=>z+centi(s.cijena)*s.kom,0);
-  const ukupno=dijelovi+centi(p.rad)+centi(p.ostalo);
+  const {dijelovi,razlika,ukupno,rad,ostalo,dostava}=obracun(p);
   const nema=p.stavke.filter(s=>!s.cijena).length;
   if (!Number.isFinite(ukupno)) return <span>Provjerite iznose.</span>;
   return <div className="info">
-    Dijelovi {prikaz(dijelovi,p.valuta)} · Rad {prikaz(centi(p.rad),p.valuta)} · Ostalo {prikaz(centi(p.ostalo),p.valuta)}
+    Nabavka {prikaz(dijelovi,p.valuta)} · Dostava {prikaz(dostava,p.valuta)}
+    <div>Rad {prikaz(rad,p.valuta)} · Ostalo {prikaz(ostalo,p.valuta)}</div>
+    <div>Zarada na dijelovima {prikaz(razlika,p.valuta)}</div>
     <div><strong>{nema?'Poznati troškovi':'Ukupno'} · {prikaz(ukupno,p.valuta)}</strong></div>
     {!!nema && <small>Stavke bez cijene ({nema}) nisu uračunate.</small>}
   </div>;
@@ -25,8 +25,17 @@ function Novac({naziv,v,postavi}) {
 
 export default function Popravka({red,sacuvaj,nazad,radi}) {
   const {valuta}=useApp();
-  const [p,set]=useState(()=>red.podaci || {vozilo:'',oznaka:'',rad:'',ostalo:'',valuta,stavke:[stavka()]});
+  const [p,set]=useState(()=>({km:'',marza:'',dostava:'',vozilo:'',oznaka:'',rad:'',ostalo:'',valuta,stavke:[stavka()],...red.podaci}));
   const izmijeni=(i,x)=>set({...p,stavke:p.stavke.map((s,j)=>i===j?{...s,...x}:s)});
+  function dodaj(nazivi) {
+    const stavke=[...p.stavke];
+    for(const naziv of nazivi) {
+      const i=stavke.findIndex(s=>!s.naziv.trim() && !s.cijena && Number(s.kom)===1);
+      if(i>=0) stavke[i]={...stavke[i],naziv};
+      else if(stavke.length<100) stavke.push({...stavka(),naziv});
+    }
+    set({...p,stavke});
+  }
   return <form onSubmit={e=>{
     e.preventDefault();
     sacuvaj({...p,stavke:p.stavke.map(s=>({...s,kom:Number(s.kom)}))});
@@ -36,11 +45,12 @@ export default function Popravka({red,sacuvaj,nazad,radi}) {
       <Model value={p.vozilo} promjena={vozilo=>set({...p,vozilo})}/>
       <label>Interna oznaka mušterije ili vozila (privatno)<input className="unos" maxLength={100}
         value={p.oznaka} onChange={e=>set({...p,oznaka:e.target.value})}/></label>
-      {p.vozilo.trim() && <BrziIzbor stavke={p.stavke} dodaj={naziv=>{
-        const i=p.stavke.findIndex(s=>!s.naziv.trim() && !s.cijena && Number(s.kom)===1);
-        if(i>=0) izmijeni(i,{naziv});
-        else set({...p,stavke:[...p.stavke,{...stavka(),naziv}]});
-      }}/>}
+      <label>Kilometraža (opciono)<input className="unos" inputMode="numeric" pattern="[0-9]{0,7}" value={p.km}
+        onChange={e=>set({...p,km:e.target.value})}/></label>
+      {p.vozilo.trim() && <>
+        <Sabloni stavke={p.stavke} dodaj={dodaj}/>
+        <BrziIzbor stavke={p.stavke} dodaj={naziv=>dodaj([naziv])}/>
+      </>}
       {p.stavke.map((s,i)=><div className="rad-stavka" key={i}>
         <label>Dio {i+1} · naziv ili OEM<input className="unos" required maxLength={100}
           value={s.naziv} onChange={e=>izmijeni(i,{naziv:e.target.value})}/></label>
@@ -54,7 +64,9 @@ export default function Popravka({red,sacuvaj,nazad,radi}) {
       <button className="dugme obrub" type="button" disabled={p.stavke.length>=100}
         onClick={()=>set({...p,stavke:[...p.stavke,stavka()]})}>+ Dodaj dio</button>
       <div className="rad-iznosi">
-        <Novac naziv="Rad" v={p.rad} postavi={rad=>set({...p,rad})}/>
+        <Novac naziv="Dostava" v={p.dostava} postavi={dostava=>set({...p,dostava})}/>
+        <Novac naziv="Dodatak na nabavnu cijenu (%)" v={p.marza} postavi={marza=>set({...p,marza})}/>
+        <Novac naziv="Rad"  v={p.rad} postavi={rad=>set({...p,rad})}/>
         <Novac naziv="Ostali troškovi" v={p.ostalo} postavi={ostalo=>set({...p,ostalo})}/>
       </div>
       <Trosak p={p}/>

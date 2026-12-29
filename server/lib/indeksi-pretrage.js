@@ -31,3 +31,26 @@ export function katalogUslov(param, detaljno = false) {
     OR d.generacija_id = ANY(ARRAY(SELECT g.id FROM generacije g JOIN modeli mo ON mo.id=g.model_id
       WHERE ${bezKvacica(polja)} LIKE ANY(${param})))`;
 }
+
+import { upitModela } from '../../model.mjs';
+export function filterModela(vrijednost,uslovi,p) {
+    const upit = upitModela(vrijednost);
+    const [prva, ...ostalo] = upit.split(' ');
+    const marka = "coalesce(m.naziv, d.spec->>'marka_izvora')";
+    const model = "concat_ws(' ', mo.naziv, g.naziv, CASE WHEN g.od_god IS NOT NULL THEN concat('(',g.od_god,'–',g.do_god,')') END, g.kod, CASE WHEN NOT d.rucno_vozilo THEN concat_ws(' ', d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo') END)";
+    // Svaka višerječna pretraga mora sadržati i najdužu riječ.
+    const token = [prva, ...ostalo].sort((a,b) => b.length - a.length)[0];
+    if (token && (!ostalo.length || token.length >= 3)) {
+      const param = '$' + p.push(['%' + token.replace(/[\\%_]/g, '\\$&') + '%']) + '::text[]';
+      uslovi.push(`(${katalogUslov(param, true)} OR ${izvorModela} LIKE ANY(${param})
+        OR (d.marka_id IS NULL AND ${bezKvacica("d.spec->>'marka_izvora'")} LIKE ANY(${param})))`);
+    }
+    if (ostalo.length) {
+      // Marka i model mogu biti razdvojeni klasom, npr. Mercedes-Benz E W212.
+      const cijeli = p.push(upit);
+      const pocetak = p.push(prva);
+      const nastavak = p.push(ostalo.join(' '));
+      uslovi.push(`(strpos(${bezKvacica(`concat_ws(' ', ${marka}, ${model})`)}, $${cijeli}) > 0 OR
+        (strpos(${bezKvacica(marka)}, $${pocetak}) > 0 AND strpos(${bezKvacica(model)}, $${nastavak}) > 0))`);
+    }
+}

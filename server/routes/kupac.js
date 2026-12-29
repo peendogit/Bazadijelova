@@ -85,9 +85,9 @@ r.post('/upiti', upiti, servis, asyncH(async (req, res) => {
   provjeriProdavca(req.korisnik, otpadId);
   if (!otpadId) return res.status(400).json({ greska: 'Nije izabran otpad.' });
   const { rows: [u] } = await q(
-    `INSERT INTO upiti (otpad_id, dio_id, korisnik_id, ime, telefon, email, poruka)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-    [otpadId, int(dio_id), req.korisnik?.id || null, ime, telefon || null, email || null, String(poruka).slice(0, 2000)]
+    `INSERT INTO upiti (otpad_id, dio_id, korisnik_id, ime, telefon, email, poruka, popravka_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [otpadId, int(dio_id), req.korisnik?.id || null, ime, telefon || null, email || null, String(poruka).slice(0, 2000), req.body?.popravka ?? null]
   );
   let dio = null;
   if (dio_id) ({ rows: [dio] } = await q(`SELECT id, naziv, marka_id, generacija_id, kategorija_id, tip_id, oem_norm FROM dijelovi WHERE id = $1`, [int(dio_id)]));

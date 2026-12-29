@@ -1,10 +1,9 @@
 import { javnaLista } from '../lib/javni-kes.js';
 import { mjeriPretragu } from '../lib/nadzor.js';
-import { bezKvacica, izvorModela, opisDijela, katalogUslov } from '../lib/indeksi-pretrage.js';
+import { bezKvacica, filterModela, opisDijela, katalogUslov } from '../lib/indeksi-pretrage.js';
 import { vozilaZaFelnu, opcije as opcijeTockova, ponuda as ponudaTockova } from '../lib/tockovi.js';
 import { vrste as vrsteTockova } from '../../tockovi.mjs';
 import { ponudaVozila, opcijeDonora } from '../lib/donori.js';
-import { upitModela } from '../../model.mjs';
 import { procitajInternetId } from '../../internet-id.mjs';
 import { izOpisa, atributi } from '../lib/specifikacije.js';
 // Javni API: katalog, pretraga dijelova, otpadi
@@ -292,27 +291,7 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   }
   if (req.query.oem) dodaj('d.oem_norm LIKE ?', `%${normOem(req.query.oem)}%`);
   const sadrzi = (kolona, vrijednost) => dodaj(`strpos(${bezKvacica(kolona)}, ?) > 0`, normalizuj(String(vrijednost).trim()));
-  if (req.query.model) {
-    const upit = upitModela(req.query.model);
-    const [prva, ...ostalo] = upit.split(' ');
-    const marka = "coalesce(m.naziv, d.spec->>'marka_izvora')";
-    const model = "concat_ws(' ', mo.naziv, g.naziv, CASE WHEN g.od_god IS NOT NULL THEN concat('(',g.od_god,'–',g.do_god,')') END, g.kod, CASE WHEN NOT d.rucno_vozilo THEN concat_ws(' ', d.model_izvora, d.spec->>'model_izvora', d.spec->>'vozilo') END)";
-    // Svaka višerječna pretraga mora sadržati i najdužu riječ.
-    const token = [prva, ...ostalo].sort((a,b) => b.length - a.length)[0];
-    if (token && (!ostalo.length || token.length >= 3)) {
-      const param = '$' + p.push(['%' + normalizuj(token).replace(/[\\%_]/g, '\\$&') + '%']) + '::text[]';
-      uslovi.push(`(${katalogUslov(param, true)} OR ${izvorModela} LIKE ANY(${param})
-        OR (d.marka_id IS NULL AND ${bezKvacica("d.spec->>'marka_izvora'")} LIKE ANY(${param})))`);
-    }
-    if (ostalo.length) {
-      // Marka i model mogu biti razdvojeni klasom, npr. Mercedes-Benz E W212.
-      const cijeli = p.push(upit);
-      const pocetak = p.push(prva);
-      const nastavak = p.push(ostalo.join(' '));
-      uslovi.push(`(strpos(${bezKvacica(`concat_ws(' ', ${marka}, ${model})`)}, $${cijeli}) > 0 OR
-        (strpos(${bezKvacica(marka)}, $${pocetak}) > 0 AND strpos(${bezKvacica(model)}, $${nastavak}) > 0))`);
-    }
-  }
+  if (req.query.model) filterModela(req.query.model,uslovi,p);
   if (req.query.motor) sadrzi('d.motor', req.query.motor);
   if (req.query.gorivo) sadrzi('d.gorivo', req.query.gorivo);
   if (req.query.godiste) dodaj('d.godiste = ?', int(req.query.godiste));

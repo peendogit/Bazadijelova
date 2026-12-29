@@ -227,3 +227,13 @@ Duplikati se pri otvaranju prikazuju za sve otpade, uz filter za pojedinačni ot
 Registracija i korpa učitavaju prijedloge iz `client/src/poste-bih.json` tek kad se prikažu polja za adresu. Izbor popunjava grad i petocifreni poštanski broj. Moguć je i ručni unos za druga mjesta i države. Narudžba čuva naziv iz odobrenog profila kupca i adresu potvrđenu u korpi.
 
 Izvori za prijedloge su [Pošte Srpske](https://www.postesrpske.com/pronadji-poste/), [Poštanski broj BiH](https://www.postanskibroj.ba/) i [spisak poštanskih brojeva u BiH](https://bs.wikipedia.org/wiki/Spisak_poštanskih_brojeva_u_Bosni_i_Hercegovini) saradnika Wikipedije. Popis je objedinjen i prilagođen za pretragu. Prerađeni popis dostupan je pod [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Prijedlozi ne potvrđuju dostavu na konkretnu adresu.
+
+### Popravke u panelu servisa
+
+Odobreni servis u „Popravkama“ bira vozilo ili ga upisuje ručno. Šabloni predlažu stavke koje se mogu isključiti. Čuvanje nove popravke otvara poređenje ponuda. Servis može provjeriti fotografije i OEM, zamijeniti oglas, prenijeti cijene i dostavu ili dodati izbor u korpu. Kupovina se potvrđuje u korpi. Za povratak istog vozila otvoriti „Karton vozila“ i „Nova popravka za ovo vozilo“. Ista marka, model ili interna oznaka ne spajaju automatski dvije mušterije. Karton sadrži evidentirane stavke i troškove, bez pretpostavke da su dijelovi ugrađeni.
+
+Poređenje koristi javne oglase i važeće privatne cijene prijavljenog servisa. Kompatibilnost se provjerava prije kupovine. U zbir ulaze samo kombinacije sa cijenama svih dijelova i poznatom dostavom za svaki paket. Pretraga prikazuje do osam oglasa po otpadu i do 100 po stavci. Kombinacije za najviše 100 komada provjeravaju se uz ograničen broj koraka. Kod skraćene provjere rezultat je najbolji među provjerenim kombinacijama. Procjena se odnosi na odabrane stavke bez ranijeg sadržaja korpe.
+
+Grupno slanje koristi postojeće privatne upite i njihova ograničenja. Primalac dobija opis vozila, odgovarajuće stavke i kontakt servisa. Odgovori su uz popravku i u tabu „Upiti“. U slučaju prekida prikazuje se broj poslanih upita. Prije ponovnog slanja osvježiti odgovore.
+
+Dodatak u procentima računa se na nabavnu cijenu svakog komada. PDF i tekst za mušteriju uključuju prodajne iznose, rad, dostavu i ostale unesene troškove. Logo je opcionalan i čuva se lokalno po nalogu. PDF se priprema na uređaju tek na zahtjev. Dostupnost dijeljenja zavisi od aplikacija i podrške preglednika.
