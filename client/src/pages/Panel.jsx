@@ -1108,15 +1108,24 @@ function PanelProfil({ profil, onSnimljeno }) {
     setSnima(true);
     setSnimljeno(false);
     setGreska('');
+    const kontroler = new AbortController();
+    const rok = setTimeout(() => kontroler.abort(), 15000);
     try {
-      await api('/moj-otpad/profil', { metoda: 'PUT', tijelo: f });
+      const odgovor = await api('/moj-otpad/profil', { metoda: 'PUT', tijelo: f, signal: kontroler.signal });
+      if (!odgovor?.id) throw new Error('Server nije potvrdio snimanje. Provjerite profil.');
       if (!forma.isConnected) return;
       setSnimljeno(true);
       obavijest('Profil je snimljen.');
       window.scrollTo({top: 0, behavior: 'instant'});
       onSnimljeno();
-    } catch (err) { setGreska(err.message); }
-    finally { setSnima(false); }
+    } catch (err) {
+      setGreska(kontroler.signal.aborted
+        ? 'Server nije na vrijeme potvrdio snimanje. Unos je sačuvan u obrascu. Provjerite profil prije ponovnog pokušaja.'
+        : err.message);
+    } finally {
+      clearTimeout(rok);
+      setSnima(false);
+    }
   }
 
   return (
@@ -1146,7 +1155,7 @@ function PanelProfil({ profil, onSnimljeno }) {
       <h3 style={{ marginTop: 20 }}>Dostava</h3>
       <label className="oznaka">Informacije o dostavi</label>
       <textarea className="unos" rows="2" value={f.dostava_info} onChange={p('dostava_info')} placeholder="npr. Šaljemo brzom poštom, isporuka 1-2 dana. Krupni dijelovi po dogovoru." />
-      {greska && <div className="greska">{greska}</div>}
+      {greska && <div className="greska" role="alert">{greska}</div>}
       <button className="dugme" style={{ marginTop: 14 }}>{snima ? 'Snimam…' : 'Snimi profil'}</button>
       </fieldset>
     </form>

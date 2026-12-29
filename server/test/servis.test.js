@@ -26,7 +26,10 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
     INSERT INTO dijelovi(otpad_id,naziv,cijena_km) VALUES(1,'Far',0),(1,'Motor',100),(2,'Guma',25);`);
   await db.query(`INSERT INTO korisnici(email,lozinka_hash,uloga,otpad_id) VALUES
     ('a@example.org',$1,'admin',null),('o@example.org',$1,'otpad',1)`,[await bcrypt.hash(lozinka,4)]);
+  let zauzetProfil=false;
   const query=async (sql,p)=>{
+    if(zauzetProfil && sql.includes('UPDATE otpadi SET naziv'))
+      throw Object.assign(new Error('lock timeout'),{code:'55P03'});
     const r=await db.query(sql,p);
     return {...r,rowCount:r.affectedRows||r.rows.length};
   };
@@ -100,6 +103,9 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await poziv("/moj-otpad/profil",o,{ponuda_dana:0},"PUT",400);
   await poziv("/moj-otpad/profil",o,{mapa_link:"https://maps.app.goo.gl.example.org/x"},"PUT",400);
   const mapa_link="https://maps.app.goo.gl/primjer";
+  zauzetProfil=true;
+  await poziv('/moj-otpad/profil',o,{naziv:'Zauzeto'},'PUT',409);
+  zauzetProfil=false;
   await poziv("/moj-otpad/profil",o,{ponuda_dana:7,mapa_link},"PUT");
   assert.equal((await poziv("/moj-otpad/profil",o)).data.mapa_link,mapa_link);
   await db.exec("UPDATE dijelovi SET tezina_kg=2 WHERE id=1");

@@ -267,16 +267,26 @@ r.put('/profil', asyncH(async (req, res) => {
     return res.status(400).json({greska:"Rok ponude mora biti od 1 do 365 dana."});
   const mapa = typeof b.mapa_link === "string" ? b.mapa_link.trim() : "";
   if (mapa && !mapaLink(mapa)) return res.status(400).json({ greska: "Unesite HTTPS link sa Google Maps, Apple Maps ili OpenStreetMap." });
-  const { rows: [o] } = await q(
-    `UPDATE otpadi SET naziv = COALESCE($2, naziv), grad = $3, adresa = $4, telefon = $5, email = $6,
-       mapa_link = COALESCE($7, mapa_link), opis = $8, dostava_info = $9,
-       viber=$10, whatsapp=$11, ponuda_dana=COALESCE($12,ponuda_dana), jib=COALESCE($13,jib), postanski_broj=COALESCE($14,postanski_broj)
-     WHERE id = $1 RETURNING *`,
-    [otpadId(req), b.naziv || null, b.grad || null, b.adresa || null, b.telefon || null, b.email || null,
-     b.mapa_link == null ? null : mapaLink(mapa) || "", b.opis || null, b.dostava_info || null,
-     b.viber||null,b.whatsapp||null,dana,jib||null,postanskiBroj(b.postanski_broj)]
-  );
-  res.json(o);
+  try {
+    const profil = await transakcija(async db => {
+      await db.query("SET LOCAL lock_timeout = '5s'");
+      const { rows: [o] } = await db.query(
+        `UPDATE otpadi SET naziv = COALESCE($2, naziv), grad = $3, adresa = $4, telefon = $5, email = $6,
+           mapa_link = COALESCE($7, mapa_link), opis = $8, dostava_info = $9,
+           viber=$10, whatsapp=$11, ponuda_dana=COALESCE($12,ponuda_dana), jib=COALESCE($13,jib), postanski_broj=COALESCE($14,postanski_broj)
+         WHERE id = $1 RETURNING id`,
+        [otpadId(req), b.naziv || null, b.grad || null, b.adresa || null, b.telefon || null, b.email || null,
+         b.mapa_link == null ? null : mapaLink(mapa) || "", b.opis || null, b.dostava_info || null,
+         b.viber||null,b.whatsapp||null,dana,jib||null,postanskiBroj(b.postanski_broj)]
+      );
+      return o;
+    });
+    if (!profil) return res.status(404).json({ greska: 'Profil nije pronađen.' });
+    res.json(profil);
+  } catch (err) {
+    if (err.code !== '55P03') throw err;
+    res.status(409).json({ greska: 'Profil je trenutno zauzet. Izmjene nisu snimljene. Pokušajte ponovo za nekoliko sekundi.' });
+  }
 }));
 
 r.post('/api-kljuc', asyncH(async (req, res) => {
