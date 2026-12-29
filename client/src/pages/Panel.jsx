@@ -451,7 +451,9 @@ function PanelNarudzbe({ onPromjena }) {
     ucitaj(); onPromjena();
   }
   if (!lista && !greska) return <Ucitavanje />;
-  const poslate = lista?.filter(n => n.status === 'poslana') ?? [];
+  const granica = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const zaArhivu = n => n.status === 'poslana' && Date.parse(n.kreiran) < granica;
+  const poslate = lista?.filter(zaArhivu) ?? [];
   const prikaziNarudzbu = n => (
     <details key={n.id} className="primljena-narudzba" data-status={n.status} data-narudzba={n.id}
       open={snimak?.otvorene?.includes(String(n.id))}>
@@ -524,10 +526,10 @@ function PanelNarudzbe({ onPromjena }) {
       {greska && <p role="alert" className="greska">Učitavanje narudžbi nije uspjelo. Pokušajte ponovo.</p>}
       {!greska && !lista?.length && <p className="tiho">Još nema narudžbi.</p>}
       <div className="primljene-narudzbe" onClickCapture={zapamtiStavku}>
-        {lista?.filter(n => n.status !== 'poslana').map(prikaziNarudzbu)}
+        {lista?.filter(n => !zaArhivu(n)).map(prikaziNarudzbu)}
         {poslate.length > 0 && (
           <details className="nar-poslate" open={snimak?.poslate}>
-            <summary>Poslate narudžbe ({poslate.length})</summary>
+            <summary>Poslate narudžbe starije od 7 dana ({poslate.length})</summary>
             <div className="primljene-narudzbe">{poslate.map(prikaziNarudzbu)}</div>
           </details>
         )}

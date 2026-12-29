@@ -848,3 +848,4 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 @media (min-width: 700px) {
   .nalog-kartica .kanali .kontakt-otpada a { flex-direction: row; height: 42px; font-size: .88rem; gap: 7px; }
 }
+.nalog-postarina { text-align: right; margin-top: -4px; }

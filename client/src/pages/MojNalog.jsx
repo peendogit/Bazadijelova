@@ -65,6 +65,18 @@ function Kanali({ zapis: n }) {
   </div>;
 }
 
+function Kurir({ naziv }) {
+  if (!naziv) return null;
+  const ime = naziv.toLowerCase().replace(/[^a-z]/g, '');
+  const url = /^xexpres{1,2}(bih|ba)?$/.test(ime)
+    ? 'https://x-express.ba/korisnicki-panel/pracenje-posiljke'
+    : /^euroexpres{1,2}(bih|ba)?$/.test(ime)
+      ? 'https://www.euroexpress.ba/pracenje-posiljke' : null;
+  return <div className="malo">
+    Kurir · {url ? <a href={url} target="_blank" rel="noreferrer"><b>{naziv}</b> · Prati pošiljku ↗</a> : naziv}
+  </div>;
+}
+
 function Status({ status }) {
   const Ikona = { nova: Korpa, poslana: Kamion, otkazana: Zatvori }[status];
   return <span className={`status status-${status}`}>
@@ -95,8 +107,13 @@ export default function MojNalog({ panel = false }) {
         <span className="tiho malo">{prikaziDatum(n.kreiran)}</span>
         <strong className="nar-cijena">{cijena(Number(n.ukupno_km) + Number(n.dostava_km || 0))}</strong>
       </div>
-      <div className="tiho malo">{n.dostava_po_dogovoru ? 'Dostava po dogovoru' : n.nacin==='licno' ? 'Lično preuzimanje' : 'Uključena dostava · '+cijena(n.dostava_km)}</div>
-      {n.naknadna_dostava!=null && <p>Poštarina (informativno) · {cijena(n.naknadna_dostava)}</p>}
+      <div className="tiho malo nalog-postarina">
+        {n.nacin === 'licno' ? 'Lično preuzimanje'
+          : n.naknadna_dostava != null ? 'Poštarina (informativno) · ' + cijena(n.naknadna_dostava)
+          : n.dostava_po_dogovoru ? 'Poštarina po dogovoru'
+          : 'Uključena poštarina · ' + cijena(n.dostava_km)}
+      </div>
+      {n.nacin !== 'licno' && <Kurir naziv={n.kurir} />}
       {n.posiljka && <p>Broj pošiljke · {n.posiljka}</p>}
       {n.razlog && <p>Razlog otkazivanja · {n.razlog}</p>}
       {odobren(korisnik) && ['nova','potvrdjena'].includes(n.status) && <button className="dugme obrub malo" onClick={()=>otkazi(n, osvjezi)}>Otkaži narudžbu</button>}
