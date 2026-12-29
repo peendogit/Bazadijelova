@@ -1,5 +1,5 @@
 import { prikaziDatum } from '../datum.mjs';
-import { lokacija } from "../mapa.js";
+import AdresaOtpada from "../components/AdresaOtpada.jsx";
 import Kontakt from '../components/Kontakt.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -48,8 +48,6 @@ export function Otpad() {
   useEffect(() => { api(`/otpadi/${slug}`).then(setO).catch((e) => setGreska(e.message)); }, [slug]);
   if (greska) return <div className="greska">{greska}</div>;
   if (!o) return <Ucitavanje />;
-  const mapa = lokacija(o);
-  const adresa = [o.adresa, o.grad].filter(Boolean).join(', ');
   return (
     <>
       <div className="traka"><Mrvice stavke={[['Početna', '/'], ['Otpadi', '/otpadi'], [o.naziv]]} /></div>
@@ -60,13 +58,7 @@ export function Otpad() {
             <h1 style={{ marginBottom: 4 }}>{o.naziv}</h1>
             <Zvjezdice ocjene={o.ocjene} />
             {o.ziv && o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
-            {mapa ? (
-              <a className="profil-mapa" href={mapa} target="_blank" rel="noreferrer">
-                <I.Lokacija />
-                {adresa && <span>{adresa}</span>}
-                <strong>Otvori mapu <span aria-hidden="true">↗</span></strong>
-              </a>
-            ) : adresa && <div className="red-info"><I.Lokacija />{adresa}</div>}
+            <AdresaOtpada otpad={o} />
             <Kontakt viber={o.viber} whatsapp={o.whatsapp} telefon={o.telefon} grad={o.grad} />
             <div className="red-info"><I.Kamion />Dostava prema cjenovniku ili po dogovoru</div>
             {o.opis && <p className="tiho" style={{ marginBottom: 0 }}>{o.opis}</p>}

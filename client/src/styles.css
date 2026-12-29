@@ -807,7 +807,7 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 }
 
 .profil-mapa {
-  display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%;
+  display: flex; align-items: center; gap: 9px; width: 100%; max-width: 100%;
   min-height: 44px; margin: 8px 0; padding: 9px 12px; border-radius: 10px;
   background: var(--plava-svijetla); color: var(--plava-tamna); font-size: .9rem;
 }
@@ -816,6 +816,11 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .profil-mapa strong { margin-left: auto; white-space: nowrap; color: var(--plava); font-size: .84rem; }
 .profil-mapa:hover { text-decoration: none; }
 .profil-mapa:hover strong { text-decoration: underline; }
-@media (max-width: 600px) {
-  .profil-mapa { width: 100%; }
-}
+
+.primljena-narudzba[data-status="nova"] { border-left: 4px solid #2165ba; }
+.primljena-narudzba[data-status="potvrdjena"] { border-left: 4px solid #d98a16; }
+.primljena-narudzba[data-status="poslana"] { border-left: 4px solid #198355; }
+.primljena-narudzba .status-nova { background: #175aaa; color: white; }
+.primljena-narudzba .status-poslana, .nar-poslate > summary { background: #e6f6ef; color: #12704a; }
+.nar-poslate > summary { cursor: pointer; padding: 13px 15px; border-radius: 10px; font-weight: 600; }
+.nar-poslate[open] > summary { margin-bottom: 10px; }

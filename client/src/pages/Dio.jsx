@@ -1,4 +1,4 @@
-import { lokacija } from "../mapa.js";
+import AdresaOtpada from "../components/AdresaOtpada.jsx";
 import { odobren, useCijene, CijenaServisa } from '../components/Servis.jsx';
 import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
 import Kontakt from '../components/Kontakt.jsx';
@@ -91,11 +91,11 @@ export default function Dio() {
           <div className="kartica kartica-tijelo" style={{ marginTop: 12 }}>
             <div className="otpad-kartica">
               <div className="otpad-ikona"><I.Lokacija /></div>
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <Link to={`/otpad/${o.slug}`}><h3 style={{ margin: 0 }}>{o.naziv}</h3></Link>
                 <Zvjezdice ocjene={o.ocjene} malo />
                 {o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
-                <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
+                <AdresaOtpada otpad={o} />
 
                 {!d.postarina?.length ? (
                   <div className="red-info"><I.Kamion /><span>Dostava po dogovoru.</span></div>
@@ -114,7 +114,6 @@ export default function Dio() {
                 {o.dostava_info && <div className="tiho malo">{o.dostava_info}</div>}
               </div>
             </div>
-            {lokacija(o) && <a href={lokacija(o)} target="_blank" rel="noreferrer">Otvori lokaciju otpada na mapi →</a>}
           </div>
         </div>
       </div>
