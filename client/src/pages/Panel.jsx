@@ -873,6 +873,7 @@ function PanelZahtjevi() {
 // ---------- Profil ----------
 
 // Cjenovnik brze pošte: pošta → razredi "do X kg = Y KM"
+const preporuceniRazredi = [1, 2, 5, 10, 20, 30, 50];
 const noviRazred = () => ({ do_kg: '', cijena_km: '' });
 const novaPosta = () => ({ naziv: '', razredi: [noviRazred()] });
 
@@ -915,6 +916,11 @@ function CjenovnikPoste() {
             <button type="button" className="ikona-dugme" aria-label="Obriši poštu" title="Obriši poštu"
               onClick={() => mijenjaj((x) => { x.splice(i, 1); return x.length ? x : [novaPosta()]; })}><I.Zatvori /></button>
           </div>
+          {s.razredi.every(r => !r.do_kg.trim() && !r.cijena_km.trim()) &&
+            <button type="button" className="dugme obrub malo" onClick={() => mijenjaj(x => {
+              x[i].razredi = preporuceniRazredi.map(kg => ({ do_kg: String(kg), cijena_km: '' }));
+              return x;
+            })}>Unesi preporučene razrede</button>}
           {s.razredi.map((r, j) => (
             <div key={j} className="razred">
               <span className="tiho">do</span>
@@ -968,7 +974,12 @@ function TezineTipova() {
   async function snimi() {
     setGreska('');
     try {
-      await api('/moj-otpad/tezine', { metoda: 'PUT', tijelo: { tezine: izmjene } });
+      // Server prihvata do 500 izmjena po zahtjevu.
+      const unosi = Object.entries(izmjene);
+      for (let i = 0; i < unosi.length; i += 500) {
+        const tezine = Object.fromEntries(unosi.slice(i, i + 500));
+        await api('/moj-otpad/tezine', { metoda: 'PUT', tijelo: { tezine } });
+      }
       obavijest('Težine snimljene'); ucitaj();
     } catch (e) { setGreska(e.message); }
   }
@@ -977,6 +988,12 @@ function TezineTipova() {
   const lista = podaci.tipovi.filter((t) =>
     (!f || t.naziv.toLowerCase().includes(f) || (t.kategorija || '').toLowerCase().includes(f)) &&
     (!samoMoji || t.dijelova > 0 || t.moja_kg != null));
+  const preporuke = lista.filter(t => vrijednost(t).trim() === '' && Number(t.standard_kg) > 0);
+  function unesiPreporuceno() {
+    const nove = { ...izmjene };
+    for (const t of preporuke) nove[t.id] = String(Number(t.standard_kg));
+    setIzmjene(nove);
+  }
   const grupe = lista.reduce((a, t) => { (a[t.kategorija || 'Ostalo'] ||= []).push(t); return a; }, {});
 
   return (
@@ -990,6 +1007,9 @@ function TezineTipova() {
         <input className="unos" style={{ flex: 1, minWidth: 160 }} placeholder="Traži tip, npr. letva" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <label className="cekiranje"><input type="checkbox" checked={samoMoji} onChange={(e) => setSamoMoji(e.target.checked)} />Samo tipovi koje imam</label>
       </div>
+      <button type="button" className="dugme obrub malo" onClick={unesiPreporuceno}
+        disabled={!preporuke.length}>Unesi preporučeno ({preporuke.length})</button>
+      <p className="tiho malo">Popunjava samo prazna polja prikazanih tipova.</p>
       {Object.entries(grupe).map(([g, tipovi]) => (
         <div key={g} className="grupa-tezina">
           <div className="grupa-tezina-naslov">{g}</div>
