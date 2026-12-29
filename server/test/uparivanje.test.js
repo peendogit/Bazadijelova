@@ -79,3 +79,34 @@ test('Sigurno prepoznato se potvrđuje samo, nesigurno ostaje u pregledu, ručno
   s = await stanje();
   assert.deepEqual(s.map(r=>[r.g,r.r]),[[1,false],[2,true],[null,false]]);
 });
+
+test('Dijelovi koji su već čekali u pregledu potvrde se kad je isti naziv sigurno uparen', async t => {
+  const db = new PGlite();
+  t.after(()=>db.close());
+  await db.exec(readFileSync(new URL('../db/schema.sql',import.meta.url),'utf8'));
+  await db.exec(`INSERT INTO otpadi(naziv,slug,odobren,stanje_potvrdjeno) VALUES ('A','a',true,now());
+    INSERT INTO marke(naziv,slug) VALUES ('Mercedes-Benz','mercedes-benz');
+    INSERT INTO modeli(marka_id,naziv,slug) VALUES(1,'ML','ml');
+    INSERT INTO generacije(model_id,naziv,slug,od_god,do_god,nazivi_izvora) VALUES
+      (1,'ML W164','w164',2005,2008,'{ML W164}'),(1,'ML W164 facelift','w164-fl',2008,2011,'{ML W164}');`);
+  const dio = (sifra,vozilo,vehicleId) => ({sifra,vehicleId,marka:'Mercedes',model:'ML W164',generacija:'ML W164',vozilo,
+    godiste:2000+Number(vozilo.match(/\((\d\d)/)[1]),naziv:'Far'});
+  const uvoz = rows => db.transaction(tx=>uveziDijelove(tx,1,rows,{izvor:'program',potpuno:true}));
+  // 1, 2, 3: isto vozilo; 4: facelift; 5: ručno ispravljeno vozilo
+  await uvoz([dio('1','ML W164 (05-08)','v-1'),dio('2','ML W164 (05-08)','v-1'),dio('3','ML W164 (05-08)','v-2'),
+    dio('4','ML W164 (08-11)','v-3'),dio('5','ML W164 (05-08)','v-4')]);
+  const radi = (kljuc,generacija,potvrda) => db.transaction(tx=>izmjena(tx,1,null,{kljuc,generacija,potvrda}));
+  const izvor = (await pregled(db,1)).stavke.find(r=>r.kljuc.includes('(05-08)'));
+  const v4 = (await pregled(db,1,izvor.kljuc)).stavke.find(v=>v.izvor_id==='v-4');
+  await radi(v4.kljuc,2,(await radi(v4.kljuc,2)).potvrda);
+  // Stanje kao na sajtu: ranije procijenjeni pa prodani ili zaostali dijelovi bez generacije.
+  await db.query(`UPDATE dijelovi SET generacija_id=NULL,sigurnost='srednja' WHERE vanjska_sifra IN ('2','3','4')`);
+  await db.query(`UPDATE dijelovi SET status='prodan',kolicina=0,uvoz_otisak=NULL WHERE vanjska_sifra IN ('2','3')`);
+  // Novi uvoz sadrži samo dijelove na stanju (1, 4, 5).
+  const rez = await uvoz([dio('1','ML W164 (05-08)','v-1'),dio('4','ML W164 (08-11)','v-3'),dio('5','ML W164 (05-08)','v-4')]);
+  const s = (await db.query(`SELECT vanjska_sifra s,generacija_id g,rucno_vozilo r FROM dijelovi ORDER BY vanjska_sifra`)).rows;
+  assert.deepEqual(s.map(r=>[r.s,r.g,r.r]),[['1',1,false],['2',1,false],['3',1,false],['4',2,false],['5',2,true]]);
+  assert.equal(rez.potvrdjeno,3);
+  const ml = (await pregled(db,1)).stavke.filter(r=>r.kljuc.includes('ML W164'));
+  assert.ok(ml.every(r=>r.trenutno.every(id=>id!==null)), 'u pregledu nema više neuparenih ML W164');
+});

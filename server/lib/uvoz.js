@@ -327,7 +327,22 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     rez.prodanih = rowCount;
   }
 
-  if (rez.novih || rez.azuriranih || rez.prodanih || dopuna.length) await osvjeziKatalogDonora(db,otpadId);
+  // Dijelovi koji nisu u ovom uvozu (prodani, stari) ostaju s ranijom procjenom, a nepromijenjeni
+  // dobiju samo novu sigurnost. Kad je isti naziv vozila s istim prijedlogom sigurno uparen,
+  // postavi generaciju i njima. Ručno ispravljeno se ne dira.
+  const { rowCount: potvrdjeno } = await db.query(
+    `UPDATE dijelovi d SET generacija_id=d.auto_gen, sigurnost='visoka', marka_id=coalesce(d.auto_marka,d.marka_id)
+     FROM (SELECT DISTINCT izvor_vozila, auto_gen, godiste FROM dijelovi
+       WHERE otpad_id=$1 AND sigurnost='visoka' AND NOT rucno_vozilo AND auto_gen IS NOT NULL) s
+     WHERE d.otpad_id=$1 AND d.generacija_id IS NULL AND NOT d.rucno_vozilo
+       AND d.izvor_vozila=s.izvor_vozila AND d.auto_gen=s.auto_gen AND d.godiste IS NOT DISTINCT FROM s.godiste
+       AND NOT EXISTS (SELECT 1 FROM pravila_vozila p WHERE p.otpad_id=d.otpad_id
+         AND p.kljuc IN (d.izvor_vozila, 'v:' || d.donor_id))`,
+    [otpadId]
+  );
+  rez.potvrdjeno = potvrdjeno;
+
+  if (rez.novih || rez.azuriranih || rez.prodanih || dopuna.length || potvrdjeno) await osvjeziKatalogDonora(db,otpadId);
   if (rez.preko_limita) rez.greske.unshift(`${rez.preko_limita} dijelova nije dodano: dostignut limit besplatnog paketa (${paket.limit}).`);
   rez.greske = rez.greske.slice(0, 50);
   await db.query(
