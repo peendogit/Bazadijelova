@@ -11,7 +11,7 @@
 .radionica summary { cursor:pointer; padding:8px 0; }
 @media(max-width:640px) {
   .rad-stavka { grid-template-columns: minmax(0,2fr) minmax(0,3fr) auto; }
-  .rad-stavka label:first-child { grid-column:1/-1; }
+  .rad-stavka > .bd-izbor { grid-column:1/-1; }
   .radionica .dugme { padding-inline:10px; }
 }
 .rad-brzo { background:var(--polje); border-radius:12px; padding:10px; }

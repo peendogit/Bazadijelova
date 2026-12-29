@@ -4,7 +4,7 @@ import { filterModela } from './indeksi-pretrage.js';
 import { VIDLJIV } from './zivo.js';
 import { cijena, ponuda } from './servis.js';
 import { normTip } from './javni-tipovi.js';
-import { normOem } from './util.js';
+import { kataloski } from '../../kataloski.mjs';
 
 const centi=n=>Math.round(Number(n)*100);
 
@@ -57,7 +57,7 @@ export function kombinacije(liste,tarife) {
 }
 
 export async function nabavka({vozilo,stavke},korisnik) {
-  const p=[stavke.map(s=>s.naziv),korisnik,stavke.map(s=>normOem(s.naziv))];
+  const p=[stavke.map(s=>s.naziv),korisnik,stavke.map(s=>kataloski(s.naziv))];
   const uslovi=["d.status='aktivan'","d.kolicina>0"];
   filterModela(vozilo,uslovi,p);
   // Jedan prolaz za cijelu listu. Ne šalji galerije, težine ili tuđe ponude.
@@ -72,16 +72,21 @@ export async function nabavka({vozilo,stavke},korisnik) {
     SELECT t.*,ARRAY(SELECT b.ime FROM imena a JOIN imena b USING(id) WHERE a.ime=t.pojam) sinonimi
     FROM trazeni t
   ), vozila AS MATERIALIZED (
-    SELECT d.id,d.otpad_id,${normTip("coalesce(nullif(d.spec->>'tip_izvora',''),d.naziv)")} tip,
-      regexp_split_to_array(${normTip('d.naziv')},'[^a-z0-9]+') rijeci,d.oem_norm
+    SELECT d.id,${normTip("coalesce(nullif(d.spec->>'tip_izvora',''),d.naziv)")} tip,
+      regexp_split_to_array(${normTip('d.naziv')},'[^a-z0-9]+') rijeci
     FROM dijelovi d JOIN otpadi o ON o.id=d.otpad_id AND ${VIDLJIV()}
     LEFT JOIN marke m ON m.id=d.marka_id LEFT JOIN generacije g ON g.id=d.generacija_id
-    LEFT JOIN modeli mo ON mo.id=g.model_id WHERE ${uslovi.join(' AND ')}
+    LEFT JOIN modeli mo ON mo.id=g.model_id WHERE EXISTS (SELECT 1 FROM trazeni WHERE oem='') AND ${uslovi.join(' AND ')}
   ), pogodak AS MATERIALIZED (
-    SELECT t.i,v.id FROM vozila v JOIN izbor t ON
+    SELECT t.i,v.id FROM vozila v JOIN izbor t ON t.oem='' AND (
       v.tip=t.pojam OR v.tip=ANY(t.sinonimi)
       OR (t.pojam ~ '[a-z0-9]' AND v.rijeci @> regexp_split_to_array(t.pojam,'[^a-z0-9]+'))
-      OR (length(t.oem)>=5 AND v.oem_norm=t.oem)
+    )
+    UNION ALL
+    SELECT t.i,d.id FROM trazeni t JOIN dijelovi d ON t.oem<>'' AND
+      (d.oem_norm=t.oem OR regexp_replace(upper(d.spec->>'drugi_oem'), '[^A-Z0-9]', '', 'g') COLLATE "C"=t.oem)
+    JOIN otpadi o ON o.id=d.otpad_id AND ${VIDLJIV()}
+    WHERE d.status='aktivan' AND d.kolicina>0
   ), rang AS (
     SELECT x.i,d.id,d.otpad_id,${cijena} iznos,
       count(*) OVER (PARTITION BY x.i)::int broj,

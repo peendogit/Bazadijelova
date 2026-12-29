@@ -1,3 +1,4 @@
+import { kataloski } from '../../../../kataloski.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { nazivVozila, upitModela } from '../../../../model.mjs';
@@ -5,9 +6,18 @@ import { api, qs } from '../../api.js';
 import Izbor, { lista, normalno } from '../../components/Izbor.jsx';
 
 export function Ponuda({vozilo,naziv}) {
-  if (!vozilo.trim() || !naziv.trim()) return null;
-  return <Link target="_blank" rel="noopener" to={'/dijelovi'+qs({model:vozilo.trim(),q:naziv.trim()})}
-    aria-label={'Pronađi '+naziv+' za '+vozilo}>Pronađi u ponudi ↗</Link>;
+  const oem=kataloski(naziv);
+  if (!naziv.trim() || (!oem && !vozilo.trim())) return null;
+  const filteri=oem ? {oem,tacno:'1'} : {model:vozilo.trim(),q:naziv.trim()};
+  return <Link target="_blank" rel="noopener" to={'/dijelovi'+qs(filteri)}
+    aria-label={oem?'Pronađi OEM '+oem:'Pronađi '+naziv+' za '+vozilo}>
+    {oem?'Pronađi po OEM broju':'Pronađi u ponudi'} ↗</Link>;
+}
+
+export function DioPopravke({naziv,broj,postavi}) {
+  return <Izbor naziv={'Dio '+broj+' · naziv ili OEM'} primjer="Naziv ili kataloški broj"
+    required maxLength={100} value={naziv} izbor={[]} oem={/\d/.test(naziv)}
+    promjena={(v,izabrano)=>postavi(izabrano && !kataloski(v)?'OEM '+v:v)}/>;
 }
 
 export function Model({value,promjena}) {

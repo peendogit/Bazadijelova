@@ -1,5 +1,5 @@
 import { obracun, prikaz } from './obracun.mjs';
-import { Model, BrziIzbor, Ponuda, Sabloni } from './IzborPopravke.jsx';
+import { Model, BrziIzbor, Ponuda, Sabloni, DioPopravke } from './IzborPopravke.jsx';
 import { useState } from 'react';
 import { useApp } from '../../store.jsx';
 
@@ -52,8 +52,7 @@ export default function Popravka({red,sacuvaj,nazad,radi}) {
         <BrziIzbor stavke={p.stavke} dodaj={naziv=>dodaj([naziv])}/>
       </>}
       {p.stavke.map((s,i)=><div className="rad-stavka" key={i}>
-        <label>Dio {i+1} · naziv ili OEM<input className="unos" required maxLength={100}
-          value={s.naziv} onChange={e=>izmijeni(i,{naziv:e.target.value})}/></label>
+        <DioPopravke broj={i+1} naziv={s.naziv} postavi={naziv=>izmijeni(i,{naziv})}/>
         <label>Kom.<input className="unos" type="number" min="1" max="999" required
           value={s.kom} onChange={e=>izmijeni(i,{kom:e.target.value})}/></label>
         <Novac naziv="Po komadu" v={s.cijena} postavi={cijena=>izmijeni(i,{cijena})}/>

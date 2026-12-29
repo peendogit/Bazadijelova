@@ -325,6 +325,18 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
     assert.equal(ponude.zajedno.broj,1);
     assert.equal(ponude.primaoci.length,2);
     assert.equal((await poziv(put+'?q=interno',k)).data.lista.length,1);
+    await db.exec(`INSERT INTO dijelovi(otpad_id,naziv,model_izvora,oem_norm,spec,cijena_km)
+      VALUES (1,'Prvi','Polo','5G1941005','{}',80),
+        (1,'Drugi','Passat',NULL,'{"drugi_oem":"5G1-941 005"}',90),
+        (1,'Treći','Golf','5G1941005A','{}',100),
+        (1,'Interni','Golf',NULL,'{"interna_sifra":"5G1941005"}',110);`);
+    const tacni=(await poziv('/dijelovi?oem=5G1-941.005&tacno=1',k)).data;
+    assert.deepEqual(tacni.dijelovi.map(d=>d.naziv).sort(),['Drugi','Prvi']);
+    const miks=(await poziv(put,k,{...podaci,stavke:[podaci.stavke[0],{naziv:'5G1 941 005',kom:1,cijena:''}]})).data;
+    const nalazi=(await poziv(put+'/'+miks.id+'/ponude?verzija=1',k)).data;
+    assert.deepEqual(nalazi.liste[0].map(d=>Number(d.cijena_km)),[10,20]);
+    assert.deepEqual(nalazi.liste[1].map(d=>d.naziv),['Prvi','Drugi']);
+    await poziv(put+'/'+miks.id,k,{verzija:1},'DELETE');
     const karton='/servis/radionica/karton/'+id;
     const nova=(await poziv(put,k,{...podaci,karton:id,km:'102000',marza:'15'})).data;
     await poziv(put,drugi,{...podaci,karton:id},'POST',404);

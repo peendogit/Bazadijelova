@@ -289,7 +289,10 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
     }
     uslovi.push('(' + opcije.join(' OR ') + ')');
   }
-  if (req.query.oem) dodaj('d.oem_norm LIKE ?', `%${normOem(req.query.oem)}%`);
+  if (req.query.oem && req.query.tacno==='1') {
+    const n=p.push(normOem(req.query.oem));
+    uslovi.push(`(d.oem_norm=$${n} OR ${drugiOem} COLLATE "C"=$${n})`);
+  } else if (req.query.oem) dodaj('d.oem_norm LIKE ?', `%${normOem(req.query.oem)}%`);
   const sadrzi = (kolona, vrijednost) => dodaj(`strpos(${bezKvacica(kolona)}, ?) > 0`, normalizuj(String(vrijednost).trim()));
   if (req.query.model) filterModela(req.query.model,uslovi,p);
   if (req.query.motor) sadrzi('d.motor', req.query.motor);

@@ -22,3 +22,13 @@ test('Prodajni iznos uključuje dodatak samo na dijelove i zasebno dostavu',()=>
   assert.equal(p.razlika,420);
   assert.deepEqual(p.stavke,[{naziv:'Far',kom:2,iznos:2520,poznato:true}]);
 });
+
+import { kataloski } from '../../kataloski.mjs';
+test('Prepoznavanje OEM broja u stavci popravke',()=>{
+  for(const naziv of ['5G1 941 005','5g1-941.005','OEM: 5G1941005'])
+    assert.equal(kataloski(naziv),'5G1941005');
+  assert.equal(kataloski('03L 903 023 Q'),'03L903023Q');
+  assert.equal(kataloski('OEM AB12'),'AB12');
+  assert.equal(kataloski('Prednji branik 2016'),'');
+  assert.equal(kataloski('Far H7'),'');
+});

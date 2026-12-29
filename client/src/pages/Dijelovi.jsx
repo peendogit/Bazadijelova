@@ -33,7 +33,7 @@ export function ListaDijelova({ fiksno = {}, nazivDonora }) {
   const [podaci, setPodaci] = useState(snimak?.podaci || null);
   const [greska, setGreska] = useState(false);
   const filteri = {
-    ...Object.fromEntries((fiksno.donor ? (mozeTraziti ? ['q'] : []) : [...polja,'godiste','sifra','internet_id','oem']).map(k => [k, sp.get(k) || ''])),
+    ...Object.fromEntries((fiksno.donor ? (mozeTraziti ? ['q'] : []) : [...polja,'godiste','sifra','internet_id','oem','tacno']).map(k => [k, sp.get(k) || ''])),
     sort: sp.get('sort') || 'novo', strana: sp.get('strana') || '1', ...fiksno,
   };
   const kljuc = qs(filteri);
