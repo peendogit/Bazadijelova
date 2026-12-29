@@ -960,6 +960,9 @@ function StranicaPosta() {
 
 function TezineTipova() {
   const { obavijest } = useApp();
+  const [snima, setSnima] = useState(false);
+  const [snimljeno, setSnimljeno] = useState(false);
+  const traka = useRef(null);
   const [podaci, setPodaci] = useState(null);
   const [izmjene, setIzmjene] = useState({});
   const [filter, setFilter] = useState('');
@@ -969,9 +972,18 @@ function TezineTipova() {
   useEffect(() => { ucitaj(); }, []);
   if (!podaci) return null;
 
+  if (snimljeno) return (
+    <div className="kartica kartica-tijelo nar-red" style={{ marginTop: 12 }}>
+      <strong role="status">✓ Težine su snimljene.</strong>
+      <button className="dugme obrub malo" disabled={snima} onClick={() => setSnimljeno(false)}>Uredi težine</button>
+    </div>
+  );
+
   const vrijednost = (t) => (t.id in izmjene ? izmjene[t.id] : t.moja_kg != null ? String(Number(t.moja_kg)) : '');
   const broj = Object.keys(izmjene).length;
   async function snimi() {
+    if (snima || !broj) return;
+    setSnima(true);
     setGreska('');
     try {
       // Server prihvata do 500 izmjena po zahtjevu.
@@ -980,8 +992,15 @@ function TezineTipova() {
         const tezine = Object.fromEntries(unosi.slice(i, i + 500));
         await api('/moj-otpad/tezine', { metoda: 'PUT', tijelo: { tezine } });
       }
-      obavijest('Težine snimljene'); ucitaj();
+      if (!traka.current) return;
+      setSnimljeno(true);
+      setFilter('');
+      setSamoMoji(false);
+      obavijest('Težine su snimljene.');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      await ucitaj();
     } catch (e) { setGreska(e.message); }
+    finally { setSnima(false); }
   }
 
   const f = filter.trim().toLowerCase();
@@ -1008,7 +1027,7 @@ function TezineTipova() {
         <label className="cekiranje"><input type="checkbox" checked={samoMoji} onChange={(e) => setSamoMoji(e.target.checked)} />Samo tipovi koje imam</label>
       </div>
       <button type="button" className="dugme obrub malo" onClick={unesiPreporuceno}
-        disabled={!preporuke.length}>Unesi preporučeno ({preporuke.length})</button>
+        disabled={snima || !preporuke.length}>Unesi preporučeno ({preporuke.length})</button>
       <p className="tiho malo">Popunjava samo prazna polja prikazanih tipova.</p>
       {Object.entries(grupe).map(([g, tipovi]) => (
         <div key={g} className="grupa-tezina">
@@ -1018,7 +1037,7 @@ function TezineTipova() {
             return (
               <div key={t.id} className={`tezina-red ${v !== '' ? 'moja' : ''}`}>
                 <span className="tezina-naziv">{t.naziv}{t.dijelova > 0 && <small> · {t.dijelova} kom</small>}</span>
-                <input className="unos" inputMode="decimal" value={v} placeholder={String(Number(t.standard_kg))}
+                <input className="unos" inputMode="decimal" disabled={snima} value={v} placeholder={String(Number(t.standard_kg))}
                   aria-label={`Težina: ${t.naziv}`}
                   onChange={(e) => setIzmjene({ ...izmjene, [t.id]: e.target.value })} />
                 <span className="tiho">kg</span>
@@ -1028,10 +1047,10 @@ function TezineTipova() {
         </div>
       ))}
       {!lista.length && <p className="tiho">Nema tipova za ovu pretragu.</p>}
-      {greska && <div className="greska">{greska}</div>}
-      <div className="snimi-traka">
-        <button className="dugme" onClick={snimi} disabled={!broj}>{broj ? `Snimi težine (${broj})` : 'Snimi težine'}</button>
-        {broj > 0 && <button className="dugme obrub" onClick={() => setIzmjene({})}>Poništi</button>}
+      <div ref={traka} className="snimi-traka" style={{ flexWrap: 'wrap' }}>
+        {greska && <div role="alert" className="greska" style={{width:'100%'}}>{greska}</div>}
+        <button className="dugme" onClick={snimi} disabled={snima || !broj}>{snima ? 'Snimam…' : broj ? `Snimi težine (${broj})` : 'Snimi težine'}</button>
+        {broj > 0 && <button className="dugme obrub" disabled={snima} onClick={() => setIzmjene({})}>Poništi</button>}
       </div>
     </div>
   );
