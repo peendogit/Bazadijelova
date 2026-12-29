@@ -55,8 +55,10 @@ export default function Dio() {
 
         <div>
           <div className="kartica kartica-tijelo">
-            <div className="tiho" style={{ textAlign: "right" }}>Internet ID <b style={{ color: "var(--plava-tamna)" }}>{internetId(d.id, d.otpad_id)}</b></div>
-            <h1 style={{ marginTop: 8, marginBottom: 2 }}>{d.naziv}</h1>
+            <div className="naslov-artikla">
+              <h1>{d.naziv}</h1>
+              <span className="tiho">Internet ID <b>{internetId(d.id, d.otpad_id)}</b></span>
+            </div>
             <div className="tiho">{[vozilo, d.godiste].filter(Boolean).join(' · ')}</div>
             <div className={`velika-cijena ${d.cijena_km>0?'':'na-upit'}`} style={{marginTop:12}}>
               {servis && dostupan && !(d.cijena_km>0) ? <CijenaServisa id={d.id} rez={rez} osvjezi={osvjezi}/> : cijenaDijela(d.cijena_km)}

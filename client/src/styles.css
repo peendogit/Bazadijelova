@@ -879,3 +879,8 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .nalog-prodavac { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .dobijena-cijena { color: #000; }
 .nalog-prodavac .kontakt-otpada { flex: none; margin: 0; }
+
+.naslov-artikla { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; margin-bottom: 4px; }
+.naslov-artikla h1 { margin: 0; overflow-wrap: anywhere; }
+.naslov-artikla > span { text-align: right; font-size: .8rem; line-height: 1.3; white-space: nowrap; }
+.naslov-artikla b { display: block; font-size: .95rem; color: var(--plava-tamna); }
