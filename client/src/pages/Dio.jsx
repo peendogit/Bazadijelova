@@ -98,11 +98,11 @@ export default function Dio() {
                 <div className="red-info"><I.Lokacija />{[o.adresa, o.grad].filter(Boolean).join(', ')}</div>
 
                 {!d.postarina?.length ? (
-                  <div className="red-info"><I.Kamion /><span>Dostava po dogovoru.{o.licno_preuzimanje ? ' Moguće lično preuzimanje.' : ''}</span></div>
+                  <div className="red-info"><I.Kamion /><span>Dostava po dogovoru.</span></div>
                 ) : (
                   <div className="red-info" style={{ alignItems: 'flex-start' }}><I.Kamion />
                     <div style={{ flex: 1 }}>
-                      <div>Poštarina{o.licno_preuzimanje ? ' · moguće lično preuzimanje' : ''}</div>
+                      <div>Poštarina</div>
                       {d.postarina.map((pp) => (
                         <div key={pp.id} className="traka malo" style={{ margin: 0 }}>
                           <span>{pp.naziv}</span><b>{pp.cijena_km === null ? 'po dogovoru' : cijena(pp.cijena_km)}</b>

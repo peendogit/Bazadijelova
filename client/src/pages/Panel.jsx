@@ -1017,14 +1017,13 @@ function PanelProfil({ profil, onSnimljeno }) {
   const [f, setF] = useState(() => Object.fromEntries(
     ['naziv', 'grad', 'postanski_broj', 'adresa', 'telefon', 'viber','whatsapp','jib','ponuda_dana','email', 'mapa_link', 'opis', 'dostava_info'].map((k) => [k, k === "mapa_link" ? lokacija(profil) : profil[k] ?? ""])
   ));
-  const [licno, setLicno] = useState(profil.licno_preuzimanje);
   const [greska, setGreska] = useState('');
   const p = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   async function snimi(e) {
     e.preventDefault(); setGreska('');
     try {
-      await api('/moj-otpad/profil', { metoda: 'PUT', tijelo: { ...f, licno_preuzimanje: licno } });
+      await api('/moj-otpad/profil', { metoda: 'PUT', tijelo: f });
       obavijest('Profil snimljen'); onSnimljeno();
     } catch (err) { setGreska(err.message); }
   }
@@ -1054,9 +1053,6 @@ function PanelProfil({ profil, onSnimljeno }) {
       <h3 style={{ marginTop: 20 }}>Dostava</h3>
       <label className="oznaka">Informacije o dostavi</label>
       <textarea className="unos" rows="2" value={f.dostava_info} onChange={p('dostava_info')} placeholder="npr. Šaljemo brzom poštom, isporuka 1-2 dana. Krupni dijelovi po dogovoru." />
-      <label className="cekiranje" style={{ marginTop: 10 }}>
-        <input type="checkbox" checked={!!licno} onChange={(e) => setLicno(e.target.checked)} />Moguće lično preuzimanje
-      </label>
       {greska && <div className="greska">{greska}</div>}
       <button className="dugme" style={{ marginTop: 14 }}>Snimi</button>
     </form>

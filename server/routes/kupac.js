@@ -30,7 +30,7 @@ function stavkeZaPregled(stavke) {
 
 r.post('/servis/cijene',servis,asyncH(async(req,res)=>{
   const ids=stavkeZaPregled(req.body?.stavke);
-  const {rows}=await q(`SELECT d.id,d.otpad_id,o.licno_preuzimanje,${cijena} cijena,
+  const {rows}=await q(`SELECT d.id,d.otpad_id,${cijena} cijena,
     CASE WHEN COALESCE(d.cijena_km,0)<=0 THEN u.vrijedi_do END vrijedi_do,
     u.status='novi' ceka FROM dijelovi d JOIN otpadi o ON d.otpad_id=o.id AND ${VIDLJIV()}
     ${ponuda} WHERE d.id=ANY($1) AND d.kolicina>0 AND d.status='aktivan'`,[ids,req.korisnik.id]);
@@ -109,7 +109,7 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
 
   const rezultat = await transakcija(async (db) => {
     const { rows: dijelovi } = await db.query(
-      `SELECT d.id, d.naziv, d.oem, ${cijena} cijena_km, d.otpad_id, o.naziv otpad,o.licno_preuzimanje,
+      `SELECT d.id, d.naziv, d.oem, ${cijena} cijena_km, d.otpad_id, o.naziv otpad,
               d.marka_id, d.generacija_id, d.kategorija_id, d.tip_id, d.oem_norm
        FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
        ${ponuda}
@@ -120,7 +120,6 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
     }
     for (const d of dijelovi) provjeriProdavca(req.korisnik, d.otpad_id);
     if (new Set(dijelovi.map(d=>d.otpad_id)).size!==1) odbij('Pošaljite svaku korpu zasebno.',400);
-    if (nacinP==='licno' && !dijelovi[0].licno_preuzimanje) odbij('Lično preuzimanje nije dostupno.');
     if (dijelovi.some(d=>!(d.cijena_km>0) || Number(req.body.cijene?.[d.id])!==Number(d.cijena_km)))
       odbij('Cijena je promijenjena ili istekla. Provjerite korpu.');
     const poOtpadu = new Map();

@@ -423,7 +423,7 @@ r.get('/dijelovi/:id', opcionalno, asyncH(async (req, res) => {
            json_build_object('id', o.id, 'naziv', o.naziv, 'slug', o.slug, 'grad', o.grad, 'adresa', o.adresa,
              'telefon', o.telefon, 'viber',o.viber,'whatsapp',o.whatsapp,'email', o.email, 'mapa_link', o.mapa_link, 'lat', o.lat, 'lng', o.lng, 'opis', o.opis,
              'dostava_info', o.dostava_info,
-             'licno_preuzimanje', o.licno_preuzimanje, 'stanje_potvrdjeno', o.stanje_potvrdjeno, 'ocjene', (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id)) otpad_info
+             'stanje_potvrdjeno', o.stanje_potvrdjeno, 'ocjene', (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id)) otpad_info
     ${SPOJEVI} WHERE d.id = $1`, [int(req.params.id)]);
   if (!dio) return res.status(404).json({ greska: 'Dio nije pronađen.' });
   const stari = izOpisa(dio.opis);
@@ -478,7 +478,7 @@ r.get('/otpadi', asyncH(async (_req, res) => {
 r.get('/otpadi/:slug', asyncH(async (req, res) => {
   const { rows: [o] } = await q(`
     SELECT o.id, o.naziv, o.slug, o.grad, o.adresa, o.telefon, o.viber, o.whatsapp, o.email, o.mapa_link, o.lat, o.lng, o.opis,
-           o.dostava_info, o.licno_preuzimanje, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
+           o.dostava_info, (SELECT json_build_object('prosjek', ROUND(AVG(oc.ocjena)::numeric, 1), 'broj', COUNT(*)) FROM ocjene oc WHERE oc.otpad_id = o.id) ocjene,
       o.stanje_potvrdjeno, ${SAMO_ZIVI() ? ZIV('o') : 'TRUE'} AS ziv,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND ${AKTIVAN}) broj
     FROM otpadi o WHERE o.slug = $1 AND o.odobren`, [req.params.slug]);

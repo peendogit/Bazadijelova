@@ -11,7 +11,7 @@ function KorpaOtpada({lista,rez,osvjezi,gotovo}) {
   const otpad=lista[0].otpad_id;
   const ids=lista.map(d=>d.id);
   const kljuc=ids.join(',');
-  const [licno,L]=useState(false);
+  const [preuzimanje,L]=useState(false);
   const [kurir,K]=useState('');
   const [posta,P]=useState(null);
   const [greska,E]=useState('');
@@ -28,8 +28,6 @@ function KorpaOtpada({lista,rez,osvjezi,gotovo}) {
   const p=posta?.kljuc===kljuc && posta.p;
   const opcije=p?.opcije||[];
   const izbor=opcije.find(x=>String(x.id)===kurir)||opcije[0];
-  const mozeLicno=rez?.stavke?.[ids[0]]?.licno_preuzimanje;
-  const preuzimanje=licno && mozeLicno;
   const dostava=preuzimanje ? 0 : !p || p.nepoznato ? null : izbor?.cijena_km ?? null;
   const cijene=rez?.stavke||{};
   const spremna=ids.every(id=>{
@@ -58,7 +56,7 @@ function KorpaOtpada({lista,rez,osvjezi,gotovo}) {
     </div>)}
     <div className="b2b-polja">
       <label>Preuzimanje<select className="unos" value={preuzimanje?'licno':'dostava'} onChange={e=>L(e.target.value==='licno')}>
-        <option value="dostava">Brza pošta</option>{mozeLicno && <option value="licno">Lično preuzimanje</option>}
+        <option value="dostava">Brza pošta</option><option value="licno">Lično preuzimanje</option>
       </select></label>
       {!preuzimanje && opcije.length>0 && <label>Kurir<select className="unos" value={izbor.id} onChange={e=>K(e.target.value)}>
         {opcije.map(x=><option key={x.id} value={x.id}>{x.naziv} · {x.cijena_km==null?'Po dogovoru':cijena(x.cijena_km)}</option>)}

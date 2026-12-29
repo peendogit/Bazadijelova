@@ -270,11 +270,11 @@ r.put('/profil', asyncH(async (req, res) => {
   const { rows: [o] } = await q(
     `UPDATE otpadi SET naziv = COALESCE($2, naziv), grad = $3, adresa = $4, telefon = $5, email = $6,
        mapa_link = COALESCE($7, mapa_link), opis = $8, dostava_info = $9,
-       licno_preuzimanje = COALESCE($10, licno_preuzimanje), viber=$11, whatsapp=$12, ponuda_dana=COALESCE($13,ponuda_dana), jib=COALESCE($14,jib), postanski_broj=COALESCE($15,postanski_broj)
+       viber=$10, whatsapp=$11, ponuda_dana=COALESCE($12,ponuda_dana), jib=COALESCE($13,jib), postanski_broj=COALESCE($14,postanski_broj)
      WHERE id = $1 RETURNING *`,
     [otpadId(req), b.naziv || null, b.grad || null, b.adresa || null, b.telefon || null, b.email || null,
      b.mapa_link == null ? null : mapaLink(mapa) || "", b.opis || null, b.dostava_info || null,
-     typeof b.licno_preuzimanje === 'boolean' ? b.licno_preuzimanje : null,b.viber||null,b.whatsapp||null,dana,jib||null,postanskiBroj(b.postanski_broj)]
+     b.viber||null,b.whatsapp||null,dana,jib||null,postanskiBroj(b.postanski_broj)]
   );
   res.json(o);
 }));
