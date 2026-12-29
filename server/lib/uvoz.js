@@ -10,7 +10,7 @@ import crypto from 'crypto';
 import { slugify, normOem } from './util.js';
 import { stanjePaketa } from './paket.js';
 import { ucitajTipove, nadjiTip } from './tipovi.js';
-import { nadjiMarku as nadjiMarkuUKatalogu, indeksNaziva, nadjiPoNazivuIzvora } from './generacije.js';
+import { nadjiMarku as nadjiMarkuUKatalogu, indeksNaziva, nadjiPoNazivuIzvora, kandidatiPoNazivu, godineSeSlazu } from './generacije.js';
 
 // Prihvata različite nazive kolona
 const ALIASI = {
@@ -241,10 +241,12 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     const autoGen = nadjiGeneraciju(kat, marka?.id, r);
     const g = generacije.get(autoGen);
     const slug = slugify(r.marka || '');
+    const poNazivu = g && nadjiPoNazivuIzvora(kat.nazivi,marka.id,r) === autoGen;
+    // Godine: godište unutar generacije, ili naziv iz programa s rasponom koji se razlikuje najviše godinu.
     const pouzdano = g && (ALIJASI_MARKI[slug] || slug) === marka.slug &&
-      (!r.godiste || (+r.godiste >= (g.od_god || 0) && +r.godiste <= (g.do_god || 9999))) &&
-      (nadjiPoNazivuIzvora(kat.nazivi,marka.id,r) === autoGen ||
-       [g.naziv,g.kod].some(x => x && slugify(x) === slugify(r.generacija || r.model || '')));
+      (poNazivu || [g.naziv,g.kod].some(x => x && slugify(x) === slugify(r.generacija || r.model || ''))) &&
+      ((!r.godiste || (+r.godiste >= (g.od_god || 0) && +r.godiste <= (g.do_god || 9999))) ||
+       (poNazivu && godineSeSlazu(g, kandidatiPoNazivu(kat.nazivi,marka.id,r), r)));
     const sigurnost = autoGen ? (pouzdano ? 'visoka' : 'srednja') : 'niska';
     const izbor = generacije.get(mapa.get('v:' + donor) ?? mapa.get(izvorVozila));
     const genId = izbor?.id ?? (pouzdano ? autoGen : null);

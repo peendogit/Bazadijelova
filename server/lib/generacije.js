@@ -124,6 +124,34 @@ export function nadjiPoNazivuIzvora(indeks, markaId, r) {
   return undefined;
 }
 
+// Generacije kataloga koje nose naziv iz programa (prvi naziv koji postoji), ili null
+export function kandidatiPoNazivu(indeks, markaId, r) {
+  if (!markaId || !indeks) return null;
+  for (const n of [r.model, r.generacija].filter(Boolean)) {
+    const kandidati = indeks.get(kljuc(markaId, n));
+    if (kandidati) return kandidati;
+  }
+  return null;
+}
+
+// Godine programa i kataloga se razlikuju za najviše godinu na oba kraja
+// (program "CX-5 (11-15)", katalog "CX-5 KE" 2012–2014: isto vozilo).
+const blizu = (g, raspon) => Math.abs(raspon.od - (g.od_god ?? 0)) <= 1
+  && Math.abs((raspon.do ?? danas()) - (g.do_god ?? danas())) <= 1;
+
+// Sigurno uparivanje bez ručne potvrde. Program je poslao naziv koji katalog zna za tu marku,
+// a izabrana generacija je jedina kandidatkinja čije se godine slažu s rasponom vozila
+// (do godinu razlike na početku i na kraju). Godište dijela, ako postoji, ne smije biti
+// više od godinu van generacije. Sve ostalo ide u pregled uparivanja.
+export function godineSeSlazu(g, kandidati, r) {
+  if (!g || !kandidati?.includes(g)) return false;
+  const raspon = rasponIzVozila(r.vozilo);
+  if (!raspon || !blizu(g, raspon)) return false;
+  if (kandidati.filter((k) => blizu(k, raspon)).length !== 1) return false;
+  const godina = Number.parseInt(r.godiste, 10);
+  return !Number.isFinite(godina) || (godina >= (g.od_god ?? 0) - 1 && godina <= (g.do_god ?? KRAJ) + 1);
+}
+
 // Ključ generacije iz kataloga po modelu i nazivu
 export const kljucGeneracije = (model, naziv) => `${slugify(model)}|${slugify(naziv)}`;
 

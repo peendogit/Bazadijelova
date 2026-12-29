@@ -155,6 +155,7 @@ nakon prodaje posljednjeg dijela.
 U panelu otpada otvori Uparivanje vozila. U administraciji prvo izaberi otpad.
 Nakon uvoza redovi prikazuju izvorni naziv, trenutni izbor i sigurnost prepoznavanja.
 Visoka sigurnost automatski povezuje generaciju. Ostali nazivi idu na pregled.
+Visoka je kad marka i naziv iz programa odgovaraju generaciji, a godište je unutar nje. Kad program šalje raspon (npr. `CX-5 (11-15)`) koji se od kataloga (2012–2014) razlikuje najviše godinu na početku i na kraju, i nijedna druga generacija tog naziva nije tako blizu, i to je visoka. Veća razlika, nejasan naziv ili dvije moguće generacije ostaju na pregledu. Ručna pravila uvijek imaju prednost.
 Pravilo za naziv obuhvata postojeće i buduće dijelove tog otpada. Izbor Vozila
 otvara pojedinačne izuzetke. Izuzetak važi za sve dijelove vozila i ima prednost.
 Prije potvrde provjeri broj vozila i dijelova. Uklanjanje izuzetka vraća pravilo

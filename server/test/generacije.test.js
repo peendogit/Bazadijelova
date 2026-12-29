@@ -5,6 +5,7 @@ import { KATALOG } from '../db/katalog-podaci.js';
 import { slugify } from '../lib/util.js';
 import {
   nadjiMarku, rasponIzVozila, izaberiPoGodinama, indeksNaziva, nadjiPoNazivuIzvora, slugGeneracije,
+  kandidatiPoNazivu, godineSeSlazu,
 } from '../lib/generacije.js';
 import { ucitajListu, uskladiGeneracije } from '../lib/katalog-generacija.js';
 
@@ -246,4 +247,40 @@ test('Ručne izmjene iz admina: seed ih ne gazi, a obrisano ne vraća', async ()
   sad.rucno = false;
   await uskladiGeneracije(db, lista);
   assert.equal(db.t.generacije.find((g) => g.id === g7.id).naziv, 'Golf VII');
+});
+
+test('Sigurno uparivanje: godine programa i kataloga razlikuju se najviše godinu', () => {
+  const g = (id, naziv, od, doG, nazivi) => ({ id, naziv, od_god: od, do_god: doG, marka_id: 1, nazivi_izvora: nazivi });
+  const ke = g(1, 'CX-5 KE', 2012, 2014, ['CX-5']);
+  const kefl = g(2, 'CX-5 KE facelift', 2015, 2017, ['CX-5']);
+  const kf = g(3, 'CX-5 KF', 2017, null, ['CX-5']);
+  const sp4 = g(4, 'Sportage IV', 2016, 2019, ['Sportage']);
+  const sp4fl = g(5, 'Sportage IV facelift', 2019, 2021, ['Sportage']);
+  const civ9 = g(6, 'Civic IX', 2012, 2017, ['Civic']);
+  const civ10 = g(7, 'Civic X', 2017, 2020, ['Civic']);
+  const idx = indeksNaziva([ke, kefl, kf, sp4, sp4fl, civ9, civ10]);
+  const provjeri = (r) => {
+    const id = nadjiPoNazivuIzvora(idx, 1, r);
+    const gen = [ke, kefl, kf, sp4, sp4fl, civ9, civ10].find((x) => x.id === id);
+    return gen && godineSeSlazu(gen, kandidatiPoNazivu(idx, 1, r), r) ? gen.naziv : null;
+  };
+  // program kasni ili žuri godinu na oba kraja: isto vozilo
+  assert.equal(provjeri({ model: 'CX-5', vozilo: 'CX-5 (11-15)', godiste: 2011 }), 'CX-5 KE');
+  assert.equal(provjeri({ model: 'Sportage', vozilo: 'Sportage (15-18)', godiste: 2015 }), 'Sportage IV');
+  assert.equal(provjeri({ model: 'Sportage', vozilo: 'Sportage (18-21)', godiste: 2018 }), 'Sportage IV facelift');
+  // "do danas" s obje strane
+  assert.equal(provjeri({ model: 'CX-5', vozilo: 'CX-5 (17-)', godiste: 2017 }), 'CX-5 KF');
+  // dvije godine razlike: ostaje u pregledu
+  assert.equal(provjeri({ model: 'Civic', vozilo: 'Civic (15-20)', godiste: 2015 }), null);
+  // stvarno godište dijela daleko van generacije: ostaje u pregledu
+  assert.equal(provjeri({ model: 'CX-5', vozilo: 'CX-5 (11-15)', godiste: 2009 }), null);
+  // bez raspona u nazivu vozila nema tolerancije
+  assert.equal(godineSeSlazu(ke, [ke, kefl, kf], { model: 'CX-5', godiste: 2011 }), false);
+  // generacija koja nije među kandidatima naziva
+  assert.equal(godineSeSlazu(civ10, [ke], { vozilo: 'CX-5 (17-20)' }), false);
+  // dvije generacije u toleranciji: ne odlučuj
+  const a = g(8, 'A', 2012, 2014, ['X']), b = g(9, 'B', 2013, 2015, ['X']);
+  assert.equal(godineSeSlazu(a, [a, b], { vozilo: 'X (13-14)' }), false);
+  // nepoznat naziv iz programa
+  assert.equal(kandidatiPoNazivu(idx, 1, { model: 'Golf 7' }), null);
 });
