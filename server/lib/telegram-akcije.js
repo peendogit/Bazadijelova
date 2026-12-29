@@ -13,10 +13,11 @@ export async function telegramAkcija(db,chat,akcija,id,tekst) {
   const {rows:[o]}=await db.query(`SELECT o.id, x.status FROM otpadi o JOIN ${tabela} x ON x.otpad_id=o.id
     WHERE x.id=$1 AND o.telegram_chat_id=$2 AND o.odobren FOR SHARE OF o`,[id,chat]);
   if (!o) odbij('Nalog nije povezan s ovim otpadom.',403);
+  const dopuna = akcija === 'broj' && ['poslana','zavrsena'].includes(o.status);
   const pitanja={cijena:'Cijena u KM',otkazana:'Razlog odbijanja',broj:'Broj pošiljke'};
   if (pitanja[akcija] && tekst===undefined) {
     const potreban={cijena:'novi',otkazana:'nova',broj:'potvrdjena'};
-    if (o.status!==potreban[akcija]) odbij('Već obrađeno. Provjerite panel.');
+    if (!dopuna && o.status!==potreban[akcija]) odbij('Već obrađeno. Provjerite panel.');
     if (akcija==="cijena") {
       const {rows:[u]}=await db.query(`SELECT ${prijedlog} AS iznos FROM upiti u WHERE u.id=$1 AND u.otpad_id=$2`,[id,o.id]);
       if (u?.iznos) pitanja.cijena+=" (posljednja ponuda "+u.iznos+" KM)";
@@ -29,6 +30,10 @@ export async function telegramAkcija(db,chat,akcija,id,tekst) {
   }
   if (!['potvrdjena','otkazana','poslana','broj'].includes(akcija)) odbij('Nepoznata radnja.');
   if (akcija==='otkazana' && o.status!=='nova') odbij('Narudžba je već obrađena.');
+  if (dopuna) {
+    await obradiNarudzbu(db,id,o.id,{status:'broj',posiljka:tekst});
+    return {text:'Broj pošiljke je upisan za narudžbu #'+id+'.'};
+  }
   const status=akcija==='broj'?'poslana':akcija;
   const n=await obradiNarudzbu(db,id,o.id,{status,razlog:tekst,posiljka:tekst},null,akcija==='otkazana'?'nova':undefined);
   const naziv={potvrdjena:'potvrđena',poslana:'poslata',otkazana:'odbijena'};

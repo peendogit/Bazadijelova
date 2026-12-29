@@ -60,6 +60,14 @@ export async function obradiNarudzbu(db,id,otpad,{status,razlog,posiljka,postari
   if (!n || (servis!==null && (n.korisnik_id!==servis || status!=='otkazana' || postarina!==undefined)))
     odbij('Narudžba nije dostupna.',404);
   if (ocekivaniStatus && n.status!==ocekivaniStatus) odbij('Status se već promijenio. Osvježite narudžbu.');
+  if (status === 'broj') {
+    if (n.nacin !== 'dostava' || !['poslana','zavrsena'].includes(n.status))
+      odbij('Broj se može dopisati samo za poslatu pošiljku.');
+    if (n.posiljka?.trim()) odbij('Broj pošiljke je već upisan.');
+    const broj = typeof posiljka === 'string' && posiljka.trim();
+    if (!broj || broj.length > 100) odbij('Unesite broj pošiljke do 100 znakova.',400);
+    return (await db.query('UPDATE narudzbe SET posiljka=$2 WHERE id=$1 RETURNING *',[id,broj])).rows[0];
+  }
   if (postarina!==undefined) {
     if (!n.dostava_po_dogovoru || n.status==='otkazana') odbij('Nije moguće dopisati poštarinu.');
     return (await db.query('UPDATE narudzbe SET naknadna_dostava=$2 WHERE id=$1 RETURNING *',[id,iznos(postarina,true)])).rows[0];

@@ -372,6 +372,35 @@ function PanelDijelovi({ onPromjena }) {
 
 // ---------- Narudžbe ----------
 
+function BrojPosiljke({ n, osvjezi }) {
+  const [unos, postavi] = useState(null);
+  const [radi, cekaj] = useState(false);
+  const [greska, prijavi] = useState('');
+  if (n.posiljka) return <div className="info">Broj pošiljke · <b>{n.posiljka}</b></div>;
+  if (n.nacin !== 'dostava' || !['poslana', 'zavrsena'].includes(n.status)) return null;
+  if (unos === null) return <button className="dugme obrub malo" onClick={() => postavi('')}>Dodaj broj pošiljke</button>;
+  async function snimi(e) {
+    e.preventDefault();
+    if (radi || !unos.trim()) return;
+    cekaj(true);
+    prijavi('');
+    try {
+      await api(`/moj-otpad/narudzbe/${n.id}`, { metoda: 'PUT',
+        tijelo: { status: 'broj', prethodni: n.status, posiljka: unos.trim() } });
+      await osvjezi();
+    } catch (err) { prijavi(err.message); }
+    finally { cekaj(false); }
+  }
+  return <form className="info upit-unos" onSubmit={snimi}>
+    <label>Broj pošiljke<input className="unos" autoFocus maxLength={100} value={unos}
+      disabled={radi} onChange={e => postavi(e.target.value)} /></label>
+    <button className="dugme malo" disabled={radi || !unos.trim()}>Sačuvaj</button>
+    <button type="button" className="dugme obrub malo" disabled={radi}
+      onClick={() => { postavi(null); prijavi(''); }}>Odustani</button>
+    {greska && <span role="alert">{greska}</span>}
+  </form>;
+}
+
 function PanelNarudzbe({ onPromjena }) {
   const { snimak, zapamti } = usePovratak();
   function zapamtiStavku(e) {
@@ -410,7 +439,7 @@ function PanelNarudzbe({ onPromjena }) {
       tijelo.razlog=prompt('Razlog otkazivanja (obavezno)');
       if(!tijelo.razlog?.trim()) return;
     }
-    if(s==='poslana'){
+    if(s==='poslana' && n.nacin==='dostava'){
       tijelo.posiljka=prompt('Broj pošiljke (nije obavezno)','');
       if(tijelo.posiljka===null) return;
     }
@@ -488,7 +517,8 @@ function PanelNarudzbe({ onPromjena }) {
                 {n.status==='potvrdjena' && <button className="dugme malo" onClick={()=>status(n,'poslana')}>Označi kao poslato</button>}
                 {['nova','potvrdjena'].includes(n.status) && <button className="dugme opasno malo" onClick={()=>status(n,'otkazana')}>{n.status==='nova'?'Odbij':'Otkaži'}</button>}
                 {n.dostava_po_dogovoru && n.status!=='otkazana' && <button className="dugme obrub malo" onClick={()=>status(n,'postarina')}>Poštarina {n.naknadna_dostava!=null && cijena(n.naknadna_dostava)}</button>}
-                {n.razlog && <p>{n.razlog}</p>}{n.posiljka && <p>Pošiljka {n.posiljka}</p>}
+                {n.razlog && <p>{n.razlog}</p>}
+                <BrojPosiljke n={n} osvjezi={ucitaj} />
               </div>
             </div>
           </details>
@@ -512,38 +542,41 @@ function PanelUpiti({ onPromjena }) {
   if (!lista) return <Ucitavanje />;
   return (
     <div className="kartica kartica-tijelo">
+      <h2>Upiti</h2>
       {!lista.length && <p className="tiho">Još nema upita.</p>}
-      <div className="lista-stavki">
+      <div className="panel-upiti">
         {lista.map((u) => (
-          <div key={u.id}>
-            <div className="traka" style={{ marginBottom: 4 }}>
-              <b>{u.ime}{u.dio && <> · {u.dio_id ? <Link className="naruceni-dio" to={`/dio/${u.dio_id}`}>{u.dio}</Link> : u.dio}</>}</b>
-              <span className={`status status-${u.status}`}>{u.status}</span>
+          <article key={u.id}>
+            <div className="nar-red">
+              <strong>{u.dio && u.dio_id ? <Link className="naruceni-dio" to={`/dio/${u.dio_id}`}>{u.dio}</Link> : u.dio || 'Opšti upit'}</strong>
+              <span className={`status status-${u.status}`}>{{novi:'Novi', odgovoren:'Odgovoreno', zatvoren:'Zatvoreno'}[u.status]}</span>
             </div>
-            <div className="malo">
-              {u.telefon && <a href={`tel:${u.telefon}`}>{u.telefon}</a>}{u.telefon && u.email ? ' · ' : ''}
-              {u.email && <a href={`mailto:${u.email}`}>{u.email}</a>}
-              <span className="tiho"> · {prikaziDatum(u.kreiran, 'sekunde')}</span>
+            <div className="nar-red malo">
+              <span>{u.ime}{u.telefon && <> · <a href={`tel:${u.telefon}`}>{u.telefon}</a></>}</span>
+              <span className="tiho">{prikaziDatum(u.kreiran, true)}</span>
             </div>
-            <p style={{ margin: '6px 0' }}>{u.poruka}</p>
-            {u.odgovor && <div className="info"><b>Vaš odgovor:</b> {u.odgovor}</div>}
-            {u.ponuda_km && <b>{u.ponuda_km} KM · do {prikaziDatum(u.vrijedi_do, 'sekunde')}</b>}
-            {u.za_cijenu && u.status==='novi' && <div className="akcije">
+            {u.poruka && <p>{u.poruka}</p>}
+            {u.odgovor && <div className="info upit-odgovor"><b>Vaš odgovor</b><div>{u.odgovor}</div></div>}
+            {u.ponuda_km != null && <div className="info upit-odgovor nar-red">
+              <strong>{u.ponuda_km} KM</strong>
+              <span>{Date.parse(u.vrijedi_do) > Date.now() ? 'Važi do ' + prikaziDatum(u.vrijedi_do, true) : 'Ponuda je istekla'}</span>
+            </div>}
+            {u.za_cijenu && u.status==='novi' && <div className="info upit-unos">
               {u.prijedlog && <button className="dugme obrub malo" onClick={()=>setOdgovori({...odgovori,[u.id]:u.prijedlog})}>Predloži cijenu · {u.prijedlog} KM</button>}
-              <input className="unos" inputMode="decimal" placeholder="Cijena u KM" value={odgovori[u.id]||''} onChange={e=>setOdgovori({...odgovori,[u.id]:e.target.value})}/>
+              <input aria-label="Cijena u KM" className="unos" inputMode="decimal" placeholder="Cijena u KM" value={odgovori[u.id]||''} onChange={e=>setOdgovori({...odgovori,[u.id]:e.target.value})}/>
               <button className="dugme malo" disabled={!odgovori[u.id]} onClick={()=>snimi(u)}>Pošalji cijenu</button>
             </div>}
             {!u.za_cijenu && u.status === 'novi' && (
-              <>
-                <textarea className="unos" rows="2" placeholder="Odgovor (kupac ga vidi u svom nalogu; ili ga nazovite)"
+              <div className="info upit-unos">
+                <textarea className="unos" rows="2" placeholder="Napišite odgovor kupcu"
                   value={odgovori[u.id] || ''} onChange={(e) => setOdgovori({ ...odgovori, [u.id]: e.target.value })} />
-                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <button className="dugme malo" disabled={!odgovori[u.id]} onClick={() => snimi(u, 'odgovoren')}>Odgovori</button>
                   <button className="dugme obrub malo" onClick={() => snimi(u, 'zatvoren')}>Riješeno telefonom</button>
                 </div>
-              </>
+              </div>
             )}
-          </div>
+          </article>
         ))}
       </div>
     </div>

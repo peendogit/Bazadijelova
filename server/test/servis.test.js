@@ -131,7 +131,12 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal(await brojNovih(),0);
   await put({status:'potvrdjena'},409);
   await put({postarina:12});
-  await tg('123','broj',n.id,'ABC');
+  await put({status:'broj',posiljka:'ABC'},409);
+  await tg('123','poslana',n.id);
+  await put({status:'broj',posiljka:' '},400);
+  await assert.rejects(tg('456','broj',n.id,'ABC'));
+  await put({status:'broj',posiljka:' ABC ',prethodni:'poslana'});
+  await put({status:'broj',posiljka:'DEF'},409);
   const red=(await poziv('/moje-narudzbe',k)).data[0];
   assert.equal(red.status,'poslana');
   assert.equal(red.posiljka,'ABC');
@@ -155,6 +160,12 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await assert.rejects(tg('123','potvrdjena',treca.id));
   assert.equal((await poziv('/moje-narudzbe',k)).data.find(x=>x.id===treca.id).razlog,'Oštećeno');
 
+  const cetvrta=await naruci();
+  await tg('123','potvrdjena',cetvrta.id);
+  await tg('123','poslana',cetvrta.id);
+  assert.match((await tg('123','broj',cetvrta.id)).text,/Broj pošiljke/);
+  await tg('123','broj',cetvrta.id,'0009');
+  assert.equal((await primljene()).find(x=>x.id===cetvrta.id).posiljka,'0009');
   await db.exec("UPDATE dijelovi SET cijena_km=0 WHERE id=3");
   await poziv('/servis/cijena',o,{dio_id:3});
   const [upit]=(await poziv('/moji-upiti',o)).data;
