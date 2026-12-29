@@ -924,3 +924,11 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 @media(max-width: 900px) {
   .servis-tabovi.prosireni { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
+
+.nalog-kartica > .nar-red:has(.kontakt-naloga) { position:relative; padding-right:52px; min-height:55px; }
+.nalog-kartica .kontakt-naloga { position:absolute; right:0; top:0; min-width:0; width:44px; }
+.kontakt-naloga > button.dugme { width:44px; height:44px; padding:0; }
+.kontakt-naloga .kanali { left:auto; right:0; width:min(258px,100vw - 84px); }
+.nalog-kartica .kontakt-naloga .kanali .kontakt-otpada a { flex-direction:column; height:58px; font-size:12px; }
+.dio-dogovor { flex-wrap:wrap; }
+.dio-dogovor span { flex:1; min-width:90px; }

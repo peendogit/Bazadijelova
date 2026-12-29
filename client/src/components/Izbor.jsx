@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 export const normalno = s => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g,'dj');
 export const lista = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'bs',{numeric:true}));
 
-export default function Izbor({ naziv, primjer, value, izbor, promjena, ponistiv = false, oem = false, filtrirano = false, samoIzbor = false, normalizuj = normalno }) {
+export default function Izbor({ naziv, primjer, value, izbor, promjena, ponistiv = false, oem = false, filtrirano = false, samoIzbor = false, normalizuj = normalno, required, maxLength }) {
   const id = useId();
   const [otvoren, otvori] = useState(false);
   const [indeks, oznaci] = useState(-1);
@@ -43,7 +43,7 @@ export default function Izbor({ naziv, primjer, value, izbor, promjena, ponistiv
   return <div className="bd-izbor">
     <label htmlFor={id+'-unos'}>{naziv}</label>
     <div className={ponistiv ? 'bd-ponistiv' : undefined}>
-      <input id={id+'-unos'} className="unos" type="search" placeholder={primjer} autoComplete="off"
+      <input id={id+'-unos'} className="unos" type="search" required={required} maxLength={maxLength} placeholder={primjer} autoComplete="off"
         role="combobox" aria-autocomplete="list" aria-expanded={vidi} aria-controls={vidi ? id : undefined}
         aria-activedescendant={vidi && stavke[indeks] ? id+indeks : undefined}
         value={unos ?? value} onFocus={e => { e.target.select(); otvori(true); }} onClick={() => otvori(true)}

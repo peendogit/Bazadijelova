@@ -1,3 +1,4 @@
+import { Ponuda } from './IzborPopravke.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
@@ -99,8 +100,8 @@ export default function Radionica({tab}) {
       {lista.map(x=><article key={x.id} className="nalog-kartica">
         <strong>{x.podaci.vozilo}</strong>
         {x.podaci.oznaka && <small>Interno · {x.podaci.oznaka}</small>}
-        <details><summary>Dijelovi ({x.podaci.stavke.length})</summary>
-          {x.podaci.stavke.map((s,i)=><div key={i}>{s.kom} × {s.naziv} · {s.cijena?s.cijena+' '+x.podaci.valuta+' / kom.':'Bez cijene'}</div>)}
+        <details><summary>Pronađi dijelove ({x.podaci.stavke.length})</summary>
+          {x.podaci.stavke.map((s,i)=><div className="rad-ponuda" key={i}><span>{s.kom} × {s.naziv} · {s.cijena?s.cijena+' '+x.podaci.valuta+' / kom.':'Bez cijene'}</span><Ponuda vozilo={x.podaci.vozilo} naziv={s.naziv}/></div>)}
         </details>
         <Trosak p={x.podaci}/>
         <div className="rad-red">

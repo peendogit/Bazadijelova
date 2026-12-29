@@ -46,7 +46,13 @@ export default function Kontakt({ telefon, grad, poruka, viber, whatsapp, kratko
   );
 }
 
-export function MeniKontakt({ o, poruka, kratko }) {
+export function pitanjeZaDijelove(ids) {
+  const linkovi = [...new Set(ids)].map(id => window.location.origin + '/dio/' + id);
+  return (linkovi.length === 1 ? 'Pozdrav, imam pitanje za artikal.' : 'Pozdrav, imam pitanje za ove artikle.') +
+    '\n' + linkovi.join('\n');
+}
+
+export function MeniKontakt({ o, poruka, kratko, samoIkona }) {
   const [otvoren, postavi] = useState(false);
   const meni = useRef(null);
   useEffect(() => {
@@ -69,9 +75,9 @@ export function MeniKontakt({ o, poruka, kratko }) {
       document.removeEventListener('keydown', izlaz);
     };
   }, [otvoren]);
-  return <div ref={meni} className="meni-kontakt">
-    <button type="button" className="dugme" aria-expanded={otvoren} onClick={()=>postavi(!otvoren)}>
-      <Poruka/>{kratko ? "Kontakt" : "Kontaktiraj otpad"}
+  return <div ref={meni} className={samoIkona ? 'meni-kontakt kontakt-naloga' : 'meni-kontakt'}>
+    <button type="button" className="dugme" aria-label={samoIkona ? 'Kontaktiraj otpad' : undefined} aria-expanded={otvoren} onClick={()=>postavi(!otvoren)}>
+      <Poruka/>{samoIkona ? null : kratko ? "Kontakt" : "Kontaktiraj otpad"}
     </button>
     <div className="kanali" aria-hidden={!otvoren} onClick={()=>postavi(false)}>
       <Kontakt kratko telefon={o.telefon} viber={o.viber} whatsapp={o.whatsapp} grad={o.grad} poruka={poruka}/>

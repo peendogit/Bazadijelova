@@ -1,3 +1,4 @@
+import { Model, BrziIzbor, Ponuda } from './IzborPopravke.jsx';
 import { useState } from 'react';
 import { useApp } from '../../store.jsx';
 
@@ -32,10 +33,14 @@ export default function Popravka({red,sacuvaj,nazad,radi}) {
   }}>
     <fieldset disabled={radi} className="nalog-kartica">
       <b>{red.id?'Uredi popravku':'Nova popravka'} · {p.valuta}</b>
-      <label>Vozilo za upit<input className="unos" required maxLength={100} placeholder="VW Golf 7, 2.0 TDI, 2015."
-        value={p.vozilo} onChange={e=>set({...p,vozilo:e.target.value})}/></label>
+      <Model value={p.vozilo} promjena={vozilo=>set({...p,vozilo})}/>
       <label>Interna oznaka mušterije ili vozila (privatno)<input className="unos" maxLength={100}
         value={p.oznaka} onChange={e=>set({...p,oznaka:e.target.value})}/></label>
+      {p.vozilo.trim() && <BrziIzbor stavke={p.stavke} dodaj={naziv=>{
+        const i=p.stavke.findIndex(s=>!s.naziv.trim() && !s.cijena && Number(s.kom)===1);
+        if(i>=0) izmijeni(i,{naziv});
+        else set({...p,stavke:[...p.stavke,{...stavka(),naziv}]});
+      }}/>}
       {p.stavke.map((s,i)=><div className="rad-stavka" key={i}>
         <label>Dio {i+1} · naziv ili OEM<input className="unos" required maxLength={100}
           value={s.naziv} onChange={e=>izmijeni(i,{naziv:e.target.value})}/></label>
@@ -44,6 +49,7 @@ export default function Popravka({red,sacuvaj,nazad,radi}) {
         <Novac naziv="Po komadu" v={s.cijena} postavi={cijena=>izmijeni(i,{cijena})}/>
         <button type="button" className="dugme obrub" aria-label={'Ukloni dio '+(i+1)} disabled={p.stavke.length===1}
           onClick={()=>set({...p,stavke:p.stavke.filter((_,j)=>i!==j)})}>×</button>
+        <Ponuda vozilo={p.vozilo} naziv={s.naziv}/>
       </div>)}
       <button className="dugme obrub" type="button" disabled={p.stavke.length>=100}
         onClick={()=>set({...p,stavke:[...p.stavke,stavka()]})}>+ Dodaj dio</button>

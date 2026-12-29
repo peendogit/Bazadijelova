@@ -14,3 +14,10 @@
   .rad-stavka label:first-child { grid-column:1/-1; }
   .radionica .dugme { padding-inline:10px; }
 }
+.rad-brzo { background:var(--polje); border-radius:12px; padding:10px; }
+.rad-brzo .rad-red { max-height:210px; overflow:auto; margin-top:8px; gap:6px; }
+.rad-brzo .dugme { min-height:38px; white-space:normal; max-width:100%; }
+.rad-svi { border:0; background:transparent; color:var(--plava); padding:10px 0 2px; cursor:pointer; }
+.rad-stavka a { grid-column:1/-1; }
+.rad-ponuda { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; border-top:1px solid var(--linija); padding:10px 0; }
+.radionica .bd-izbor .unos { margin-top:4px; }

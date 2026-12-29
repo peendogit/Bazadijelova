@@ -2,11 +2,11 @@ import { useStranica } from '../useStranica.js';
 import Stranice from '../components/Stranice.jsx';
 import { prikaziDatum } from '../datum.mjs';
 import { ProfilServisa, odobren } from '../components/Servis.jsx';
-import Kontakt from '../components/Kontakt.jsx';
+import { MeniKontakt, pitanjeZaDijelove } from '../components/Kontakt.jsx';
 import { Suspense, useState, useRef } from 'react';
 import { Auto, Zastavica, Korpa, Kamion, Zatvori, Poruka, Lupa, Postavke } from '../components/Ikone.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, SRBIJA, IME_SAJTA } from '../api.js';
+import { api, SRBIJA } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 
@@ -37,11 +37,13 @@ function Lista({ putanja, parametar, prazno, children }) {
   </div>;
 }
 
-function Kanali({ zapis: n }) {
-  return <div className="kanali">
-    <Kontakt kratko telefon={n.otpad_telefon} grad={n.otpad_grad} viber={n.otpad_viber} whatsapp={n.otpad_whatsapp}
-      poruka={n.dio} />
-  </div>;
+function Kanali({ zapis: n, narudzba=false }) {
+  const o = {telefon:n.otpad_telefon, grad:n.otpad_grad, viber:n.otpad_viber, whatsapp:n.otpad_whatsapp};
+  if (!o.telefon && !o.viber && !o.whatsapp) return null;
+  const ids = (narudzba ? (n.stavke || []).map(s=>s.dio_id) : [n.dio_id]).filter(Boolean);
+  const poruka = ids.length ? pitanjeZaDijelove(ids)
+    : 'Pozdrav, imam pitanje za ' + (narudzba ? 'narudžbu' : 'upit') + ' #' + n.id + '.';
+  return <MeniKontakt samoIkona o={o} poruka={poruka}/>;
 }
 
 function Kurir({ naziv }) {
@@ -99,13 +101,9 @@ export default function MojNalog({ panel = false }) {
   const narudzba = (n, osvjezi) => (
     <div className="nalog-kartica" key={n.id}>
       <div className="nar-red" style={{ marginBottom: 4 }}>
-        <div className="nalog-prodavac">
-          <b>#{n.id} · {n.otpad}</b>
-          <Kontakt kratko ikonice telefon={n.otpad_telefon} grad={n.otpad_grad}
-            viber={n.otpad_viber} whatsapp={n.otpad_whatsapp}
-            poruka={`Pozdrav, imam pitanje vezano za narudžbu #${n.id} na ${IME_SAJTA}.com.`} />
-        </div>
+        <b>#{n.id} · {n.otpad}</b>
         <Status status={n.status} />
+        <Kanali zapis={n} narudzba />
       </div>
       {(n.stavke || []).map((s) => <div key={s.id} className="malo">{s.dio_id ? <Link className="naruceni-dio" to={`/dio/${s.dio_id}`}>{s.naziv}</Link> : s.naziv} · {cijena(s.cijena_km)}</div>)}
       <div className="nar-red">
@@ -185,6 +183,7 @@ export default function MojNalog({ panel = false }) {
                 <div className="nar-red" style={{ marginBottom: 4 }}>
                   <b>{u.otpad}{u.dio ? ` · ${u.dio}` : ''}</b>
                   <span className={`status status-${u.status}`}>{STATUSI[u.status]}</span>
+                  <Kanali zapis={u} />
                 </div>
                 <div className="malo" style={{whiteSpace:'pre-line'}}>{u.poruka}</div>
                 {u.za_cijenu && <div className="info">
@@ -192,7 +191,6 @@ export default function MojNalog({ panel = false }) {
                   {u.dio_id && <Link to={'/dio/'+u.dio_id}> · Otvori dio</Link>}
                 </div>}
                 {u.odgovor && <div className="info"><b>Odgovor:</b> {u.odgovor}</div>}
-                <Kanali zapis={u} />
               </div>
             )}
           </Lista>

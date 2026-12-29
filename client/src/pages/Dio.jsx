@@ -1,7 +1,7 @@
 import AdresaOtpada from "../components/AdresaOtpada.jsx";
 import { odobren, useCijene, CijenaServisa } from '../components/Servis.jsx';
 import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
-import { MeniKontakt } from '../components/Kontakt.jsx';
+import { MeniKontakt, pitanjeZaDijelove } from '../components/Kontakt.jsx';
 import { nazivVozila, litre } from '../../../model.mjs';
 import Galerija from '../components/Galerija.jsx';
 import { internetId } from '../../../internet-id.mjs';
@@ -18,9 +18,9 @@ function Postarina({ opcije, napomena, cijena }) {
   const iznos = iznosi.length
     ? (opcije.length > 1 ? 'od ' : '') + cijena(Math.min(...iznosi))
     : 'po dogovoru';
-  const naslov = <><I.Kamion />Poštarina <b>{iznos}</b></>;
+  const naslov = <><I.Kamion /><span>Poštarina{opcije.length===1 && ' · '+opcije[0].naziv}</span> <b>{iznos}</b></>;
   return <div className="dio-postarina">
-    {opcije.length ? <details open>
+    {opcije.length > 1 ? <details open>
       <summary>{naslov}</summary>
       {opcije.map(p => <div key={p.id} className="dio-kurir">
         <span>{p.naziv}</span>
@@ -48,7 +48,7 @@ export default function Dio() {
   if (greska) return <div className="greska">{greska}</div>;
   if (!d) return <Ucitavanje />;
   const o = d.otpad_info;
-  const poruka = `Pozdrav, imam pitanje vezano za artikal:\n${window.location.origin}/dio/${d.id}`;
+  const poruka = pitanjeZaDijelove([d.id]);
   const kontakt = (o.telefon || o.whatsapp || o.viber)
     ? <MeniKontakt kratko={servis} key={d.id} o={o} poruka={poruka}/> : null;
   const dostupan = d.status === 'aktivan' && d.kolicina > 0;
