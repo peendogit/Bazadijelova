@@ -9,16 +9,16 @@ import { lijeno } from '../lijeno.js';
 import * as I from '../components/Ikone.jsx';
 
 // Svaki tab panela je u svom fajlu (pages/panel/) i preuzima se tek kad se otvori.
-const PanelDijelovi = lijeno(() => import('./panel/Dijelovi.jsx'));
-const PanelNarudzbe = lijeno(() => import('./panel/Narudzbe.jsx'));
-const PanelUpiti = lijeno(() => import('./panel/Upiti.jsx'));
-const PanelUvoz = lijeno(() => import('./panel/Uvoz.jsx'));
-const PanelZahtjevi = lijeno(() => import('./panel/Zahtjevi.jsx'));
-const StranicaPosta = lijeno(() => import('./panel/Posta.jsx'));
-const PanelProfil = lijeno(() => import('./panel/Profil.jsx'));
-const PanelPotraznja = lijeno(() => import('./panel/Potraznja.jsx'));
-const MojNalog = lijeno(() => import('./MojNalog.jsx'));
-const Uparivanje = lijeno(() => import('./Uparivanje.jsx'));
+const PanelDijelovi = lijeno('PanelDijelovi', () => import('./panel/Dijelovi.jsx'));
+const PanelNarudzbe = lijeno('PanelNarudzbe', () => import('./panel/Narudzbe.jsx'));
+const PanelUpiti = lijeno('PanelUpiti', () => import('./panel/Upiti.jsx'));
+const PanelUvoz = lijeno('PanelUvoz', () => import('./panel/Uvoz.jsx'));
+const PanelZahtjevi = lijeno('PanelZahtjevi', () => import('./panel/Zahtjevi.jsx'));
+const StranicaPosta = lijeno('StranicaPosta', () => import('./panel/Posta.jsx'));
+const PanelProfil = lijeno('PanelProfil', () => import('./panel/Profil.jsx'));
+const PanelPotraznja = lijeno('PanelPotraznja', () => import('./panel/Potraznja.jsx'));
+const MojNalog = lijeno('MojNalog', () => import('./MojNalog.jsx'));
+const Uparivanje = lijeno('Uparivanje', () => import('./Uparivanje.jsx'));
 
 export default function Panel({ brojevi, osvjeziBrojeve }) {
   const { korisnik } = useApp();

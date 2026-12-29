@@ -1,15 +1,29 @@
-import { lazy } from 'react';
+import { createElement, lazy } from 'react';
 
-// Dio aplikacije koji se preuzima tek kad zatreba.
-// Ako je u međuvremenu objavljena nova verzija i stari dio više ne postoji, stranica se jednom osvježi.
-export function lijeno(uvoz) {
-  return lazy(() => uvoz().then((m) => {
-    try { sessionStorage.removeItem('bd-osvjezeno'); } catch { /* nije dostupno */ }
-    return m;
-  }, (e) => {
-    let vec = false;
-    try { vec = sessionStorage.getItem('bd-osvjezeno') === '1'; sessionStorage.setItem('bd-osvjezeno', '1'); } catch { vec = true; }
-    if (!vec) { location.reload(); return new Promise(() => {}); }
-    throw e;
-  }));
+function Nedostupno() {
+  return createElement('div', { className: 'greska', role: 'alert' },
+    'Ovaj dio stranice trenutno nije dostupan. ',
+    createElement('button', { type:'button', className:'dugme malo', onClick:()=>location.reload() },
+      'Pokušaj ponovo'));
+}
+
+// Učitavanje roditeljskog panela ne smije poništiti zaštitu za njegov tab.
+export function lijeno(naziv, uvoz) {
+  const kljuc = 'bd-osvjezeno:' + naziv;
+  return lazy(async () => {
+    try {
+      const modul = await uvoz();
+      try { sessionStorage.removeItem(kljuc); } catch { /* pohrana nije dostupna */ }
+      return modul;
+    } catch {
+      try {
+        if (!sessionStorage.getItem(kljuc) && navigator.onLine) {
+          sessionStorage.setItem(kljuc, '1');
+          location.reload();
+          return new Promise(() => {});
+        }
+      } catch { /* bez pohrane samo ručni pokušaj */ }
+      return { default: Nedostupno };
+    }
+  });
 }

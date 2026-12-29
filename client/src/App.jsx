@@ -24,9 +24,9 @@ import { lijeno } from './lijeno.js';
 import { Ucitavanje } from './components/Zajednicko.jsx';
 
 // Panel otpada, admin i nalog učitavaju se tek kad se otvore, pa kupac ne preuzima njihov kod.
-const MojNalog = lijeno(() => import('./pages/MojNalog.jsx'));
-const Panel = lijeno(() => import('./pages/Panel.jsx'));
-const Admin = lijeno(() => import('./pages/Admin.jsx'));
+const MojNalog = lijeno('MojNalog', () => import('./pages/MojNalog.jsx'));
+const Panel = lijeno('Panel', () => import('./pages/Panel.jsx'));
+const Admin = lijeno('Admin', () => import('./pages/Admin.jsx'));
 
 function Zasticeno({ uloge, children }) {
   const { korisnik, ucitan } = useApp();
