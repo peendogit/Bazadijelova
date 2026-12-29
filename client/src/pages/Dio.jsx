@@ -13,6 +13,24 @@ import { useApp } from '../store.jsx';
 import { DioKartica, Mrvice, Ucitavanje, Zvjezdice, Provjereno } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
 
+function Postarina({ opcije, napomena, cijena }) {
+  const iznosi = opcije.filter(p => p.cijena_km != null).map(p => Number(p.cijena_km));
+  const iznos = iznosi.length
+    ? (opcije.length > 1 ? 'od ' : '') + cijena(Math.min(...iznosi))
+    : 'po dogovoru';
+  const naslov = <><I.Kamion />Poštarina <b>{iznos}</b></>;
+  return <div className="dio-postarina">
+    {opcije.length ? <details open>
+      <summary>{naslov}</summary>
+      {opcije.map(p => <div key={p.id} className="dio-kurir">
+        <span>{p.naziv}</span>
+        <b>{p.cijena_km == null ? 'po dogovoru' : cijena(p.cijena_km)}</b>
+      </div>)}
+    </details> : <div className="dio-dogovor">{naslov}</div>}
+    {napomena && <div className="tiho malo">{napomena}</div>}
+  </div>;
+}
+
 export default function Dio() {
   const { id } = useParams();
   const { korisnik, cijena, cijenaDijela, uKorpi, dodajUKorpu, jeSacuvan, prebaciSacuvano } = useApp();
@@ -63,6 +81,7 @@ export default function Dio() {
             <div className={`velika-cijena ${d.cijena_km>0?'':'na-upit'}`} style={{marginTop:12}}>
               {servis && dostupan && !(d.cijena_km>0) ? <CijenaServisa id={d.id} rez={rez} osvjezi={osvjezi}/> : cijenaDijela(d.cijena_km)}
             </div>
+            <Postarina key={d.id} opcije={d.postarina || []} napomena={o.dostava_info} cijena={cijena} />
             {!dostupan && <div className="greska">Dio nije dostupan.</div>}
             <div className={servis && kontakt ? "akcije akcije-kupovina" : "akcije"}>
               {vlastiti ? <Link className="dugme" to="/panel">Panel otpada</Link> : servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
@@ -101,22 +120,6 @@ export default function Dio() {
                 <Zvjezdice ocjene={o.ocjene} malo />
                 {o.stanje_potvrdjeno && <div style={{ margin: '4px 0' }}><Provjereno ts={o.stanje_potvrdjeno} /></div>}
                 <AdresaOtpada otpad={o} />
-
-                {!d.postarina?.length ? (
-                  <div className="red-info"><I.Kamion /><span>Dostava po dogovoru.</span></div>
-                ) : (
-                  <div className="red-info" style={{ alignItems: 'flex-start' }}><I.Kamion />
-                    <div style={{ flex: 1 }}>
-                      <div>Poštarina</div>
-                      {d.postarina.map((pp) => (
-                        <div key={pp.id} className="traka malo" style={{ margin: 0 }}>
-                          <span>{pp.naziv}</span><b>{pp.cijena_km === null ? 'po dogovoru' : cijena(pp.cijena_km)}</b>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {o.dostava_info && <div className="tiho malo">{o.dostava_info}</div>}
               </div>
             </div>
           </div>

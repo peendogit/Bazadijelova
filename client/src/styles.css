@@ -901,3 +901,21 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .ao-meni .ao-blok { color: #ae2631; background: #ffeff0; }
 .ao-meni button:hover { filter: brightness(.96); }
 .admin-posta { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+
+.dio-postarina { margin-top: 8px; background: var(--polje); border-radius: 10px; overflow-wrap: anywhere; }
+.dio-postarina summary, .dio-dogovor {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+  background: var(--plava-svijetla); color: var(--plava); font-weight: 600; border-radius: 10px;
+}
+.dio-postarina summary { cursor: pointer; list-style: none; }
+.dio-postarina summary::-webkit-details-marker { display: none; }
+.dio-postarina summary::after {
+  content: ''; width: 7px; height: 7px; border: solid currentColor;
+  border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 3px 4px 2px;
+}
+.dio-postarina [open] summary::after { transform: rotate(225deg); margin-top: 7px; }
+.dio-postarina svg { width: 20px; height: 20px; flex: none; }
+.dio-postarina b { margin-left: auto; white-space: nowrap; }
+.dio-kurir { display: flex; gap: 8px; padding: 5px 12px; }
+.dio-kurir:last-child { padding-bottom: 9px; }
+.dio-postarina .tiho { padding: 5px 12px 9px; }
