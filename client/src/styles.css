@@ -849,3 +849,17 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
   .nalog-kartica .kanali .kontakt-otpada a { flex-direction: row; height: 42px; font-size: .88rem; gap: 7px; }
 }
 .nalog-postarina { text-align: right; margin-top: -4px; }
+
+.servis-tabovi { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; margin: 14px 0; }
+.servis-tabovi a {
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px;
+  border-radius: 10px; background: var(--plava-svijetla); color: var(--plava-tamna);
+  font-size: .92rem; font-weight: 600; text-decoration: none;
+}
+.servis-tabovi svg { width: 21px; height: 21px; }
+.servis-tabovi a:hover { box-shadow: inset 0 0 0 1px var(--plava); }
+.servis-tabovi a[aria-current] { background: var(--plava); color: white; }
+@media (max-width: 640px) {
+  .servis-tabovi a { flex-direction: column; font-size: clamp(10px, 3vw, 13px); gap: 5px; padding: 9px 0; }
+  .servis-tabovi { gap: 3px; }
+}

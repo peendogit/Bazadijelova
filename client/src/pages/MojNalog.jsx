@@ -2,9 +2,9 @@ import { prikaziDatum } from '../datum.mjs';
 import { ProfilServisa, odobren } from '../components/Servis.jsx';
 import Kontakt from '../components/Kontakt.jsx';
 import { useEffect, useState, useRef, useReducer } from 'react';
-import { Korpa, Kamion, Zatvori } from '../components/Ikone.jsx';
+import { Korpa, Kamion, Zatvori, Poruka, Lupa, Postavke } from '../components/Ikone.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, SRBIJA } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 
@@ -85,9 +85,19 @@ function Status({ status }) {
   </span>;
 }
 
+const tabovi = [
+  ['narudzbe', 'Narudžbe', Korpa],
+  ['upiti', 'Upiti', Poruka],
+  ['trazim', 'Tražim dio', Lupa],
+  ['nalog', 'Moj nalog', Postavke],
+];
+
 export default function MojNalog({ panel = false }) {
-  const { cijena, korisnik } = useApp();
+  const { cijena, korisnik, valuta, setValuta } = useApp();
   const [params, promijeni] = useSearchParams();
+  const servis = !panel && korisnik.uloga === 'kupac';
+  const tab = tabovi.find(([id]) => id === params.get('tab'))?.[0]
+    ?? (odobren(korisnik) ? 'narudzbe' : 'nalog');
   const arhiva = params.has('ranije');
   async function otkazi(n, osvjezi) {
     const razlog=prompt('Unesite razlog otkazivanja');
@@ -128,43 +138,71 @@ export default function MojNalog({ panel = false }) {
       {!panel && <div className="traka"><Mrvice stavke={[['Početna', '/'], ['Moj nalog']]} /></div>}
       <div className="kartica kartica-tijelo moj-nalog">
         {!panel && <h1>{korisnik.ime || korisnik.email}</h1>}
-        {!panel && <ProfilServisa/>}
-        <h2 style={{ marginTop: 16 }}>{korisnik.uloga==='otpad' ? 'Moje kupovine' : 'Narudžbe'}</h2>
-        <Lista putanja="/moje-narudzbe?period=novo" parametar="narudzbe" prazno="Nema narudžbi u posljednjih 7 dana.">{narudzba}</Lista>
-        <button className="nalog-arhiva" aria-expanded={arhiva} onClick={() => {
-          const novi = new URLSearchParams(params);
-          if (arhiva) novi.delete('ranije');
-          else novi.set('ranije', '1');
-          promijeni(novi, {replace:true, preventScrollReset:true});
-        }}>Narudžbe starije od 7 dana <span aria-hidden="true">{arhiva ? '−' : '+'}</span></button>
-        {arhiva && <Lista putanja="/moje-narudzbe?period=ranije" parametar="ranije" prazno="Nema starijih narudžbi.">{narudzba}</Lista>}
-        <h2>Upiti</h2>
-        <Lista putanja="/moji-upiti" parametar="upiti" prazno="Još niste slali upite.">
-          {u => (
-            <div className="nalog-kartica" key={u.id}>
-              <div className="nar-red" style={{ marginBottom: 4 }}>
-                <b>{u.otpad}{u.dio ? ` · ${u.dio}` : ''}</b>
-                <span className={`status status-${u.status}`}>{STATUSI[u.status]}</span>
+        {servis && <nav className="servis-tabovi" aria-label="Panel servisa">
+          {tabovi.map(([id, naziv, Ikona]) => {
+            const novi = new URLSearchParams(params);
+            novi.set('tab', id);
+            return <Link key={id} to={'?' + novi} aria-current={tab === id ? 'page' : undefined}>
+              <Ikona />{naziv}
+            </Link>;
+          })}
+        </nav>}
+        {servis && tab === 'nalog' && <>
+          <h2>Podešavanja</h2>
+          <ProfilServisa />
+          {odobren(korisnik) && <div className="nalog-kartica">
+            <b>{korisnik.servis.ime || korisnik.ime}</b>
+            <span>{korisnik.servis.telefon || korisnik.telefon}</span>
+            <span>{[korisnik.servis.adresa, korisnik.servis.postanski_broj, korisnik.servis.grad].filter(Boolean).join(' ')}</span>
+          </div>}
+          <label className="red-info">Valuta za prikaz cijena
+            <select className="unos" style={{width:'auto'}} value={valuta} onChange={e => setValuta(e.target.value)}>
+              { (SRBIJA ? ['RSD', 'EUR'] : ['KM', 'EUR']).map(v => <option key={v}>{v}</option>) }
+            </select>
+          </label>
+        </>}
+        {(!servis || tab === 'narudzbe') && <>
+          <h2 style={{ marginTop: 16 }}>{korisnik.uloga==='otpad' ? 'Moje kupovine' : 'Narudžbe'}</h2>
+          <Lista putanja="/moje-narudzbe?period=novo" parametar="narudzbe" prazno="Nema narudžbi u posljednjih 7 dana.">{narudzba}</Lista>
+          <button className="nalog-arhiva" aria-expanded={arhiva} onClick={() => {
+            const novi = new URLSearchParams(params);
+            if (arhiva) novi.delete('ranije');
+            else novi.set('ranije', '1');
+            promijeni(novi, {replace:true, preventScrollReset:true});
+          }}>Narudžbe starije od 7 dana <span aria-hidden="true">{arhiva ? '−' : '+'}</span></button>
+          {arhiva && <Lista putanja="/moje-narudzbe?period=ranije" parametar="ranije" prazno="Nema starijih narudžbi.">{narudzba}</Lista>}
+        </>}
+        {(!servis || tab === 'upiti') && <>
+          <h2>Upiti</h2>
+          <Lista putanja="/moji-upiti" parametar="upiti" prazno="Još niste slali upite.">
+            {u => (
+              <div className="nalog-kartica" key={u.id}>
+                <div className="nar-red" style={{ marginBottom: 4 }}>
+                  <b>{u.otpad}{u.dio ? ` · ${u.dio}` : ''}</b>
+                  <span className={`status status-${u.status}`}>{STATUSI[u.status]}</span>
+                </div>
+                <div className="malo">{u.poruka}</div>
+                {u.za_cijenu && <div className="info">
+                  {u.ponuda_km ? Date.parse(u.vrijedi_do)>Date.now() ? cijena(u.ponuda_km)+' · važi do '+prikaziDatum(u.vrijedi_do, 'sekunde') : 'Ponuda je istekla' : 'Čekamo cijenu'}
+                  {u.dio_id && <Link to={'/dio/'+u.dio_id}> · Otvori dio</Link>}
+                </div>}
+                {u.odgovor && <div className="info"><b>Odgovor:</b> {u.odgovor}</div>}
+                <Kanali zapis={u} />
               </div>
-              <div className="malo">{u.poruka}</div>
-              {u.za_cijenu && <div className="info">
-                {u.ponuda_km ? Date.parse(u.vrijedi_do)>Date.now() ? cijena(u.ponuda_km)+' · važi do '+prikaziDatum(u.vrijedi_do, 'sekunde') : 'Ponuda je istekla' : 'Čekamo cijenu'}
-                {u.dio_id && <Link to={'/dio/'+u.dio_id}> · Otvori dio</Link>}
-              </div>}
-              {u.odgovor && <div className="info"><b>Odgovor:</b> {u.odgovor}</div>}
-              <Kanali zapis={u} />
-            </div>
-          )}
-        </Lista>
-        <h2>Tražim dio</h2>
-        <Lista putanja="/moji-zahtjevi" parametar="zahtjevi" prazno={<>Niste objavili nijedan zahtjev. <Link to="/trazim">Objavi šta tražiš</Link></>}>
-          {z => (
-            <Link key={z.token} to={`/zahtjev/${z.token}`} className="traka" style={{ marginBottom: 0, color: 'inherit' }}>
-              <b>{z.naziv}</b>
-              <span className="tiho malo">{z.broj_ponuda} ponuda · {z.status === 'otvoren' ? 'otvoren' : 'zatvoren'}</span>
-            </Link>
-          )}
-        </Lista>
+            )}
+          </Lista>
+        </>}
+        {(!servis || tab === 'trazim') && <>
+          <h2>Tražim dio</h2>
+          <Lista putanja="/moji-zahtjevi" parametar="zahtjevi" prazno={<>Niste objavili nijedan zahtjev. <Link to="/trazim">Objavi šta tražiš</Link></>}>
+            {z => (
+              <Link key={z.token} to={`/zahtjev/${z.token}`} className="traka" style={{ marginBottom: 0, color: 'inherit' }}>
+                <b>{z.naziv}</b>
+                <span className="tiho malo">{z.broj_ponuda} ponuda · {z.status === 'otvoren' ? 'otvoren' : 'zatvoren'}</span>
+              </Link>
+            )}
+          </Lista>
+        </>}
       </div>
     </>
   );
