@@ -1097,20 +1097,34 @@ function PanelProfil({ profil, onSnimljeno }) {
     ['naziv', 'grad', 'postanski_broj', 'adresa', 'telefon', 'viber','whatsapp','jib','ponuda_dana','email', 'mapa_link', 'opis', 'dostava_info'].map((k) => [k, k === "mapa_link" ? lokacija(profil) : profil[k] ?? ""])
   ));
   const [greska, setGreska] = useState('');
+  const [snima, setSnima] = useState(false);
+  const [snimljeno, setSnimljeno] = useState(false);
   const p = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   async function snimi(e) {
-    e.preventDefault(); setGreska('');
+    e.preventDefault();
+    if (snima) return;
+    const forma = e.currentTarget;
+    setSnima(true);
+    setSnimljeno(false);
+    setGreska('');
     try {
       await api('/moj-otpad/profil', { metoda: 'PUT', tijelo: f });
-      obavijest('Profil snimljen'); onSnimljeno();
+      if (!forma.isConnected) return;
+      setSnimljeno(true);
+      obavijest('Profil je snimljen.');
+      window.scrollTo({top: 0, behavior: 'instant'});
+      onSnimljeno();
     } catch (err) { setGreska(err.message); }
+    finally { setSnima(false); }
   }
 
   return (
     <>
+    {snimljeno && <p className="uspjeh" role="status">✓ Profil je snimljen.</p>}
     <TelegramVeza telegram={profil.telegram} onPromjena={onSnimljeno} />
-    <form className="kartica kartica-tijelo" onSubmit={snimi}>
+    <form className="kartica kartica-tijelo" onSubmit={snimi} onChange={() => setSnimljeno(false)}>
+      <fieldset disabled={snima} style={{border:0, padding:0, margin:0, minWidth:0}}>
       <label className="oznaka">Naziv otpada</label>
       <input className="unos" value={f.naziv} onChange={p('naziv')} required />
       <div className="red-polja">
@@ -1133,7 +1147,8 @@ function PanelProfil({ profil, onSnimljeno }) {
       <label className="oznaka">Informacije o dostavi</label>
       <textarea className="unos" rows="2" value={f.dostava_info} onChange={p('dostava_info')} placeholder="npr. Šaljemo brzom poštom, isporuka 1-2 dana. Krupni dijelovi po dogovoru." />
       {greska && <div className="greska">{greska}</div>}
-      <button className="dugme" style={{ marginTop: 14 }}>Snimi</button>
+      <button className="dugme" style={{ marginTop: 14 }}>{snima ? 'Snimam…' : 'Snimi profil'}</button>
+      </fieldset>
     </form>
     </>
   );

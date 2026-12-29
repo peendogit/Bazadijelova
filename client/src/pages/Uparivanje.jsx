@@ -65,7 +65,7 @@ function Pravila({ otpad, api }) {
   const [vozila,V] = useState(null);
   const [red,uredi] = useState(null);
   const [q,trazi] = useState('');
-  const [filter,F] = useState('');
+  const [filter,F] = useState('Neupareno');
   const [n,broj] = useState(40);
   const [verzija,osvjezi] = useState(0);
   const [greska,E] = useState('');
@@ -79,24 +79,24 @@ function Pravila({ otpad, api }) {
     }).catch(e=>{if(!c.signal.aborted) E(e.message);});
     return ()=>c.abort();
   },[otpad,izvor,verzija]);
-  function prikazi(x) { otvori(x); trazi(''); F(''); broj(40); }
+  function prikazi(x) { otvori(x); trazi(''); broj(40); }
   if (greska) return <p className="greska">{greska}</p>;
   if (!podaci) return <Ucitavanje/>;
   const kat = new Map(podaci.katalog.map(g=>[g.id,g]));
   const nazivi = ids => ids.map(id=>ime(kat.get(id))).join(', ');
-  const status = r => r.pravilo ? 'Ručno' : r.nivo===2 ? 'Upareno' : r.nivo===1 ? 'Provjeriti' : 'Neprepoznato';
+  const status = r => r.trenutno.length && r.trenutno.every(id => id != null) ? 'Upareno' : 'Neupareno';
   const lista = (vozila || podaci).stavke.filter(r=>
-    (!filter || filter===status(r) || (filter==='Za pregled' && !r.pravilo && r.nivo<2)) &&
+    filter === status(r) &&
     [r.kljuc,r.izvor_id,r.podaci?.naziv,r.podaci?.opis,nazivi(r.trenutno)].join(' ').toLowerCase().includes(q.toLowerCase()));
   return <section className="kartica kartica-tijelo">
-    {izvor && <button className="dugme obrub malo" onClick={()=>prikazi('')}>← Svi nazivi</button>}
+    {izvor && <button className="dugme obrub malo" onClick={()=>prikazi('')}>← Nazad na nazive</button>}
     <h2>{prikaz(izvor) || 'Uparivanje vozila'}</h2>
     <p>{izvor ? 'Odaberite vozilo za pojedinačnu ispravku.' : 'Visoka sigurnost prolazi automatski. Pregledajte ostale nazive i odaberite odgovarajuću generaciju.'}</p>
     <div className="upari-filter">
       <input type="search" aria-label="Pretraga uparivanja" className="unos" placeholder={izvor ? 'Šifra vozila ili model' : 'Naziv iz programa ili kataloga'} value={q} onChange={e=>trazi(e.target.value)}/>
-      <select className="unos" aria-label="Status" value={filter} onChange={e=>F(e.target.value)}>
-        <option value="">Svi statusi</option>
-        {['Za pregled','Neprepoznato','Provjeriti','Upareno','Ručno'].map(s=><option key={s}>{s}</option>)}
+      <select className="unos" aria-label="Status" value={filter} onChange={e=>{F(e.target.value); broj(40);}}>
+        <option>Neupareno</option>
+        <option>Upareno</option>
       </select>
     </div>
     <p className="tiho">Rezultata ({lista.length})</p>
@@ -105,7 +105,7 @@ function Pravila({ otpad, api }) {
         {r.podaci && <div>{r.podaci.naziv} · {r.podaci.opis}</div>}
         <span>Dijelovi ({r.dijelova})</span></div>
       <div><small>U Bazi</small><strong>{nazivi(r.trenutno)}</strong>
-        <span>{status(r)} · {['niska','srednja','visoka'][r.nivo]} sigurnost</span>
+        <span>{status(r)}{r.pravilo && ' · ručno'}</span>
         {(r.pravilo || nazivi(r.trenutno)!==nazivi(r.prijedlog)) && <div>Automatski prijedlog · {nazivi(r.prijedlog)}</div>}</div>
       <div>{r.kljuc!=='bez' && <button className="dugme malo" onClick={()=>uredi(r)}>{izvor ? 'Ispravi vozilo' : 'Uredi pravilo'}</button>}
         {!izvor && r.vozila>0 && <button className="dugme obrub malo" onClick={()=>prikazi(r.kljuc)}>Vozila ({r.vozila})</button>}</div>
