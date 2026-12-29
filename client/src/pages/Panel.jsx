@@ -403,10 +403,31 @@ function BrojPosiljke({ n, osvjezi }) {
 
 function PanelNarudzbe({ onPromjena }) {
   const { snimak, zapamti } = usePovratak();
+  const [unos, setUnos] = useState(snimak?.pojam || '');
+  const [pojam, setPojam] = useState(unos);
+  const [stranica, setStranica] = useState(snimak?.stranica || 1);
+  const [jos, setJos] = useState(false);
+  const pretraga = useRef(null);
+  useEffect(() => {
+    if (unos.trim() === pojam) return;
+    const timer = setTimeout(() => {
+      setPojam(unos.trim());
+      setStranica(1);
+      setLista(null);
+      setJos(false);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [unos, pojam]);
+  function idiNa(broj) {
+    setLista(null);
+    setJos(false);
+    setStranica(broj);
+    pretraga.current.scrollIntoView({block:'center'});
+  }
   function zapamtiStavku(e) {
     if (!e.target.closest('.naruceni-dio')) return;
     const otvorene = Array.from(e.currentTarget.querySelectorAll('details[data-narudzba][open]'), el => el.dataset.narudzba);
-    zapamti({ otvorene, poslate: !!e.currentTarget.querySelector('.nar-poslate[open]') })(e);
+    zapamti({ otvorene, pojam, stranica, poslate: !!e.currentTarget.querySelector('.nar-poslate[open]') })(e);
   }
   const { cijena, obavijest } = useApp();
   async function kopirajSifru(sifra) {
@@ -423,15 +444,16 @@ function PanelNarudzbe({ onPromjena }) {
   const ucitaj = useCallback(async signal => {
     const id = ++zahtjev.current;
     try {
-      const podaci = await api('/moj-otpad/narudzbe', {signal});
+      const podaci = await api('/moj-otpad/narudzbe' + (pojam ? '?' + new URLSearchParams({q: pojam, stranica}) : ''), {signal});
       if (!Array.isArray(podaci)) throw new Error();
       if (id !== zahtjev.current || signal?.aborted) return;
-      setLista(podaci);
+      setJos(!!pojam && podaci.length > 20);
+      setLista(pojam ? podaci.slice(0, 20) : podaci);
       setGreska(false);
     } catch {
       if (id === zahtjev.current && !signal?.aborted) setGreska(true);
     }
-  }, []);
+  }, [pojam, stranica]);
   useOsvjezavanje(ucitaj, 10000);
   async function status(n, s) {
     const tijelo={status:s, prethodni:n.status};
@@ -450,9 +472,8 @@ function PanelNarudzbe({ onPromjena }) {
     try { await api(`/moj-otpad/narudzbe/${n.id}`, { metoda: 'PUT', tijelo }); } catch (e) { alert(e.message); return; }
     ucitaj(); onPromjena();
   }
-  if (!lista && !greska) return <Ucitavanje />;
   const granica = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const zaArhivu = n => n.status === 'poslana' && Date.parse(n.kreiran) < granica;
+  const zaArhivu = n => !pojam && n.status === 'poslana' && Date.parse(n.kreiran) < granica;
   const poslate = lista?.filter(zaArhivu) ?? [];
   const prikaziNarudzbu = n => (
     <details key={n.id} className="primljena-narudzba" data-status={n.status} data-narudzba={n.id}
@@ -523,8 +544,12 @@ function PanelNarudzbe({ onPromjena }) {
         <h2>Primljene narudžbe</h2>
         <button className="dugme obrub malo" onClick={()=>ucitaj()}>Osvježi</button>
       </div>
+      <input ref={pretraga} type="search" className="unos" value={unos} maxLength={100}
+        aria-label="Pretraži primljene narudžbe" placeholder="Broj, kupac, telefon, dio ili šifra"
+        style={{marginBottom: 12, fontSize: 16}} onChange={e => setUnos(e.target.value)} />
       {greska && <p role="alert" className="greska">Učitavanje narudžbi nije uspjelo. Pokušajte ponovo.</p>}
-      {!greska && !lista?.length && <p className="tiho">Još nema narudžbi.</p>}
+      {!greska && !lista && <Ucitavanje />}
+      {!greska && lista && !lista.length && <p className="tiho">{pojam ? 'Nema rezultata za ovu pretragu.' : 'Još nema narudžbi.'}</p>}
       <div className="primljene-narudzbe" onClickCapture={zapamtiStavku}>
         {lista?.filter(n => !zaArhivu(n)).map(prikaziNarudzbu)}
         {poslate.length > 0 && (
@@ -533,6 +558,11 @@ function PanelNarudzbe({ onPromjena }) {
             <div className="primljene-narudzbe">{poslate.map(prikaziNarudzbu)}</div>
           </details>
         )}
+        {pojam && (jos || stranica > 1) && <nav className="nar-red" aria-label="Rezultati pretrage narudžbi">
+          <button className="dugme obrub malo" disabled={stranica === 1} onClick={() => idiNa(stranica-1)}>← Nazad</button>
+          <b>{stranica}</b>
+          <button className="dugme obrub malo" disabled={!jos} onClick={() => idiNa(stranica+1)}>Dalje →</button>
+        </nav>}
       </div>
     </div>
   );

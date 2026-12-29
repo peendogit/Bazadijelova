@@ -420,6 +420,20 @@ r.get('/narudzbe/broj', asyncH(async (req,res) => {
 }));
 
 r.get('/narudzbe', asyncH(async (req, res) => {
+  const pojam = String(req.query.q || '').trim().slice(0, 100);
+  const stranica = Math.min(1000000, Math.max(1, parseInt(req.query.stranica, 10) || 1));
+  const uslov = !pojam ? '' : /^#\d+$/.test(pojam) ? 'AND n.id::text = substring($2 from 2)' : `
+    AND (n.id::text = $2
+      OR strpos(lower(concat_ws(' ', n.ime, COALESCE(n.primalac, kupac.naziv, k.servis->>'naziv'),
+          n.grad, n.adresa, n.posiljka)), lower($2)) > 0
+      OR ($2 ~ '^[+0-9 ()/-]+$' AND $2 ~ '[0-9]' AND
+          strpos(regexp_replace(n.telefon,'[^0-9]','','g'), regexp_replace($2,'[^0-9]','','g')) > 0)
+      OR EXISTS (
+        SELECT 1 FROM narudzba_stavke st
+        LEFT JOIN dijelovi dio ON dio.id=st.dio_id AND dio.otpad_id=n.otpad_id
+        WHERE st.narudzba_id=n.id AND strpos(lower(concat_ws(' ', st.naziv, st.oem,
+          dio.spec->>'interna_sifra')), lower($2)) > 0
+      ))`;
   const { rows } = await q(`
     SELECT n.*, COALESCE(n.primalac, CASE WHEN k.uloga='otpad' THEN kupac.naziv ELSE k.servis->>'naziv' END) naziv_primaoca, (
       SELECT json_agg(to_jsonb(s) || jsonb_build_object('interna_sifra', d.spec->>'interna_sifra') ORDER BY s.id)
@@ -429,7 +443,10 @@ r.get('/narudzbe', asyncH(async (req, res) => {
     ) stavke
     FROM narudzbe n LEFT JOIN korisnici k ON k.id=n.korisnik_id
     LEFT JOIN otpadi kupac ON kupac.id=k.otpad_id WHERE n.otpad_id = $1
-    ORDER BY (n.status = 'nova') DESC, n.kreiran DESC, n.id DESC LIMIT 200`, [otpadId(req)]);
+    ${uslov}
+    ORDER BY (n.status = 'nova') DESC, n.kreiran DESC, n.id DESC
+    ${pojam ? 'LIMIT 21 OFFSET $3' : 'LIMIT 200'}`,
+    pojam ? [otpadId(req), pojam, (stranica - 1) * 20] : [otpadId(req)]);
   res.set('Cache-Control','private, no-store').json(rows);
 }));
 

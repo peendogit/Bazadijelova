@@ -118,6 +118,11 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   await db.exec(`UPDATE dijelovi SET spec=COALESCE(spec,'{}'::jsonb) || '{"interna_sifra":"00A7"}'::jsonb WHERE id=1`);
   assert.equal((await primljene())[0].stavke[0].interna_sifra,"00A7");
   await poziv('/moj-otpad/narudzbe',k,undefined,'GET',403);
+  const trazi = async (tekst, nalog=o) =>
+    (await poziv('/moj-otpad/narudzbe?q='+encodeURIComponent(tekst),nalog)).data;
+  for (const tekst of ['#'+n.id, 'servis', '00a7', '1-23', (await primljene())[0].stavke[0].naziv])
+    assert.equal((await trazi(tekst))[0].id,n.id);
+  assert.deepEqual(await trazi('%'),[]);
   const put=(tijelo,status=200)=>poziv('/moj-otpad/narudzbe/'+n.id,o,tijelo,'PUT',status);
   await put({status:'otkazana'},400);
   await db.exec("UPDATE dijelovi SET vanjska_sifra='test-1' WHERE id=1");
@@ -189,6 +194,7 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.equal((await poziv('/moje-narudzbe',o)).data[0].primalac,'A');
   assert.equal((await poziv('/moje-narudzbe',o)).data[0].id,kupovina.id);
   assert.ok(!(await primljene()).some(x=>x.id===kupovina.id));
+  assert.deepEqual(await trazi("#"+kupovina.id),[]);
   await db.exec("UPDATE otpadi SET odobren=false,ceka_odobrenje=true WHERE id=1");
   await poziv('/servis/cijene',o,{stavke:[3]},'POST',403);
 

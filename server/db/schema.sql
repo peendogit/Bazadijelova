@@ -446,3 +446,4 @@ CREATE INDEX IF NOT EXISTS idx_stavke_narudzba ON narudzba_stavke(narudzba_id,id
 CREATE INDEX IF NOT EXISTS idx_narudzbe_nalog ON narudzbe(korisnik_id, kreiran DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_upiti_nalog ON upiti(korisnik_id, kreiran DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_zahtjevi_nalog ON zahtjevi(korisnik_id, kreiran DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_primljene_narudzbe ON narudzbe(otpad_id, kreiran DESC, id DESC);
