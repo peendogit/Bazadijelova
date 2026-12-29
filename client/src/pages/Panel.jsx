@@ -376,9 +376,9 @@ function BrojPosiljke({ n, osvjezi }) {
   const [unos, postavi] = useState(null);
   const [radi, cekaj] = useState(false);
   const [greska, prijavi] = useState('');
-  if (n.posiljka) return <div className="info">Broj pošiljke · <b>{n.posiljka}</b></div>;
+  if (n.posiljka) return <div className="info">Broj pošiljke <b>{n.posiljka}</b></div>;
   if (n.nacin !== 'dostava' || !['poslana', 'zavrsena'].includes(n.status)) return null;
-  if (unos === null) return <button className="dugme obrub malo" onClick={() => postavi('')}>Dodaj broj pošiljke</button>;
+  if (unos === null) return <button className="info" onClick={() => postavi('')}>Dodaj broj pošiljke</button>;
   async function snimi(e) {
     e.preventDefault();
     if (radi || !unos.trim()) return;
@@ -512,11 +512,11 @@ function PanelNarudzbe({ onPromjena }) {
               ))}
               {n.kurir && <div>{n.kurir} · {n.dostava_po_dogovoru?'po dogovoru':cijena(n.dostava_km)}</div>}
               {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <div className="nar-akcije">
                 {n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
                 {n.status==='potvrdjena' && <button className="dugme malo" onClick={()=>status(n,'poslana')}>Označi kao poslato</button>}
                 {['nova','potvrdjena'].includes(n.status) && <button className="dugme opasno malo" onClick={()=>status(n,'otkazana')}>{n.status==='nova'?'Odbij':'Otkaži'}</button>}
-                {n.dostava_po_dogovoru && n.status!=='otkazana' && <button className="dugme obrub malo" onClick={()=>status(n,'postarina')}>Poštarina {n.naknadna_dostava!=null && cijena(n.naknadna_dostava)}</button>}
+                {n.dostava_po_dogovoru && n.status!=='otkazana' && <button className="info" onClick={()=>status(n,'postarina')}>Poštarina {n.naknadna_dostava!=null && <b>{cijena(n.naknadna_dostava)}</b>}</button>}
                 {n.razlog && <p>{n.razlog}</p>}
                 <BrojPosiljke n={n} osvjezi={ucitaj} />
               </div>

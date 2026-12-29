@@ -796,3 +796,12 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .upit-unos label, .upit-unos input { flex: 1 1 135px; min-width: 0; }
 .upit-unos .unos { font-size: 16px; }
 .upit-unos .dugme { min-height: 40px; }
+
+.nar-akcije { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nar-akcije > .info { margin: 0; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.nar-akcije > button.info { border: 0; cursor: pointer; font-family: inherit; }
+.nar-akcije > button.info:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+  .nar-akcije > .info:not(form) { flex: 1 1 0; padding: 10px 4px; font-size: .82rem; text-align: center; }
+  .nar-akcije > .info b { display: block; }
+}
