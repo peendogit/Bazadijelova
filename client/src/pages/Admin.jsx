@@ -1,6 +1,8 @@
 import { prikaziDatum, datumZaApi } from '../datum.mjs';
 import Lozinka from '../components/Lozinka.jsx';
-import { Servisi, KontaktiAdmin } from '../components/Servis.jsx';
+import AdminProfil from '../components/AdminProfil.jsx';
+import { Postavke, Korisnik, Zatvori } from '../components/Ikone.jsx';
+import { Servisi } from '../components/Servis.jsx';
 import { Performanse, Duplikati } from './Nadzor.jsx';
 import { normalno } from '../components/Izbor.jsx';
 import Uparivanje from './Uparivanje.jsx';
@@ -18,8 +20,9 @@ import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 export default function Admin() {
   const [api] = useState(napraviAdminApi);
   const [sp, postavi] = useSearchParams();
-  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'tezine', 'dnevnik', 'uparivanje', 'performanse', 'duplikati', 'servisi', 'poste'];
-  const kartica = Math.max(0, tabovi.indexOf(sp.get('tab')));
+  const tabovi = ['', 'upiti', 'vozila', 'tipovi', 'posta', 'dnevnik', 'uparivanje', 'performanse', 'duplikati', 'servisi'];
+  const tab = sp.get('tab');
+  const kartica = Math.max(0, tabovi.indexOf(['tezine','poste'].includes(tab) ? 'posta' : tab));
   const id = sp.get('marka') || '';
   const markaId = /^[1-9]\d*$/.test(id) ? id : '';
   function setKartica(i) {
@@ -28,6 +31,8 @@ export default function Admin() {
   function setMarkaId(marka, replace = false) {
     postavi(marka ? { tab: 'vozila', marka } : { tab: 'vozila' }, { replace });
   }
+  const [profil, setProfil] = useState(null);
+  const [opcije, setOpcije] = useState(null);
   const [nalog, setNalog] = useState(null);
   const [trazi, setTrazi] = useState('');
   const [otpadi, setOtpadi] = useState(null);
@@ -66,16 +71,28 @@ export default function Admin() {
   return (
     <>
       <h1>Administracija</h1>
+      {profil && <AdminProfil otpad zapis={profil} api={api} osvjezi={ucitaj} zatvori={()=>setProfil(null)} />}
+      {opcije && <Modal naslov={opcije.naziv} onZatvori={()=>setOpcije(null)}>
+        <div className="ao-meni">
+          <button onClick={()=>{setOpcije(null);setProfil(opcije);}}><Postavke/>Uredi profil</button>
+          {opcije.nalozi && <button onClick={()=>{setOpcije(null);setNalog(opcije);}}>
+            <Korisnik/>{opcije.nalozi.length ? 'Promijeni lozinku' : 'Kreiraj nalog'}
+          </button>}
+          {(opcije.odobren || opcije.ceka_odobrenje) && <button className="ao-blok" onClick={async ()=>{
+            if (!confirm(`Blokirati pristup i sakriti otpad ${opcije.naziv}?`)) return;
+            try { await odobri(opcije,false); setOpcije(null); } catch(e) { alert(e.message); }
+          }}><Zatvori/>Blokiraj otpad</button>}
+        </div>
+      </Modal>}
       {nalog && <PristupOtpadu o={nalog} api={api} osvjezi={ucitaj} zatvori={()=>setNalog(null)} />}
-      <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Težine', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati','Servisi','Brze pošte'].map((naziv, i) => (
+      <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Brza pošta', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati','Servisi'].map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
       {kartica === 1 ? <AdminUpiti api={api} />
         : kartica === 2 ? <AdminVozila api={api} markaId={markaId} setMarkaId={setMarkaId} />
         : kartica === 3 ? <JavniTipovi api={api} />
-        : kartica === 4 ? <TipoviDijelova api={api} />
+        : kartica === 4 ? <div className="admin-posta"><BrzePoste api={api} /><TipoviDijelova api={api} /></div>
         : kartica === 5 ? <Dnevnik api={api} />
-        : kartica === 10 ? <BrzePoste api={api} />
         : kartica === 9 ? <Servisi />
         : kartica === 7 ? <Performanse />
         : !otpadi ? <Ucitavanje />
@@ -96,7 +113,9 @@ export default function Admin() {
         </div>
       )}
       <div className="kartica kartica-tijelo admin-otpadi">
-        <h2>Otpadi ({prikazani.length})</h2>
+        <div className="nar-red"><h2>Otpadi ({prikazani.length})</h2>
+          <button className="dugme malo" onClick={()=>setProfil({})}>+ Dodaj otpad</button>
+        </div>
         <input className="unos ao-pretraga" type="search" aria-label="Pretraži otpade"
           placeholder="Naziv, grad, telefon ili e-mail" value={trazi} onChange={e => setTrazi(e.target.value)} />
         {!prikazani.length && <p role="status">Nema otpada za prikaz.</p>}
@@ -107,9 +126,8 @@ export default function Admin() {
               {prikazani.map((o) => (
                 <tr key={o.id}>
                   <td><b>{o.odobren ? <Link to={`/otpad/${o.slug}`}>{o.naziv}</Link> : o.naziv}</b><div className="tiho malo">{o.grad}</div><div className="malo">JIB / PIB {o.jib || '—'}</div></td>
-                  <td className="malo ao-kontakt"><Kontakt telefon={o.telefon} grad={o.grad} />{o.email && <div>Kontakt · {o.email}</div>}
-                    {o.nalozi && <div><b>Prijava</b> · {o.nalozi.join(', ') || 'Nema naloga'}</div>}
-                    <KontaktiAdmin o={o} osvjezi={ucitaj} /></td>
+                  <td className="malo ao-kontakt"><Kontakt telefon={o.telefon} grad={o.grad} />
+                    <AdreseOtpada otpad={o} /></td>
                   <td className="ao-broj"><b>{Number(o.aktivnih).toLocaleString('bs-BA')}</b><span className="ao-oznaka">Dijelova</span></td>
                   <td className="ao-paket"><div>
                     {o.paket === 'pro' ? <b>Pro</b> : 'Besplatno'}
@@ -124,14 +142,8 @@ export default function Admin() {
                   </td>
                   <td className="ao-akcije">
                     {!o.odobren && <button className="dugme malo" onClick={() => odobri(o, true)}>{o.ceka_odobrenje ? 'Odobri' : 'Odblokiraj'}</button>}
-                    <details className="ao-vise">
-                        <summary>Više opcija</summary>
-                        {o.nalozi && <button className="dugme obrub malo" onClick={e=>{
-                          e.currentTarget.closest('details').open=false;
-                          setNalog(o);
-                        }}>{o.nalozi.length ? 'Promijeni lozinku' : 'Kreiraj nalog'}</button>}
-                        {(o.odobren || o.ceka_odobrenje) && <button className="dugme opasno malo" onClick={() => confirm(`Blokirati pristup i sakriti otpad ${o.naziv}?`) && odobri(o, false)}>Blokiraj otpad</button>}
-                    </details>
+                    <button type="button" className="dugme obrub malo ao-vise" aria-haspopup="dialog"
+                      onClick={()=>setOpcije(o)}>Više opcija</button>
                   </td>
                 </tr>
               ))}
@@ -332,4 +344,13 @@ function BrzePoste({ api }) {
       </div>)}
     </div>
   </section>;
+}
+
+function AdreseOtpada({ otpad }) {
+  const nalozi = otpad.nalozi || [];
+  const posebno = otpad.email && !nalozi.some(email => email.trim().toLowerCase() === otpad.email.trim().toLowerCase());
+  return <>
+    {posebno && <div>Kontakt · {otpad.email}</div>}
+    <div>{nalozi.length ? (posebno ? 'Prijava · ' : '') + nalozi.join(', ') : 'Nema naloga'}</div>
+  </>;
 }

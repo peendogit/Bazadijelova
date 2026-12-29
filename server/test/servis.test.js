@@ -254,4 +254,27 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   assert.deepEqual(await nalozi(2),[prvi.email]);
   assert.equal((await poziv('/auth/prijava','',prvi)).data.korisnik.otpad_id,2);
   assert.equal((await db.query("SELECT otpad_id FROM dijelovi WHERE id=3")).rows[0].otpad_id,2);
+  const rp='/admin/profili/';
+  const noviProfil={...profil,lozinka:nova,naziv:'Novi otpad',email:'otpad-novi@example.org',jib:'456789123'};
+  await poziv(rp+'otpadi',k,noviProfil,'POST',403);
+  await poziv(rp+'otpadi',a,{...noviProfil,email:prvi.email},'POST',409);
+  const noviId=(await poziv(rp+'otpadi',a,noviProfil)).data.id;
+  assert.ok(noviId>2);
+  await poziv(rp+'otpadi/'+noviId,a,{...noviProfil,naziv:'Uređeni otpad',otpad_id:1,odobren:false},'PUT');
+  const noviRed=(await poziv('/admin/otpadi',a)).data.find(x=>x.id===noviId);
+  assert.equal(noviRed.naziv,'Uređeni otpad');
+  assert.equal(noviRed.odobren,true);
+  assert.equal(noviRed.slug,'novi-otpad');
+  assert.deepEqual(noviRed.nalozi,[noviProfil.email]);
+  assert.deepEqual(await nalozi(2),[prvi.email]);
+  const ns={...noviProfil,email:'servis-novi@example.org',naziv:'Novi servis',jib:'987654312'};
+  const sid=(await poziv(rp+'servisi',a,ns)).data.id;
+  await poziv(rp+'servisi/'+sid,a,{...ns,email:prvi.email},'PUT',409);
+  await poziv(rp+'servisi/'+sid,a,{...ns,grad:'Tuzla',provjera:'odbijen'},'PUT');
+  const servisRed=(await poziv('/admin/servisi',a)).data.find(x=>x.id===sid);
+  assert.equal(servisRed.servis.grad,'Tuzla');
+  assert.equal(servisRed.provjera,'odobren');
+  await poziv(rp+'servisi/'+sid,a,{...ns,ime:''},'PUT',400);
+  assert.equal((await db.query("SELECT otpad_id FROM dijelovi WHERE id=3")).rows[0].otpad_id,2);
+
 });

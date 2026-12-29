@@ -1,3 +1,4 @@
+import { snimiProfil } from '../lib/admin-profili.js';
 import bcrypt from 'bcryptjs';
 import { nadzor, duplikati } from '../lib/nadzor.js';
 import { izmijeniKatalog } from '../lib/javni-tipovi.js';
@@ -12,6 +13,8 @@ import { izmijeniVozilo, listaMarki, modeliMarke } from '../lib/katalog-admin.js
 
 const r = Router();
 r.use(uloga('admin'), dnevnik);
+r.post('/profili/:tip', asyncH(snimiProfil));
+r.put('/profili/:tip/:id', asyncH(snimiProfil));
 
 r.get('/poste', asyncH(async (req,res) => {
   res.json((await q('SELECT id,naziv,aktivna FROM katalog_posta ORDER BY naziv')).rows);
@@ -117,7 +120,7 @@ r.post('/otpadi/:id/nalog', asyncH((req,res)=>pristupOtpadu(req,res,true)));
 
 r.get('/otpadi', asyncH(async (_req, res) => {
   const { rows } = await q(`
-    SELECT o.id, o.naziv, o.slug, o.grad, o.jib, o.telefon, o.viber, o.whatsapp, o.email, o.odobren, o.ceka_odobrenje, o.kreiran, o.paket, o.paket_do,
+    SELECT o.id, o.naziv, o.slug, o.grad, o.adresa, o.postanski_broj, o.mapa_link, o.opis, o.dostava_info, o.ponuda_dana, o.jib, o.telefon, o.viber, o.whatsapp, o.email, o.odobren, o.ceka_odobrenje, o.kreiran, o.paket, o.paket_do,
       ARRAY(SELECT k.email FROM korisnici k WHERE k.otpad_id=o.id AND ${praviNalog} ORDER BY k.email) nalozi,
       (o.telegram_chat_id IS NOT NULL) telegram, (o.izvor_url IS NOT NULL) povezan_program,
       (SELECT COUNT(*)::int FROM dijelovi d WHERE d.otpad_id = o.id AND d.status = 'aktivan') aktivnih,
