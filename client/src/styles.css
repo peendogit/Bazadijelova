@@ -781,8 +781,8 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .nar-postarina { text-align: right; }
 .nar-kontakt { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .nar-kontakt .kontakt-otpada { margin: 0 0 0 auto; }
-.nar-kontakt .kontakt-otpada a { width: 38px; min-height: 38px; border-radius: 10px; }
-.nar-kontakt .kontakt-otpada .pozovi { margin: 0; background: var(--plava-svijetla); color: var(--plava); }
+:is(.nar-kontakt, .nalog-prodavac) .kontakt-otpada a { width: 38px; min-height: 38px; border-radius: 10px; }
+:is(.nar-kontakt, .nalog-prodavac) .kontakt-otpada .pozovi { margin: 0; background: var(--plava-svijetla); color: var(--plava); }
 .nar-kopiraj { display: inline-grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 8px; background: transparent; color: var(--plava); cursor: pointer; }
 .nar-kopiraj:hover { background: var(--plava-svijetla); }
 
@@ -875,8 +875,6 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
   .akcije-kupovina .dugme:not(.ikona-samo) svg { display: none; }
 }
 
-.nalog-prodavac { display: flex; align-items: center; gap: 9px; position: relative; min-width: 0; }
-.nalog-prodavac .meni-kontakt { flex: none; min-width: 0; position: static; }
-.nalog-prodavac .dugme { padding: 7px 10px; min-height: 38px; font-size: .85rem; gap: 5px; }
-.nalog-prodavac .kanali { max-width: calc(100vw - 82px); }
+.nalog-prodavac { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .dobijena-cijena { color: #000; }
+.nalog-prodavac .kontakt-otpada { flex: none; margin: 0; }

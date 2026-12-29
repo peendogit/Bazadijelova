@@ -1,10 +1,10 @@
 import { prikaziDatum } from '../datum.mjs';
 import { ProfilServisa, odobren } from '../components/Servis.jsx';
-import Kontakt, { MeniKontakt } from '../components/Kontakt.jsx';
+import Kontakt from '../components/Kontakt.jsx';
 import { useEffect, useState, useRef, useReducer } from 'react';
 import { Korpa, Kamion, Zatvori, Poruka, Lupa, Postavke } from '../components/Ikone.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, SRBIJA } from '../api.js';
+import { api, SRBIJA, IME_SAJTA } from '../api.js';
 import { useApp } from '../store.jsx';
 import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 
@@ -119,10 +119,9 @@ export default function MojNalog({ panel = false }) {
       <div className="nar-red" style={{ marginBottom: 4 }}>
         <div className="nalog-prodavac">
           <b>#{n.id} · {n.otpad}</b>
-          {(n.otpad_telefon || n.otpad_viber || n.otpad_whatsapp) &&
-            <MeniKontakt kratko poruka={`Narudžba #${n.id}`} o={{
-              telefon: n.otpad_telefon, grad: n.otpad_grad, viber: n.otpad_viber, whatsapp: n.otpad_whatsapp
-            }} />}
+          <Kontakt kratko ikonice telefon={n.otpad_telefon} grad={n.otpad_grad}
+            viber={n.otpad_viber} whatsapp={n.otpad_whatsapp}
+            poruka={`Pozdrav, imam pitanje vezano za narudžbu #${n.id} na ${IME_SAJTA}.com.`} />
         </div>
         <Status status={n.status} />
       </div>
