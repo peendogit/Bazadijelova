@@ -863,3 +863,4 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
   .servis-tabovi a { flex-direction: column; font-size: clamp(10px, 3vw, 13px); gap: 5px; padding: 9px 0; }
   .servis-tabovi { gap: 3px; }
 }
+.akcije > .ikona-samo + .meni-kontakt { flex-basis: 100%; }

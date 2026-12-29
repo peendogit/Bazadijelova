@@ -30,7 +30,9 @@ export default function Dio() {
   if (greska) return <div className="greska">{greska}</div>;
   if (!d) return <Ucitavanje />;
   const o = d.otpad_info;
-  const poruka = `Pozdrav, zanima me ${d.naziv} (ID ${internetId(d.id, d.otpad_id)}). ${window.location.origin}/dio/${d.id}`;
+  const poruka = `Pozdrav, imam pitanje vezano za artikal:\n${window.location.origin}/dio/${d.id}`;
+  const kontakt = (o.telefon || o.whatsapp || o.viber)
+    ? <MeniKontakt key={d.id} o={o} poruka={poruka}/> : null;
   const dostupan = d.status === 'aktivan' && d.kolicina > 0;
   const vozilo = nazivVozila(d);
 
@@ -63,10 +65,11 @@ export default function Dio() {
             <div className="akcije">
               {vlastiti ? <Link className="dugme" to="/panel">Panel otpada</Link> : servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
                 <button className="dugme" disabled={!dostupan} onClick={()=>dodajUKorpu(d)}><I.Korpa/>Dodaj u korpu</button>
-                : o.telefon || o.whatsapp || o.viber ? <MeniKontakt key={d.id} o={o} poruka={poruka}/> : <span>Kontakt nije dostupan</span>}
+                : kontakt || <span>Kontakt nije dostupan</span>}
               <button className="dugme obrub ikona-samo" onClick={() => prebaciSacuvano(d)} aria-label="Sačuvaj">
                 {jeSacuvan(d.id) ? <I.ZastavicaPuna style={{ color: 'var(--narandzasta)' }} /> : <I.Zastavica />}
               </button>
+              {servis && kontakt}
             </div>
             <table className="tabela-podataka">
               <tbody>
