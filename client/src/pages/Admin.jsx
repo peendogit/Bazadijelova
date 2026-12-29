@@ -17,6 +17,8 @@ import { napraviAdminApi } from './adminApi.js';
 import { prije } from '../api.js';
 import { Ucitavanje, Modal } from '../components/Zajednicko.jsx';
 
+const NAZIVI_TABOVA = ['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Brza pošta', 'Dnevnik', 'Uparivanje vozila', 'Performanse', 'Duplikati', 'Servisi'];
+
 export default function Admin() {
   const [api] = useState(napraviAdminApi);
   const [sp, postavi] = useSearchParams();
@@ -85,9 +87,16 @@ export default function Admin() {
         </div>
       </Modal>}
       {nalog && <PristupOtpadu o={nalog} api={api} osvjezi={ucitaj} zatvori={()=>setNalog(null)} />}
-      <div className="tabovi admin-tabovi">{['Pregled', 'Upiti', 'Vozila', 'Tipovi dijelova', 'Brza pošta', 'Dnevnik','Uparivanje vozila','Performanse','Duplikati','Servisi'].map((naziv, i) => (
+      <div className="tabovi admin-tabovi">{NAZIVI_TABOVA.map((naziv, i) => (
         <button key={naziv} className={kartica === i ? 'tab aktivan' : 'tab'} aria-pressed={kartica === i} onClick={() => setKartica(i)}>{naziv}</button>
       ))}</div>
+      {/* Na telefonu umjesto deset dugmadi: padajući izbor */}
+      <label className="admin-tab-izbor">
+        <span className="sr-only">Odjeljak administracije</span>
+        <select className="unos" value={kartica} onChange={(e) => setKartica(Number(e.target.value))}>
+          {NAZIVI_TABOVA.map((naziv, i) => <option key={naziv} value={i}>{naziv}</option>)}
+        </select>
+      </label>
       {kartica === 1 ? <AdminUpiti api={api} />
         : kartica === 2 ? <AdminVozila api={api} markaId={markaId} setMarkaId={setMarkaId} />
         : kartica === 3 ? <JavniTipovi api={api} />

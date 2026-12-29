@@ -645,6 +645,10 @@ html:has(.foto-dialog[open]) { overflow:hidden; }
 }
 
 .admin-tabovi { flex-wrap:wrap }
+.admin-tab-izbor { display:none; margin-bottom:14px }
+.admin-tab-izbor select { width:100%; font-weight:600; color:var(--plava) }
+@media (max-width: 720px) { .admin-tabovi { display:none } .admin-tab-izbor { display:block } }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0 }
 .nadzor .kartica { margin-bottom:12px; overflow-wrap:anywhere }
 .nadzor summary { font-weight:700; cursor:pointer; font-size:1.06rem }
 .nadzor label { display:block; font-weight:600; margin-top:12px }
