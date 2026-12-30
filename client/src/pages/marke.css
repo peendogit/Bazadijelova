@@ -1,13 +1,18 @@
 .sve-marke-katalog :is(h1,h2) { scroll-margin-top:80px; }
 .slova-marki { display:grid; grid-template-columns:repeat(auto-fit,minmax(38px,1fr)); gap:5px; margin:16px 0; }
-.slova-marki button,.slovo-marki button { background:none; border:0; color:var(--plava); cursor:pointer; min-height:40px; }
+.slova-marki button { background:none; border:0; color:var(--plava); cursor:pointer; min-height:40px; }
 .slova-marki button { border-radius:8px; background:var(--plava-svijetla); font-weight:700; font-size:1.12rem; }
 .slova-marki button:is(:hover,:focus-visible) { color:white; background:var(--plava); }
 .slovo-marki { display:flex; align-items:center; gap:12px; margin:12px 0 4px; }
 .slovo-marki h2 { color:var(--plava-tamna); margin:0; font-size:1.45rem; }
 .slovo-marki::before { content:""; height:1px; background:var(--linija); flex:1; order:1; }
-.slovo-marki button { order:2; padding:0 4px; }
 .sve-marke-katalog .marka-plocica { padding:11px 12px; justify-content:center; overflow-wrap:anywhere; }
 @media(max-width:540px) {
   .sve-marke-katalog .mreza-marki { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+}
+.vrh-marki {
+  position:fixed; right:12px; bottom:calc(20px + env(safe-area-inset-bottom)); z-index:10;
+  display:grid; place-items:center; width:44px; height:44px; padding:0; border:0;
+  border-radius:50%; background:var(--plava); color:white; cursor:pointer;
+  box-shadow:0 2px 10px #122e5040;
 }

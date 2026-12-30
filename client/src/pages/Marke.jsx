@@ -14,6 +14,24 @@ function skoci(id) {
   cilj?.scrollIntoView({block:'start'});
 }
 
+function NaVrh() {
+  const [vidljivo, prikazi] = useState(false);
+  useEffect(() => {
+    const provjeri = () => prikazi(window.scrollY > 240);
+    provjeri();
+    window.addEventListener('scroll', provjeri, {passive:true});
+    return () => window.removeEventListener('scroll', provjeri);
+  }, []);
+  return vidljivo && <button className="vrh-marki" aria-label="Na vrh" onClick={()=>{
+    document.getElementById('vrh-marki')?.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }}>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 20V4m-7 7 7-7 7 7"/>
+    </svg>
+  </button>;
+}
+
 export default function Marke() {
   const [marke, setMarke] = useState(null);
   const [filter, setFilter] = useState('');
@@ -46,13 +64,13 @@ export default function Marke() {
         {[...grupe].map(([slovo,lista])=><section key={slovo} aria-labelledby={'marke-'+slovo}>
           <div className="slovo-marki">
             <h2 tabIndex={-1} id={'marke-'+slovo}>{slovo}</h2>
-            <button onClick={()=>skoci('vrh-marki')}>Na vrh ↑</button>
           </div>
           <div className="mreza-marki">
             {lista.map(m=><Link key={m.id} to={'/marka/'+m.slug} className="marka-plocica">{m.naziv}</Link>)}
           </div>
         </section>)}
       </div>
+      <NaVrh/>
     </>
   );
 }
