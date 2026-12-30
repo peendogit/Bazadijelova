@@ -1,3 +1,4 @@
+import { grupe, grupaSql } from '../lib/grupe-shop.js';
 import { javnaLista } from '../lib/javni-kes.js';
 import { mjeriPretragu } from '../lib/nadzor.js';
 import { bezKvacica, filterModela, opisDijela, katalogUslov } from '../lib/indeksi-pretrage.js';
@@ -104,11 +105,13 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
     FROM generacije g JOIN modeli mo ON mo.id = g.model_id JOIN marke m ON m.id = mo.marka_id
     WHERE g.id = $1`, [int(req.params.id)]);
   if (!g) return res.status(404).json({ greska: 'Generacija ne postoji.' });
-  const { rows: kategorije } = await q(`
-    SELECT k.id, k.naziv, k.slug, k.ikona,
-      (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
-       WHERE d.generacija_id = $1 AND d.kategorija_id = k.id AND ${AKTIVAN}) broj
-    FROM kategorije k ORDER BY k.redoslijed`, [g.id]);
+  const p=[g.id];
+  const { rows }=await q(`SELECT ${grupaSql(p)} AS grupa, count(*)::int broj
+    FROM dijelovi d JOIN otpadi o ON o.id=d.otpad_id AND ${VIDLJIV()}
+    LEFT JOIN kategorije k ON k.id=d.kategorija_id
+    WHERE d.generacija_id=$1 AND ${AKTIVAN} GROUP BY 1`,p);
+  const brojevi=new Map(rows.map(r=>[r.grupa,r.broj]));
+  const kategorije=grupe.map(({slug,naziv})=>({id:slug,slug:'grupa-'+slug,naziv,broj:brojevi.get(slug)||0}));
   res.json({ ...g, kategorije, ukupno: kategorije.reduce((s, k) => s + k.broj, 0) });
 }));
 
@@ -315,7 +318,12 @@ r.get('/dijelovi', opcionalno, asyncH(async (req, res) => {
   if (String(req.query.marka).startsWith('izvor:')) dodaj("d.spec->>'marka_izvora' = ?", String(req.query.marka).slice(6));
   else if (req.query.marka) dodaj('m.slug = ?', String(req.query.marka));
   if (req.query.generacija) dodaj('d.generacija_id = ?', int(req.query.generacija));
-  if (req.query.kategorija) dodaj('k.slug = ?', String(req.query.kategorija));
+  if (req.query.kategorija) {
+    const slug=String(req.query.kategorija);
+    const grupa=grupe.find(g=>'grupa-'+g.slug===slug);
+    if (grupa && req.query.generacija) dodaj(grupaSql(p)+' = ?',grupa.slug);
+    else dodaj('k.slug = ?',slug);
+  }
   if (req.query.donor) dodaj('d.donor_id = ?', int(req.query.donor, 0));
   if (req.query.otpad) dodaj('o.slug = ?', String(req.query.otpad));
   if (req.query.grad) sadrzi('o.grad', req.query.grad);

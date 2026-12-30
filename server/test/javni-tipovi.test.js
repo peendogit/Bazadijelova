@@ -90,4 +90,16 @@ test('Katalog čuva artikle, strane i stare nazive, bez ponovnog dodavanja', asy
   assert.equal((await get('/dijelovi?model=%25')).ukupno, 0);
   await db.exec("UPDATE modeli SET naziv='Testmodel' WHERE id=1");
   assert.equal((await get('/dijelovi?model=Testmodel')).ukupno, 1);
+  await db.exec(`INSERT INTO dijelovi(otpad_id,generacija_id,naziv,spec) VALUES
+    (1,1,'Far lijevi','{"tip_izvora":"FAR"}'),(1,1,'Zadnji branik','{}'),
+    (1,1,'Brava vrata','{}'),(1,1,'Alternator','{}'),(1,1,'Crijevo serva','{}');`);
+  const model=await get('/generacije/1');
+  assert.equal(model.kategorije.length,23);
+  assert.equal(model.ukupno,6);
+  for(const slug of ['naprijed','nazad','vrata','motor','prednji','ostalo']) {
+    const grupa=model.kategorije.find(x=>x.id===slug);
+    assert.equal(grupa.broj,1,slug);
+    const rez=await get('/dijelovi?generacija=1&kategorija='+grupa.slug);
+    assert.equal(rez.ukupno,grupa.broj,slug);
+  }
 });
