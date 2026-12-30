@@ -1,3 +1,4 @@
+import KatalogMarki from '../components/KatalogMarki.jsx';
 import { usePovratak } from '../povratak.js';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -48,6 +49,7 @@ export default function Pocetna() {
     <>
       <InstalirajBaner />
       <Pretraga pocetna pocetni={filteri} onPretraga={pretrazi} />
+      {!upit && <KatalogMarki />}
       {stat && (
         <div className="statistika" style={{ padding: '0 6px' }}>
           <span><b>{stat.dijelova.toLocaleString('bs-BA')}</b> {stat.dijelova === 1 ? 'dio' : 'dijelova'} na stanju</span>
