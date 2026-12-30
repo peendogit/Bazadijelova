@@ -4,33 +4,80 @@ import { api } from '../api.js';
 import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
 
-import Silueta from '../components/Silueta.jsx';
+import { normalno } from '../components/Izbor.jsx';
+import Silueta, { OsnovaAuta } from '../components/Silueta.jsx';
 import './generacija.css';
 
+const primjeri={
+  airbag:'Vazdušni jastuci za vozača, suvozača i sjedišta',
+  senzori:'Parking senzori, releji, senzor pritiska',
+  moduli:'Akumulator, računar motora, moduli',
+  enterijer:'Sjedišta, nasloni, pretinci, tepisi',
+  gorivo:'Rezervoar, pumpa i crijeva goriva',
+  grijanje:'Hladnjak, kompresor klime, ventilator',
+  instrumenti:'Kilometar sat, displej, dugmad',
+  izduv:'Auspuh, katalizator, DPF, lambda sonda',
+  naprijed:'Farovi, hauba, prednji branik, blatobran',
+  nazad:'Stop svjetla, zadnji branik, spojler',
+  karoserija:'Lajsne, zaštita poda, amortizer gepeka',
+  kocnice:'Diskovi, kliješta, ABS pumpa, ručna kočnica',
+  pogon:'Mjenjač, kvačilo, zamajac, kardan',
+  motor:'Motor, alternator, anlaser, dizne',
+  pranje:'Brisači, prskalice, pumpica za staklo',
+  prednji:'Prednji amortizeri, opruge, letva volana',
+  prozori:'Šoferšajbna, bočna i zadnja stakla',
+  retrovizori:'Lijevi i desni vanjski retrovizor',
+  sasija:'Krov, stranice vozila, kuka za vuču',
+  volan:'Volan, stub volana, pedale gasa i kočnice',
+  vrata:'Vrata, brave, podizači stakala, gepek',
+  zadnji:'Zadnji amortizeri, opruge, ležajevi',
+  ostalo:'Krovni nosači, antena, kablovi'
+};
+
+const rijeci = s => normalno(s).replace(/ije/g,'e').replace(/mjenjac/g,'menjac').replace(/sjedist/g,'sedist')
+  .split(/[^a-z0-9]+/).filter(Boolean);
+
 function Grupe({g}) {
-  const [izbor,oznaci]=useState(null);
-  const aktivna=izbor || g.kategorije.find(k=>k.id==='motor' && k.broj) ||
-    g.kategorije.find(k=>k.broj) || g.kategorije[0];
-  const link=k=>`/dijelovi?generacija=${g.id}&kategorija=${k.slug}`;
-  if(!aktivna) return null;
-  return <div className="grupe-vozila">
-    <div className="grupe-lista">
-      {g.kategorije.map(k=><div key={k.id} className={'grupa-red'+(k===aktivna?' aktivna':'')+(!k.broj?' prazna':'')}
-        onPointerEnter={e=>{if(e.pointerType==='mouse') oznaci(k);}} onFocus={()=>oznaci(k)}>
-        <button type="button" aria-pressed={k===aktivna} onClick={()=>oznaci(k)}>
-          <span>{k.naziv}</span><b>{k.broj}</b>
-        </button>
-        {k.broj>0 ? <Link to={link(k)} aria-label={'Otvori grupu '+k.naziv}><span aria-hidden="true">›</span></Link> : <span/>}
-      </div>)}
-    </div>
-    <div className="grupa-prikaz">
-      <Silueta grupa={aktivna.id}/>
-      <div className="grupa-opis" aria-live="polite">
-        <strong>{aktivna.naziv}</strong>
-        {aktivna.broj>0 ? <Link className="dugme" to={link(aktivna)}>Prikaži ({aktivna.broj}) →</Link> : <small>Nema na stanju</small>}
+  const [unos,trazi]=useState('');
+  const trazeno=rijeci(unos);
+  const lista=g.kategorije.map(k=>{
+    const opis=primjeri[k.id]||'';
+    const glavno=rijeci(k.naziv+' '+opis);
+    const sve=glavno.concat(rijeci((k.tipovi||[]).join(' ')));
+    const rang=trazeno.every(t=>glavno.some(r=>r.startsWith(t)))?0:
+      trazeno.every(t=>sve.some(r=>r.startsWith(t)))?1:2;
+    return {...k,opis,rang};
+  }).filter(k=>k.rang<2).sort((a,b)=>a.rang-b.rang);
+
+  return <>
+    <div className="grupa-trazi">
+      <label htmlFor="trazi-grupu">Koji dio tražite?</label>
+      <div className="polje-pretrage"><I.Lupa/>
+        <input id="trazi-grupu" type="search" placeholder="Npr. far, sjedište ili akumulator"
+          value={unos} onChange={e=>trazi(e.target.value)}/>
       </div>
     </div>
-  </div>;
+    <OsnovaAuta/>
+    {trazeno.length>0 && <div role="status" className="grupa-rez">
+      {lista.length?'Broj grupa: '+lista.length:'Nema odgovarajuće grupe.'}
+      <Link to={'/dijelovi?generacija='+g.id+'&q='+encodeURIComponent(unos.trim())}>Traži u oglasima →</Link>
+    </div>}
+    <div className="grupe-vozila">
+      {lista.map(k=>{
+        const sadrzaj=<>
+          <Silueta grupa={k.id}/>
+          <div className="grupa-tekst">
+            <h3>{k.naziv}</h3>
+            <span>{k.opis}</span>
+            <b>{k.broj ? <>Na stanju · {k.broj}<span aria-hidden="true">→</span></> : 'Nema na stanju'}</b>
+          </div>
+        </>;
+        return k.broj ? <Link key={k.id} className="grupa-kartica"
+          to={`/dijelovi?generacija=${g.id}&kategorija=${k.slug}`}>{sadrzaj}</Link>
+          : <div key={k.id} className="grupa-kartica prazna">{sadrzaj}</div>;
+      })}
+    </div>
+  </>;
 }
 
 export default function Generacija() {

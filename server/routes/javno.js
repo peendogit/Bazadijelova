@@ -111,7 +111,7 @@ r.get('/generacije/:id', asyncH(async (req, res) => {
     LEFT JOIN kategorije k ON k.id=d.kategorija_id
     WHERE d.generacija_id=$1 AND ${AKTIVAN} GROUP BY 1`,p);
   const brojevi=new Map(rows.map(r=>[r.grupa,r.broj]));
-  const kategorije=grupe.map(({slug,naziv})=>({id:slug,slug:'grupa-'+slug,naziv,broj:brojevi.get(slug)||0}));
+  const kategorije=grupe.map(({slug,naziv,tipovi})=>({id:slug,slug:'grupa-'+slug,naziv,tipovi,broj:brojevi.get(slug)||0}));
   res.json({ ...g, kategorije, ukupno: kategorije.reduce((s, k) => s + k.broj, 0) });
 }));
 

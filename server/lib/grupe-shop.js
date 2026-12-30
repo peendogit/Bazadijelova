@@ -4,7 +4,7 @@ import { normTip } from './javni-tipovi.js';
 // Javni katalog shop.delicauto.com/dijelovi i /api/stablo po grupi.
 // Zadržavamo izvorne kategorije i veze, a grupišemo samo u prikazu modela.
 const katalog=JSON.parse(readFileSync(new URL('../db/grupe-shop.json',import.meta.url),'utf8'));
-export const grupe=katalog.map(({slug,naziv})=>({slug,naziv}));
+export const grupe=katalog;
 const kljuc=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'dj');
 const mapa={};
 for(const {slug,tipovi} of katalog) {
