@@ -7,6 +7,13 @@ import * as I from '../components/Ikone.jsx';
 
 const inicijali = (n) => n.replace(/[^A-Za-zČĆŠĐŽčćšđž ]/g, '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
+function LogoMarke({marka}) {
+  const [greska,postavi]=useState(false);
+  return <div className="marka-logo" aria-hidden="true">
+    {greska ? inicijali(marka.naziv) : <img alt="" src={'/znakovi-marki/'+marka.slug+'.png'} onError={()=>postavi(true)}/>}
+  </div>;
+}
+
 export default function Marka() {
   const { slug } = useParams();
   const [m, setM] = useState(null);
@@ -39,7 +46,7 @@ export default function Marka() {
       <div className="kartica">
         <div className="kartica-tijelo">
           <div className="marka-zaglavlje">
-            <div className="marka-logo">{inicijali(m.naziv)}</div>
+            <LogoMarke key={m.slug} marka={m}/>
             <div>
               <h1>{m.naziv}</h1>
               <div className="legenda">
