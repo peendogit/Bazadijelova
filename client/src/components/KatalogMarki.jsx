@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
-import ikone from '../marke.svg';
 
 const marke = [
   ['Audi','audi'], ['BMW','bmw'], ['Citroen','citroen'],
   ['Ford','ford'], ['Hyundai','hyundai'], ['Kia','kia'],
-  ['Mazda','mazda'], ['Mercedes','mercedes-benz','mercedes'], ['Nissan','nissan'],
+  ['Mazda','mazda'], ['Mercedes','mercedes-benz'], ['Nissan','nissan'],
   ['Opel','opel'], ['Peugeot','peugeot'], ['Renault','renault'],
   ['Seat','seat'], ['Škoda','skoda'], ['Toyota','toyota'],
   ['Volvo','volvo'], ['VW','volkswagen']
@@ -14,9 +13,9 @@ export default function KatalogMarki() {
   return <section className="pocetni-katalog" aria-labelledby="naslov-kataloga">
     <h2 id="naslov-kataloga"><Link to="/marke">Katalog dijelova</Link></h2>
     <div className="izbor-marki">
-      {marke.map(([naziv,slug,znak=slug])=>
+      {marke.map(([naziv,slug])=>
         <Link key={slug} to={'/marka/'+slug}>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><use href={ikone+'#'+znak}/></svg>
+          <img alt="" src={'/znakovi-marki/'+slug+'.png'}/>
           {naziv}
         </Link>)}
       <Link to="/marke" className="sve-marke">

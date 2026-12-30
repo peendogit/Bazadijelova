@@ -943,7 +943,7 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
   min-height:84px; background:white; color:var(--tekst); font-weight:600; line-height:1.2;
   border:1px solid var(--linija); border-radius:12px;
 }
-.izbor-marki svg { width:38px; height:38px; fill:currentColor; }
+.izbor-marki img { width:52px; height:42px; object-fit:contain; }
 .izbor-marki .sve-marke svg { fill:none; width:30px; }
 .izbor-marki .sve-marke { color:var(--plava); background:var(--plava-svijetla); border-color:#ccdcec; }
 .izbor-marki a:is(:hover,:focus-visible) { color:var(--plava); border-color:var(--plava); }
@@ -951,5 +951,5 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 @media(max-width:570px) {
   .izbor-marki { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
   .izbor-marki a { min-height:68px; font-size:.94rem; gap:3px; }
-  .izbor-marki svg { width:32px; height:32px; }
+  .izbor-marki img { width:46px; height:36px; }
 }
