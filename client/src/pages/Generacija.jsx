@@ -5,7 +5,6 @@ import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 import * as I from '../components/Ikone.jsx';
 
 import { normalno } from '../components/Izbor.jsx';
-import Silueta, { OsnovaAuta } from '../components/Silueta.jsx';
 import './generacija.css';
 
 const primjeri={
@@ -57,7 +56,6 @@ function Grupe({g}) {
           value={unos} onChange={e=>trazi(e.target.value)}/>
       </div>
     </div>
-    <OsnovaAuta/>
     {trazeno.length>0 && <div role="status" className="grupa-rez">
       {lista.length?'Broj grupa: '+lista.length:'Nema odgovarajuće grupe.'}
       <Link to={'/dijelovi?generacija='+g.id+'&q='+encodeURIComponent(unos.trim())}>Traži u oglasima →</Link>
@@ -65,7 +63,7 @@ function Grupe({g}) {
     <div className="grupe-vozila">
       {lista.map(k=>{
         const sadrzaj=<>
-          <Silueta grupa={k.id}/>
+          <img className="crtez-grupe" alt="" loading="lazy" width="384" height="341" src={`/sklopovi/${k.id}.webp`}/>
           <div className="grupa-tekst">
             <h3>{k.naziv}</h3>
             <span>{k.opis}</span>
