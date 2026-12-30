@@ -36,6 +36,7 @@ export function ListaDijelova({ fiksno = {}, nazivDonora }) {
     ...Object.fromEntries((fiksno.donor ? (mozeTraziti ? ['q'] : []) : [...polja,'godiste','sifra','internet_id','oem','tacno']).map(k => [k, sp.get(k) || ''])),
     sort: sp.get('sort') || 'novo', strana: sp.get('strana') || '1', ...fiksno,
   };
+  const izKataloga = filteri.generacija || sp.get('iz') === 'katalog';
   const kljuc = qs(filteri);
   useEffect(() => {
     let aktivno = true;
@@ -59,7 +60,12 @@ export function ListaDijelova({ fiksno = {}, nazivDonora }) {
   }, [sp, setSp, navigate, fiksno.donor]);
   return (
     <>
-      {!fiksno.donor && <Pretraga key={valuta} />}
+      {!fiksno.donor && (izKataloga ? (
+        <details className="katalog-pretraga">
+          <summary>Detaljna pretraga</summary>
+          <Pretraga key={valuta} />
+        </details>
+      ) : <Pretraga key={valuta} />)}
       <section id="rezultati-pretrage">
         {fiksno.donor && mozeTraziti && <PretragaVozila key={fiksno.donor} upit={filteri.q} postavi={postavi} />}
         <div className="traka">

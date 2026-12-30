@@ -953,3 +953,9 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
   .izbor-marki a { min-height:68px; font-size:.94rem; gap:3px; }
   .izbor-marki img { width:46px; height:36px; }
 }
+
+.katalog-pretraga > summary {
+  width:fit-content; padding:10px 14px; border-radius:9px; cursor:pointer;
+  color:var(--plava); background:var(--plava-svijetla); font-weight:600;
+}
+.katalog-pretraga[open] > summary { margin-bottom:10px; }

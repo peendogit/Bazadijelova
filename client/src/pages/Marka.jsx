@@ -41,7 +41,7 @@ export default function Marka() {
     <>
       <div className="traka">
         <Mrvice stavke={[['Početna', '/'], ['Marke', '/marke'], [m.naziv]]} />
-        <Link to={`/dijelovi?marka=${m.slug}`} className="dugme"><I.Lupa />Traži {m.naziv}</Link>
+        <Link to={`/dijelovi?marka=${m.slug}&iz=katalog`} className="dugme"><I.Lupa />Traži {m.naziv}</Link>
       </div>
       <div className="kartica">
         <div className="kartica-tijelo">
