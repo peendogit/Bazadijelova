@@ -59,7 +59,16 @@ Završene i provjerene izmjene šalji direktno na main bez dodatne potvrde koris
 
 Prije poruke za novi chat ažuriraj AGENTS.md i provjeri origin/main. Poruku uvijek napiši u jednom ograđenom tekstualnom bloku radi kopiranja jednim klikom. Koristi latinicu i ijekavicu.
 
-### Stanje nakon funkcionalnog commita `f03b9a3`
+### Stanje nakon funkcionalnog commita `5650394`
+
+- Servisi imaju popravke, izbor modela ili slobodan unos, ponude, obračun i PDF, omiljene otpade, grupne i privatne upite. Oba OEM broja iz popravke traže se bez filtera vozila. Kod pretrage po nazivu zadržava se model. U narudžbama i upitima kontakt je iza jedne ikonice. Jedna cijena dostave se ne ponavlja.
+- Ispod brze pretrage je Katalog dijelova sa 17 logotipa bez dodatnih natpisa i pločicom „Sve marke“. Katalog se sklanja kad stignu rezultati. Na telefonu ostaju brzi tabovi. Abecedni pregled ima pretragu, skok na slova i jednu plutajuću strelicu. Početna unaprijed učitava `/api/marke?lista=1` bez brojanja oglasa. Ostali potrošači i dalje dobijaju brojeve preko `/api/marke`.
+- Nakon izbora modela `Generacija.jsx` prikazuje 23 grupe prema Delić Shopu. Veze za 370 različitih tipova su u `server/db/grupe-shop.json`. Kartice imaju primjere, pretragu po nazivu i 3D WebP ilustracije iz `client/public/sklopovi/` (varijanta 2). Detaljna pretraga je sklopljena pri ulasku iz kataloga. Direktan ulazak u Dijelove zadržava otvorenu pretragu.
+- Varijanta 3 s izdvojenim plavim sklopovima isporučena je korisniku kao zaseban ZIP za Claude i Delić Shop. Paket je izvan repozitorija. Na Bazi ostaje varijanta 2.
+- Uvoz ponovo provjerava starije nepotvrđene prijedloge po otpadu, marki, izvornom nazivu, jedinstvenom rasponu generacije i godištu. Čuvaj ručna pravila i izuzetke. Uparivanje prikazuje broj neuparenih dijelova u grupi. Testirani su Audi A6 C7, Mercedes ML W164 i Škoda Octavia A7. Stvarni rezultat poslije naredne sinhronizacije nije provjeren. Za Auto Otpad Delić (ID 1) provjeri aktuelne brojeve i obuhvat zaliha prije zaključaka o ranijoj razlici od oko 60 dijelova.
+- Na oba domena provjereni su `index-BljHSrNK.js`, `Uparivanje-AS6Bfeuh.js` i HTTP 200 na `/api/zdravlje`. Prošla su 44 serverska testa i zasebno četiri testa uparivanja nakon dopune. Opterećenje na dva miliona dijelova još nije testirano.
+
+### Ranije stanje nakon funkcionalnog commita `f03b9a3`
 
 - Oba domena učitavaju `index-Kk8gGQDR.js`, a `/api/zdravlje` vraća HTTP 200. Glavni JavaScript je oko 78 kB uz gzip. Svih 40 serverskih testova prošlo je uz optimizaciju. Kasnije izmjene su samo na klijentu. Posljednji build i provjera poštarine na 320, 390 i 1366 px prošli su s probnim podacima.
 - Optimizovana verzija je na main. Početna i pretraga dijelova učitavaju se odmah. Za ostale stranice i tabove koristi `client/src/lijeno.js` i jedinstven naziv modula. Novi tabovi panela idu u `client/src/pages/panel/`. Admin.jsx sadrži zajednički spisak tabova za telefon i desktop. Pregled, Pošta i Servisi su u `client/src/pages/admin/`.
