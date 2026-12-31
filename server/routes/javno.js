@@ -55,7 +55,11 @@ r.get('/vozila', asyncH((req, res) => javnaLista(req,res,'vozila',300,async () =
   return rows;
 })));
 
-r.get('/marke', asyncH(async (_req, res) => {
+r.get('/marke', asyncH(async (req, res) => {
+  if (req.query.lista === '1') {
+    return javnaLista(req, res, 'marke-lista', 300, async () =>
+      (await q('SELECT id, naziv, slug FROM marke ORDER BY naziv')).rows);
+  }
   const { rows } = await q(`
     SELECT m.id, m.naziv, m.slug,
       (SELECT COUNT(*)::int FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}

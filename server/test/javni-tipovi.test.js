@@ -93,6 +93,8 @@ test('Katalog čuva artikle, strane i stare nazive, bez ponovnog dodavanja', asy
   await db.exec(`INSERT INTO dijelovi(otpad_id,generacija_id,naziv,spec) VALUES
     (1,1,'Far lijevi','{"tip_izvora":"FAR"}'),(1,1,'Zadnji branik','{}'),
     (1,1,'Brava vrata','{}'),(1,1,'Alternator','{}'),(1,1,'Crijevo serva','{}');`);
+  assert.deepEqual(await get('/marke?lista=1'), [{id:1,naziv:'Volkswagen',slug:'vw'}]);
+  assert.equal((await get('/marke'))[0].broj, 1);
   const model=await get('/generacije/1');
   assert.equal(model.kategorije.length,23);
   assert.equal(model.ukupno,6);

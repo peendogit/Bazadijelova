@@ -8,6 +8,23 @@ import './marke.css';
 
 const abeceda = new Intl.Collator(['bs-Latn', 'hr'], { numeric:true });
 
+let zahtjev;
+let vrijediDo = 0;
+
+export function ucitajMarke() {
+  if (Date.now() >= vrijediDo) {
+    vrijediDo = Infinity;
+    zahtjev = api('/marke?lista=1').then(lista => {
+      vrijediDo = Date.now() + 300000;
+      return lista.sort((a,b)=>abeceda.compare(a.naziv,b.naziv));
+    }).catch(err => {
+      vrijediDo = 0;
+      throw err;
+    });
+  }
+  return zahtjev;
+}
+
 function skoci(id) {
   const cilj = document.getElementById(id);
   cilj?.focus({preventScroll:true});
@@ -37,7 +54,7 @@ export default function Marke() {
   const [filter, setFilter] = useState('');
   const [greska, postaviGresku] = useState(false);
   useEffect(() => {
-    api('/marke').then(lista=>setMarke(lista.sort((a,b)=>abeceda.compare(a.naziv,b.naziv))))
+    ucitajMarke().then(setMarke)
       .catch(()=>postaviGresku(true));
   }, []);
   if (greska) return <p role="alert">Trenutno nije moguće učitati marke.</p>;
