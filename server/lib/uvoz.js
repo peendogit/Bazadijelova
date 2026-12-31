@@ -1,6 +1,6 @@
 import { oznake as mjereTocka } from '../../tockovi.mjs';
 import { zakljucaj, pravila } from './uparivanje.js';
-import { ALIJASI_MARKI } from './generacije.js';
+import { ALIJASI_MARKI, rasponIzVozila } from './generacije.js';
 import { uveziDonore, osvjeziKatalogDonora } from './donori.js';
 import { specifikacije, atributi } from './specifikacije.js';
 import crypto from 'crypto';
@@ -327,22 +327,50 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     rez.prodanih = rowCount;
   }
 
-  // Dijelovi koji nisu u ovom uvozu (prodani, stari) ostaju s ranijom procjenom, a nepromijenjeni
-  // dobiju samo novu sigurnost. Kad je isti naziv vozila s istim prijedlogom sigurno uparen,
-  // postavi generaciju i njima. Ručno ispravljeno se ne dira.
-  const { rowCount: potvrdjeno } = await db.query(
-    `UPDATE dijelovi d SET generacija_id=d.auto_gen, sigurnost='visoka', marka_id=coalesce(d.auto_marka,d.marka_id)
-     FROM (SELECT DISTINCT izvor_vozila, auto_gen, godiste FROM dijelovi
-       WHERE otpad_id=$1 AND sigurnost='visoka' AND NOT rucno_vozilo AND auto_gen IS NOT NULL) s
-     WHERE d.otpad_id=$1 AND d.generacija_id IS NULL AND NOT d.rucno_vozilo
-       AND d.izvor_vozila=s.izvor_vozila AND d.auto_gen=s.auto_gen AND d.godiste IS NOT DISTINCT FROM s.godiste
-       AND NOT EXISTS (SELECT 1 FROM pravila_vozila p WHERE p.otpad_id=d.otpad_id
-         AND p.kljuc IN (d.izvor_vozila, 'v:' || d.donor_id))`,
-    [otpadId]
-  );
-  rez.potvrdjeno = potvrdjeno;
+  // I prodani dijelovi ulaze u pregled. Ponovo provjeri njihove izvorne nazive
+  // čak i kad u trenutnoj pošiljci nema dijela s istim godištem.
+  const { rows: izvori } = await db.query(`SELECT DISTINCT izvor_vozila FROM dijelovi
+    WHERE otpad_id=$1 AND generacija_id IS NULL AND NOT rucno_vozilo
+      AND izvor_vozila IS NOT NULL AND auto_gen IS NOT NULL`, [otpadId]);
+  const tacni = [];
+  for (const {izvor_vozila: naziv} of izvori) {
+    const [ime,model,vozilo,...ostalo] = naziv.slice(2).split(' · ');
+    const raspon = rasponIzVozila(vozilo);
+    if (!raspon?.do || ostalo.length || slugify(vozilo.split('(')[0]) !== slugify(model)) continue;
+    const slug = slugify(ime);
+    const marka = kat.marke.find(m => m.slug === (ALIJASI_MARKI[slug] || slug));
+    if (!marka) continue;
+    const kandidati = kandidatiPoNazivu(kat.nazivi,marka.id,{model}) ||
+      kat.gens.filter(g => g.marka_id === marka.id && slugify(g.naziv) === slugify(model));
+    const isti = kandidati.filter(g => g.od_god === raspon.od && g.do_god === raspon.do);
+    if (isti.length === 1) tacni.push({naziv,gen:isti[0].id,marka:marka.id,od:raspon.od,kraj:raspon.do});
+  }
+  // Zadrži prethodnu potvrdu po istom godištu. Za različita godišta traži
+  // tačan raspon i isti prijedlog, uz istu toleranciju kao godineSeSlazu.
+  rez.potvrdjeno = 0;
+  if (izvori.length) {
+    const { rowCount } = await db.query(
+      `WITH sigurni AS (
+         SELECT DISTINCT izvor_vozila naziv,auto_gen gen,godiste,NULL::int marka,NULL::int od,NULL::int kraj
+         FROM dijelovi WHERE otpad_id=$1 AND sigurnost='visoka' AND NOT rucno_vozilo AND auto_gen IS NOT NULL
+         UNION ALL
+         SELECT naziv,gen,NULL,marka,od,kraj FROM jsonb_to_recordset($2::jsonb)
+           AS x(naziv text,gen int,marka int,od int,kraj int)
+       )
+       UPDATE dijelovi d SET generacija_id=d.auto_gen, sigurnost='visoka', marka_id=mo.marka_id
+       FROM sigurni s JOIN generacije g ON g.id=s.gen JOIN modeli mo ON mo.id=g.model_id
+       WHERE d.otpad_id=$1 AND d.generacija_id IS NULL AND NOT d.rucno_vozilo
+         AND d.auto_gen=s.gen AND d.izvor_vozila=s.naziv AND NOT g.arhivirana
+         AND (d.auto_marka IS NULL OR d.auto_marka=mo.marka_id)
+         AND ((s.od IS NULL AND d.godiste IS NOT DISTINCT FROM s.godiste)
+           OR (s.marka=mo.marka_id AND (d.godiste IS NULL OR d.godiste BETWEEN s.od-1 AND s.kraj+1)))
+         AND NOT EXISTS (SELECT FROM pravila_vozila p WHERE p.otpad_id=d.otpad_id
+           AND p.kljuc IN (d.izvor_vozila, 'v:' || d.donor_id))`,
+      [otpadId,JSON.stringify(tacni)]);
+    rez.potvrdjeno = rowCount;
+  }
 
-  if (rez.novih || rez.azuriranih || rez.prodanih || dopuna.length || potvrdjeno) await osvjeziKatalogDonora(db,otpadId);
+  if (rez.novih || rez.azuriranih || rez.prodanih || dopuna.length || rez.potvrdjeno) await osvjeziKatalogDonora(db,otpadId);
   if (rez.preko_limita) rez.greske.unshift(`${rez.preko_limita} dijelova nije dodano: dostignut limit besplatnog paketa (${paket.limit}).`);
   rez.greske = rez.greske.slice(0, 50);
   await db.query(

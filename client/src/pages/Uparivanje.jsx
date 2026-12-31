@@ -105,7 +105,7 @@ function Pravila({ otpad, api }) {
         {r.podaci && <div>{r.podaci.naziv} · {r.podaci.opis}</div>}
         <span>Dijelovi ({r.dijelova})</span></div>
       <div><small>U Bazi</small><strong>{nazivi(r.trenutno)}</strong>
-        <span>{status(r)}{r.pravilo && ' · ručno'}</span>
+        <span>{status(r)}{r.neupareno > 0 && ` (${r.neupareno} od ${r.dijelova})`}{r.pravilo && ' · ručno'}</span>
         {(r.pravilo || nazivi(r.trenutno)!==nazivi(r.prijedlog)) && <div>Automatski prijedlog · {nazivi(r.prijedlog)}</div>}</div>
       <div>{r.kljuc!=='bez' && <button className="dugme malo" onClick={()=>uredi(r)}>{izvor ? 'Ispravi vozilo' : 'Uredi pravilo'}</button>}
         {!izvor && r.vozila>0 && <button className="dugme obrub malo" onClick={()=>prikazi(r.kljuc)}>Vozila ({r.vozila})</button>}</div>

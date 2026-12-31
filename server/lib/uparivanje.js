@@ -17,7 +17,7 @@ const katalog = `SELECT g.id,m.naziv marka,mo.naziv model,g.naziv,g.od_god,g.do_
 export async function pregled(db, otpad, izvor) {
   const pojedinacno = !!izvor;
   const { rows } = await db.query(`SELECT ${pojedinacno ? "('v:' || d.donor_id)" : 'd.izvor_vozila'} kljuc,
-    count(*)::int dijelova,count(DISTINCT d.donor_id)::int vozila,
+    count(*)::int dijelova,count(*) FILTER (WHERE d.generacija_id IS NULL)::int neupareno,count(DISTINCT d.donor_id)::int vozila,
     array_agg(DISTINCT d.generacija_id) trenutno,array_agg(DISTINCT d.auto_gen) prijedlog,
     min(CASE WHEN d.auto_gen IS NULL THEN 0 WHEN d.sigurnost='visoka' THEN 2 ELSE 1 END) nivo
     ${pojedinacno ? ",v.izvor_id,v.podaci-'slike' AS podaci" : ''}
