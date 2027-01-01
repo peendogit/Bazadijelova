@@ -1,3 +1,4 @@
+import { VIDLJIV } from '../lib/zivo.js';
 import { snimiProfil } from '../lib/admin-profili.js';
 import bcrypt from 'bcryptjs';
 import { nadzor, duplikati } from '../lib/nadzor.js';
@@ -15,6 +16,53 @@ const r = Router();
 r.use(uloga('admin'), dnevnik);
 r.post('/profili/:tip', asyncH(snimiProfil));
 r.put('/profili/:tip/:id', asyncH(snimiProfil));
+
+r.get('/potraznja', asyncH(async (req, res) => {
+  const dana = [7, 30, 90, 365].includes(int(req.query.dana)) ? int(req.query.dana) : 30;
+  const P = `p.kreiran > NOW() - make_interval(days => $1::int)`;
+  const par = [dana];
+  const AKT = `x.status = 'aktivan' AND x.kolicina > 0`;
+  const [ukupno, vozila, tipovi, nema] = await Promise.all([
+    q(`SELECT p.vrsta, COUNT(*)::int n, COUNT(DISTINCT p.posjetilac)::int kupaca FROM potraznja p WHERE ${P} GROUP BY p.vrsta`, par),
+    q(`WITH d AS (
+         SELECT p.generacija_id,
+           COUNT(*) FILTER (WHERE p.vrsta = 'pretraga')::int pretraga,
+           COUNT(*) FILTER (WHERE p.vrsta = 'pregled')::int pregleda,
+           COUNT(*) FILTER (WHERE p.vrsta IN ('upit','zahtjev'))::int upita,
+           COUNT(*) FILTER (WHERE p.vrsta = 'narudzba')::int narudzbi,
+           COUNT(DISTINCT p.posjetilac)::int kupaca
+         FROM potraznja p WHERE ${P} AND p.generacija_id IS NOT NULL GROUP BY p.generacija_id)
+       SELECT d.*, m.naziv marka, g.naziv generacija, g.od_god, g.do_god,
+         (SELECT COUNT(*)::int FROM dijelovi x JOIN otpadi o ON o.id = x.otpad_id AND ${VIDLJIV()} WHERE x.generacija_id = d.generacija_id AND ${AKT}) na_trzistu
+       FROM d JOIN generacije g ON g.id = d.generacija_id JOIN modeli mo ON mo.id = g.model_id JOIN marke m ON m.id = mo.marka_id
+       ORDER BY d.kupaca DESC, (d.pretraga + d.pregleda + 3 * d.upita + 5 * d.narudzbi) DESC LIMIT 25`, par),
+    q(`WITH d AS (
+         SELECT p.tip_id, COUNT(DISTINCT p.posjetilac)::int kupaca, COUNT(*)::int puta,
+           COUNT(*) FILTER (WHERE p.vrsta IN ('upit','zahtjev','narudzba'))::int ozbiljnih
+         FROM potraznja p WHERE ${P} AND p.tip_id IS NOT NULL GROUP BY p.tip_id)
+       SELECT d.*, t.naziv,
+         (SELECT COUNT(*)::int FROM dijelovi x JOIN otpadi o ON o.id = x.otpad_id AND ${VIDLJIV()} WHERE x.tip_id = d.tip_id AND ${AKT}) na_trzistu
+       FROM d JOIN tipovi_dijelova t ON t.id = d.tip_id ORDER BY d.kupaca DESC, d.ozbiljnih DESC LIMIT 20`, par),
+    q(`SELECT COALESCE(p.oem_norm, lower(p.tekst), NULLIF(concat_ws(' · ', NULLIF(concat_ws(' ', m.naziv, g.naziv), ''), k.naziv), '')) pojam,
+         bool_or(p.oem_norm IS NOT NULL) je_oem, bool_or(p.vrsta = 'zahtjev') zahtjev,
+         COUNT(DISTINCT p.posjetilac)::int kupaca, COUNT(*)::int puta, MAX(p.kreiran) zadnje
+       FROM potraznja p
+       LEFT JOIN marke m ON m.id = p.marka_id LEFT JOIN generacije g ON g.id = p.generacija_id LEFT JOIN kategorije k ON k.id = p.kategorija_id
+       WHERE ${P} AND ((p.vrsta = 'pretraga' AND p.rezultata = 0) OR p.vrsta = 'zahtjev')
+       GROUP BY 1 HAVING COALESCE(p.oem_norm, lower(p.tekst), NULLIF(concat_ws(' · ', NULLIF(concat_ws(' ', m.naziv, g.naziv), ''), k.naziv), '')) IS NOT NULL
+       ORDER BY kupaca DESC, zadnje DESC LIMIT 25`, par),
+  ]);
+  const zbir = Object.fromEntries(ukupno.rows.map((x) => [x.vrsta, x]));
+  res.json({
+    dana,
+    trziste: {
+      pretraga: zbir.pretraga?.n || 0, pregleda: zbir.pregled?.n || 0, upita: zbir.upit?.n || 0,
+      zahtjeva: zbir.zahtjev?.n || 0, narudzbi: zbir.narudzba?.n || 0,
+      kupaca: Math.max(...ukupno.rows.map((x) => x.kupaca), 0),
+    },
+    vozila: vozila.rows, tipovi: tipovi.rows, nema: nema.rows,
+  });
+}));
 
 r.get('/poste', asyncH(async (req,res) => {
   res.json((await q('SELECT id,naziv,aktivna FROM katalog_posta ORDER BY naziv')).rows);

@@ -48,6 +48,19 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   };
   const a=(await poziv('/auth/prijava','',{email:'a@example.org',lozinka})).cookie;
   const o=(await poziv('/auth/prijava','',{email:'o@example.org',lozinka})).cookie;
+  await t.test('Potražnja odvaja otpad od opšte statistike', async()=>{
+    await db.exec(`INSERT INTO potraznja(vrsta,otpad_id,posjetilac) VALUES
+      ('pregled',1,'a'),('pregled',2,'b'),('pretraga',NULL,'c')`);
+    await poziv('/admin/potraznja',o,undefined,'GET',403);
+    const lokalno=(await poziv('/moj-otpad/potraznja?otpad=2&dana=7',o)).data;
+    assert.deepEqual(Object.keys(lokalno).sort(),['dana','moji']);
+    assert.equal(lokalno.moji.dnevno.length,7);
+    assert.equal(lokalno.moji.pregleda,1);
+    const opste=(await poziv('/admin/potraznja',a)).data;
+    assert.equal(opste.trziste.pregleda,2);
+    assert.equal(opste.trziste.pretraga,1);
+    assert.ok(!opste.moji);
+  });
   const profil={tip:'servis',naziv:'Servis',ime:'Test',telefon:'123456789',grad:'Bijeljina',postanski_broj:'76300',adresa:'Ulica',lozinka};
   await poziv('/auth/registracija','',{...profil,email:'x@example.org'},'POST',400);
   async function registruj(i){

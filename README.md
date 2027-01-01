@@ -36,7 +36,7 @@ Isključenje (npr. demo): `SAMO_ZIVA_SINHRONIZACIJA=0`.
 
 ## Potražnja (Panel → Potražnja)
 
-Bilježe se pretrage, pregledi dijelova, upiti, „Tražim dio” i narudžbe, anonimno (dnevni otisak posjetioca, bez IP adrese; botovi, otpadi i admin se ne broje). Otpad vidi za 7/30/90/365 dana: najtraženija vozila i dijelove (uz to koliko ih ima na sajtu i kod njega), šta kupci traže a niko nema, i preglede svojih dijelova. Zapisi stariji od 400 dana se brišu.
+Bilježe se pretrage, pregledi dijelova, upiti, „Tražim dio” i narudžbe, anonimno (dnevni otisak posjetioca, bez IP adrese; botovi, otpadi i admin se ne broje). Otpad vidi samo preglede, upite, narudžbe i najgledanije dijelove svog otpada. Administracija → Potražnja prikazuje opštu statistiku sajta, najtraženija vozila i dijelove i pretrage bez rezultata. Oba pregleda podržavaju 7, 30, 90 i 365 dana. Zapisi stariji od 400 dana se brišu.
 
 ## Telegram bot
 

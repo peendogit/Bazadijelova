@@ -12,6 +12,7 @@ const tabovi = [
   { id:'posta', naziv:'Brza pošta', Stranica:lijeno('AdminPosta', () => import('./admin/Posta.jsx')) },
   { id:'dnevnik', naziv:'Dnevnik', Stranica:lijeno('Dnevnik', () => import('./Dnevnik.jsx')) },
   { id:'uparivanje', naziv:'Uparivanje vozila', trebaOtpade:true, Stranica:lijeno('Uparivanje', () => import('./Uparivanje.jsx')) },
+  { id:'potraznja', naziv:'Potražnja', Stranica:lijeno('AdminPotraznja', () => import('./admin/Potraznja.jsx')) },
   { id:'performanse', naziv:'Performanse', Stranica:lijeno('Performanse', () => import('./Nadzor.jsx').then(m => ({default:m.Performanse}))) },
   { id:'duplikati', naziv:'Duplikati', trebaOtpade:true, Stranica:lijeno('Duplikati', () => import('./Nadzor.jsx').then(m => ({default:m.Duplikati}))) },
   { id:'servisi', naziv:'Servisi', Stranica:lijeno('Servisi', () => import('./admin/Servisi.jsx')) },
