@@ -971,3 +971,8 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .nedostupno .dugme { width: 100%; font-size: 18px }
 .nedostupno > a { display: inline-block; padding: 12px 18px; margin: 6px 0 -10px; color: var(--plava); font-weight: 600 }
 .nedostupno > a:hover { text-decoration: underline }
+
+.upari-katalog summary { color: var(--plava); font-weight: 600; cursor: pointer; padding: 10px 0 }
+.upari-katalog > div { max-height: min(32vh, 280px); overflow: auto; overscroll-behavior: contain }
+.upari-katalog button { display: block; width: 100%; min-height: 44px; padding: 10px; text-align: left; background: white; color: var(--tekst); border: 0; border-bottom: 1px solid var(--linija); cursor: pointer }
+.upari-katalog button:hover, .upari-katalog button:focus-visible { background: var(--plava-svijetla) }

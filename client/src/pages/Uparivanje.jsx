@@ -16,6 +16,38 @@ function Izbor({ naslov, vrijednost, promijeni, stavke }) {
   </label>;
 }
 
+const normalizuj = tekst => tekst.toLowerCase().replaceAll('đ','dj').normalize('NFD')
+  .replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const odgovara = (tekst, rijeci) => {
+  if (!rijeci.length) return true;
+  const naziv = normalizuj(tekst);
+  return rijeci.every(r=>naziv.includes(r));
+};
+const pojmovi = unos => unos.split(/\s+/).map(normalizuj).filter(Boolean);
+
+function KatalogVozila({ katalog, odaberi }) {
+  const [unos, promijeni] = useState('');
+  const [limit, povecaj] = useState(40);
+  const rijeci = pojmovi(unos);
+  const lista = rijeci.length ? katalog.filter(g=>odgovara(ime(g)+' '+g.model,rijeci)) : katalog;
+  return <details className="upari-katalog">
+    <summary>Izaberi iz kataloga vozila</summary>
+    <input type="search" className="unos" aria-label="Pretraga kataloga vozila"
+      placeholder="Marka, model ili generacija" value={unos}
+      onChange={e=>{promijeni(e.target.value); povecaj(40);}}/>
+    <div>
+      {lista.slice(0,limit).map(g=><button key={g.id} type="button" onClick={e=>{
+        const detalji = e.currentTarget.closest('details');
+        odaberi(g);
+        detalji.open=false;
+        detalji.querySelector('summary').focus();
+      }}>{ime(g)}</button>)}
+      {!lista.length && <p>Nema rezultata. Pokušaj s kraćim nazivom.</p>}
+      {lista.length>limit && <button type="button" onClick={()=>povecaj(limit+40)}>Prikaži još</button>}
+    </div>
+  </details>;
+}
+
 function Ispravka({ red, katalog, zatvori, posalji, gotovo }) {
   const g = katalog.find(x=>x.id===(red.pravilo || red.prijedlog[0]));
   const [marka,M] = useState(g?.marka || '');
@@ -45,6 +77,7 @@ function Ispravka({ red, katalog, zatvori, posalji, gotovo }) {
         <button disabled={radi} className="dugme" onClick={()=>primijeni(pregled.generacija)}>Potvrdi izmjenu</button>
         <button disabled={radi} className="dugme obrub" onClick={()=>P(null)}>Nazad</button>
       </> : <>
+        <KatalogVozila katalog={katalog} odaberi={x=>{M(x.marka); N(x.model); G(x.id);}}/>
         <Izbor naslov="Marka" vrijednost={marka} promijeni={x=>{M(x);N('');G('');}} stavke={jedinstveni(katalog.map(x=>x.marka))}/>
         <Izbor naslov="Model" vrijednost={model} promijeni={x=>{N(x);G('');}} stavke={jedinstveni(lista.map(x=>x.model))}/>
         <label>Generacija<select className="unos" value={gen} onChange={e=>G(Number(e.target.value))}>
@@ -66,6 +99,8 @@ function Pravila({ otpad, api }) {
   const [red,uredi] = useState(null);
   const [q,trazi] = useState('');
   const [filter,F] = useState('Neupareno');
+  const [filterVozila,postaviFilterVozila] = useState('Sva vozila');
+  const aktivniFilter = izvor ? filterVozila : filter;
   const [n,broj] = useState(40);
   const [verzija,osvjezi] = useState(0);
   const [greska,E] = useState('');
@@ -96,7 +131,7 @@ function Pravila({ otpad, api }) {
     }).catch(e=>{if(!c.signal.aborted) E(e.message);});
     return ()=>c.abort();
   },[otpad,izvor,verzija]);
-  function prikazi(x) { otvori(x); trazi(''); broj(40); }
+  function prikazi(x) { postaviFilterVozila('Sva vozila'); otvori(x); trazi(''); broj(40); }
   if (greska) return <p className="greska">{greska}</p>;
   if (!podaci) return <Ucitavanje/>;
   const kat = new Map(podaci.katalog.map(g=>[g.id,g]));
@@ -105,21 +140,27 @@ function Pravila({ otpad, api }) {
   const mozePotvrditi = r => !izvor && r.kljuc.startsWith('m:') && !r.pravilo && r.neupareno > 0
     && r.prijedlog.length === 1 && kat.has(r.prijedlog[0])
     && r.trenutno.every(id=>id == null || id === r.prijedlog[0]);
+  const rijeci = pojmovi(q);
   const lista = (vozila || podaci).stavke.filter(r=>
-    filter === status(r) &&
-    [r.kljuc,r.izvor_id,r.podaci?.naziv,r.podaci?.opis,nazivi(r.trenutno)].join(' ').toLowerCase().includes(q.toLowerCase()));
+    (aktivniFilter === 'Sva vozila' || aktivniFilter === status(r)) &&
+    (!rijeci.length || odgovara([izvor,r.kljuc,r.izvor_id,r.podaci?.naziv,r.podaci?.opis,
+      nazivi(r.trenutno),nazivi(r.prijedlog)].join(' '),rijeci)));
   return <section className="kartica kartica-tijelo">
     {izvor && <button className="dugme obrub malo" onClick={()=>prikazi('')}>← Nazad na nazive</button>}
     <h2>{prikaz(izvor) || 'Uparivanje vozila'}</h2>
     <p>{izvor ? 'Odaberite vozilo za pojedinačnu ispravku.' : 'Potvrdom čuvate pravilo za cijelu grupu i buduće uvoze. Pojedinačne ispravke ostaju sačuvane.'}</p>
     <div className="upari-filter">
       <input type="search" aria-label="Pretraga uparivanja" className="unos" placeholder={izvor ? 'Šifra vozila ili model' : 'Naziv iz programa ili kataloga'} value={q} onChange={e=>trazi(e.target.value)}/>
-      <select className="unos" aria-label="Status" value={filter} onChange={e=>{F(e.target.value); broj(40);}}>
+      <select className="unos" aria-label="Status" value={aktivniFilter} onChange={e=>{(izvor ? postaviFilterVozila : F)(e.target.value); broj(40);}}>
+        {izvor && <option>Sva vozila</option>}
         <option>Neupareno</option>
         <option>Upareno</option>
       </select>
     </div>
     <p className="tiho">Rezultata ({lista.length})</p>
+    {izvor && !lista.length && <p>Nema vozila za ovaj izbor.{' '}
+      <button className="dugme obrub malo" onClick={()=>{trazi(''); postaviFilterVozila('Sva vozila');}}>Prikaži sva vozila</button>
+    </p>}
     {lista.slice(0,n).map(r=><div className="upari-red" key={r.kljuc}>
       <div><small>Iz programa</small><strong>{r.izvor_id || prikaz(r.kljuc)}</strong>
         {r.podaci && <div>{r.podaci.naziv} · {r.podaci.opis}</div>}
