@@ -145,3 +145,32 @@ test('Jednoznačan raspon prepoznaje stare prijedloge bez aktivnog uzorka i čuv
   const {rows}=await db.query('SELECT generacija_id FROM dijelovi WHERE izvor_vozila IS NOT NULL ORDER BY naziv');
   assert.deepEqual(rows.map(r=>r.generacija_id),[1,2,null,null,null,1,null,2]);
 });
+
+test('BMW po kodu i rasponu, potvrda jednog prijedloga i zaštita od zastarjelog klika', async t => {
+  const db = new PGlite();
+  t.after(()=>db.close());
+  await db.exec(readFileSync(new URL('../db/schema.sql',import.meta.url),'utf8'));
+  await db.exec(`INSERT INTO otpadi(naziv,slug,odobren) VALUES ('A','a',true);
+    INSERT INTO marke(naziv,slug) VALUES ('BMW','bmw');
+    INSERT INTO modeli(marka_id,naziv,slug) VALUES (1,'Serija 3','3');
+    INSERT INTO generacije(model_id,naziv,slug,kod,od_god,do_god,nazivi_izvora) VALUES
+      (1,'3 E90','e90','E90',2005,2008,'{"3 E90"}'),
+      (1,'3 E46','e46','E46',1998,2001,'{"3 E46"}'),
+      (1,'3 E46 LCI','e46-fl','E46',2001,2005,'{"3 E46"}');
+    INSERT INTO dijelovi(otpad_id,naziv,izvor_vozila,auto_gen,godiste) VALUES
+      (1,'A','m:BMW · 3 E90 · 3 E90 (04-10)',1,2004),
+      (1,'B','m:BMW · 3 E46 · 3 E46 (97-03)',2,1997),
+      (1,'C','m:BMW · 3 E90 · 3 E90 (04-10)',1,2010);`);
+  const uvoz = () => db.transaction(tx=>uveziDijelove(tx,1,[{sifra:'x',naziv:'Far'}]));
+  assert.equal((await uvoz()).potvrdjeno,2);
+  const kljuc='m:BMW · 3 E90 · 3 E90 (04-10)';
+  const klik = (generacija,potvrdiPrijedlog) => db.transaction(tx=>izmjena(tx,1,null,{kljuc,generacija,potvrdiPrijedlog}));
+  await assert.rejects(klik(2,1),/jednoznačan/);
+  await assert.rejects(klik(1,2),/jednoznačan/);
+  assert.ok((await klik(1,1)).ok);
+  await assert.rejects(klik(1,1),/jednoznačan/);
+  await uvoz();
+  const red=(await pregled(db,1)).stavke.find(r=>r.kljuc===kljuc);
+  assert.equal(red.pravilo,1);
+  assert.equal(red.neupareno,0);
+});

@@ -38,7 +38,7 @@ function odbij(poruka, status=400) {
   throw Object.assign(new Error(poruka), { status });
 }
 
-export async function izmjena(db, otpad, autor, { kljuc, generacija, potvrda }) {
+export async function izmjena(db, otpad, autor, { kljuc, generacija, potvrda, potvrdiPrijedlog }) {
   if (typeof kljuc !== 'string' || !kljuc || kljuc.length>2000) odbij('Izaberite izvor.');
   await zakljucaj(db,otpad);
   const donor = /^v:\d+$/.test(kljuc);
@@ -51,16 +51,26 @@ export async function izmjena(db, otpad, autor, { kljuc, generacija, potvrda }) 
   const uslov = donor ? "d.donor_id=$2" : `d.izvor_vozila=$2 AND NOT EXISTS
     (SELECT 1 FROM pravila_vozila p WHERE p.otpad_id=d.otpad_id AND p.kljuc='v:'||d.donor_id)`;
   const p = [otpad,donor ? Number(kljuc.slice(2)) : kljuc];
-  const { rows } = await db.query(`SELECT d.id,d.donor_id,d.generacija_id,d.izvor_vozila,d.auto_gen,d.auto_marka
+  const { rows } = await db.query(`SELECT d.id,d.rucno_vozilo,d.donor_id,d.generacija_id,d.izvor_vozila,d.auto_gen,d.auto_marka
     FROM dijelovi d WHERE d.otpad_id=$1 AND ${uslov} ORDER BY d.id FOR UPDATE`,p);
   if (!rows.length && !stara) odbij('Nema dijelova za primjenu.');
   const naziv = g => g ? [g.marka,g.model,g.naziv,g.od_god].join(' ') : 'Bez ručnog pravila';
   const rezultat = { prije:naziv(katalogRedovi.find(g=>g.id===stara)), poslije:naziv(cilj),
     dijelova:rows.length, vozila:new Set(rows.map(r=>r.donor_id).filter(Boolean)).size };
-  const otisak = createHash('sha256').update(JSON.stringify([otpad,autor,kljuc,generacija,stara,rezultat,
-    rows.map(r=>[r,mapa.get(r.izvor_vozila)])])).digest('hex');
-  if (potvrda === undefined) return {...rezultat, potvrda:otisak};
-  if (potvrda !== otisak) odbij('Podaci su promijenjeni. Ponovite pregled.',409);
+  if (potvrdiPrijedlog !== undefined) {
+    if (!cilj || stara || donor || !Number.isInteger(potvrdiPrijedlog) || potvrdiPrijedlog < 1
+        || rows.filter(r=>r.generacija_id === null).length !== potvrdiPrijedlog
+        || rows.some(r=>r.rucno_vozilo || r.auto_gen !== generacija
+          || (r.generacija_id !== null && r.generacija_id !== generacija)
+          || (r.auto_marka !== null && r.auto_marka !== cilj.marka_id))) {
+      odbij('Prijedlog se promijenio ili nije jednoznačan. Osvježite pregled.',409);
+    }
+  } else {
+    const otisak = createHash('sha256').update(JSON.stringify([otpad,autor,kljuc,generacija,stara,rezultat,
+      rows.map(r=>[r,mapa.get(r.izvor_vozila)])])).digest('hex');
+    if (potvrda === undefined) return {...rezultat, potvrda:otisak};
+    if (potvrda !== otisak) odbij('Podaci su promijenjeni. Ponovite pregled.',409);
+  }
   if (cilj) await db.query(`INSERT INTO pravila_vozila VALUES ($1,$2,$3)
     ON CONFLICT(otpad_id,kljuc) DO UPDATE SET generacija_id=excluded.generacija_id`,[otpad,kljuc,generacija]);
   else await db.query('DELETE FROM pravila_vozila WHERE otpad_id=$1 AND kljuc=$2',[otpad,kljuc]);

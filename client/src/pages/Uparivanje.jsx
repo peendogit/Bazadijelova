@@ -69,13 +69,30 @@ function Pravila({ otpad, api }) {
   const [n,broj] = useState(40);
   const [verzija,osvjezi] = useState(0);
   const [greska,E] = useState('');
+  const [saljem,posalji] = useState('');
+  const [problem,upozori] = useState(null);
   const url = '/moj-otpad/uparivanje';
+  async function potvrdi(r) {
+    if (saljem) return;
+    posalji(r.kljuc); upozori(null);
+    try {
+      const odgovor = await api(url+qs({otpad}),{metoda:'POST',tijelo:{
+        kljuc:r.kljuc, generacija:r.prijedlog[0], potvrdiPrijedlog:r.neupareno
+      }});
+      if (!odgovor.ok) throw new Error('Potvrda nije sačuvana. Osvježite pregled.');
+      osvjezi(v=>v+1);
+    } catch(e) {
+      upozori({kljuc:r.kljuc,tekst:e.message});
+      posalji('');
+    }
+  }
   useEffect(()=>{
     const c = new AbortController();
-    set(null); V(null); E('');
+    if (!saljem) { set(null); V(null); }
+    E('');
     const citaj = x=>api(url+qs({otpad,izvor:x}),{signal:c.signal});
     Promise.all([citaj(''),izvor ? citaj(izvor) : null]).then(([p,v])=>{
-      if (!c.signal.aborted) {set(p); V(v);}
+      if (!c.signal.aborted) {set(p); V(v); posalji('');}
     }).catch(e=>{if(!c.signal.aborted) E(e.message);});
     return ()=>c.abort();
   },[otpad,izvor,verzija]);
@@ -85,13 +102,16 @@ function Pravila({ otpad, api }) {
   const kat = new Map(podaci.katalog.map(g=>[g.id,g]));
   const nazivi = ids => ids.map(id=>ime(kat.get(id))).join(', ');
   const status = r => r.trenutno.length && r.trenutno.every(id => id != null) ? 'Upareno' : 'Neupareno';
+  const mozePotvrditi = r => !izvor && r.kljuc.startsWith('m:') && !r.pravilo && r.neupareno > 0
+    && r.prijedlog.length === 1 && kat.has(r.prijedlog[0])
+    && r.trenutno.every(id=>id == null || id === r.prijedlog[0]);
   const lista = (vozila || podaci).stavke.filter(r=>
     filter === status(r) &&
     [r.kljuc,r.izvor_id,r.podaci?.naziv,r.podaci?.opis,nazivi(r.trenutno)].join(' ').toLowerCase().includes(q.toLowerCase()));
   return <section className="kartica kartica-tijelo">
     {izvor && <button className="dugme obrub malo" onClick={()=>prikazi('')}>← Nazad na nazive</button>}
     <h2>{prikaz(izvor) || 'Uparivanje vozila'}</h2>
-    <p>{izvor ? 'Odaberite vozilo za pojedinačnu ispravku.' : 'Visoka sigurnost prolazi automatski. Pregledajte ostale nazive i odaberite odgovarajuću generaciju.'}</p>
+    <p>{izvor ? 'Odaberite vozilo za pojedinačnu ispravku.' : 'Potvrdom čuvate pravilo za cijelu grupu i buduće uvoze. Pojedinačne ispravke ostaju sačuvane.'}</p>
     <div className="upari-filter">
       <input type="search" aria-label="Pretraga uparivanja" className="unos" placeholder={izvor ? 'Šifra vozila ili model' : 'Naziv iz programa ili kataloga'} value={q} onChange={e=>trazi(e.target.value)}/>
       <select className="unos" aria-label="Status" value={filter} onChange={e=>{F(e.target.value); broj(40);}}>
@@ -107,8 +127,13 @@ function Pravila({ otpad, api }) {
       <div><small>U Bazi</small><strong>{nazivi(r.trenutno)}</strong>
         <span>{status(r)}{r.neupareno > 0 && ` (${r.neupareno} od ${r.dijelova})`}{r.pravilo && ' · ručno'}</span>
         {(r.pravilo || nazivi(r.trenutno)!==nazivi(r.prijedlog)) && <div>Automatski prijedlog · {nazivi(r.prijedlog)}</div>}</div>
-      <div>{r.kljuc!=='bez' && <button className="dugme malo" onClick={()=>uredi(r)}>{izvor ? 'Ispravi vozilo' : 'Uredi pravilo'}</button>}
-        {!izvor && r.vozila>0 && <button className="dugme obrub malo" onClick={()=>prikazi(r.kljuc)}>Vozila ({r.vozila})</button>}</div>
+      <div>
+        {mozePotvrditi(r) && <button className="dugme malo" disabled={!!saljem} onClick={()=>potvrdi(r)}>
+          {saljem===r.kljuc ? 'Čuvam…' : 'Potvrdi prijedlog'}
+        </button>}
+        {problem?.kljuc===r.kljuc && <span role="alert">{problem.tekst}</span>}
+        {r.kljuc!=='bez' && <button disabled={!!saljem} className={mozePotvrditi(r) ? 'dugme obrub malo' : 'dugme malo'} onClick={()=>uredi(r)}>{izvor ? 'Ispravi vozilo' : 'Uredi pravilo'}</button>}
+        {!izvor && r.vozila>0 && <button className="dugme obrub malo" disabled={!!saljem} onClick={()=>prikazi(r.kljuc)}>Vozila ({r.vozila})</button>}</div>
     </div>)}
     {n<lista.length && <button className="dugme obrub" onClick={()=>broj(n+40)}>Prikaži još</button>}
     <details><summary>Posljednje izmjene</summary>

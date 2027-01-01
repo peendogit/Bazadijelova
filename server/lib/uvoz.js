@@ -1,6 +1,6 @@
 import { oznake as mjereTocka } from '../../tockovi.mjs';
 import { zakljucaj, pravila } from './uparivanje.js';
-import { ALIJASI_MARKI, rasponIzVozila } from './generacije.js';
+import { ALIJASI_MARKI, izaberiPoGodinama, rasponIzVozila } from './generacije.js';
 import { uveziDonore, osvjeziKatalogDonora } from './donori.js';
 import { specifikacije, atributi } from './specifikacije.js';
 import crypto from 'crypto';
@@ -342,7 +342,19 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     if (!marka) continue;
     const kandidati = kandidatiPoNazivu(kat.nazivi,marka.id,{model}) ||
       kat.gens.filter(g => g.marka_id === marka.id && slugify(g.naziv) === slugify(model));
-    const g = kandidati.find(g => godineSeSlazu(g, kandidati, {vozilo}));
+    let g = kandidati.find(g => godineSeSlazu(g, kandidati, {vozilo}));
+    // Program ponekad produži raspon do facelifta. Traži isti puni naziv
+    // i kod generacije, jedinstven izbor po godinama i većinu raspona.
+    if (!g) {
+      const izbor = izaberiPoGodinama(kandidati, {raspon});
+      if (izbor?.kod && /[a-z]/i.test(izbor.kod) && /[0-9]/.test(izbor.kod)
+          && slugify(izbor.naziv) === slugify(model)
+          && slugify(model).split('-').includes(slugify(izbor.kod))
+          && Math.abs(izbor.od_god - raspon.od) <= 1
+          && Math.abs(izbor.do_god - raspon.do) <= 2
+          && 2 * (Math.min(izbor.do_god,raspon.do) - Math.max(izbor.od_god,raspon.od) + 1)
+            > raspon.do - raspon.od + 1) g = izbor;
+    }
     if (g) pouzdani.push({naziv,gen:g.id,marka:marka.id,od:g.od_god,kraj:g.do_god});
   }
   // Kod odstupanja godišta traži potvrdu sa istog donora, bez sukoba
