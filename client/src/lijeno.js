@@ -1,11 +1,5 @@
-import { createElement, lazy } from 'react';
-
-function Nedostupno() {
-  return createElement('div', { className: 'greska', role: 'alert' },
-    'Ovaj dio stranice trenutno nije dostupan. ',
-    createElement('button', { type:'button', className:'dugme malo', onClick:()=>location.reload() },
-      'Pokušaj ponovo'));
-}
+import { lazy } from "react";
+import Nedostupno from "./components/Nedostupno.jsx";
 
 // Učitavanje roditeljskog panela ne smije poništiti zaštitu za njegov tab.
 export function lijeno(naziv, uvoz) {

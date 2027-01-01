@@ -959,3 +959,15 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
   color:var(--plava); background:var(--plava-svijetla); font-weight:600;
 }
 .katalog-pretraga[open] > summary { margin-bottom:10px; }
+
+.nedostupno {
+  width: min(100%, 420px); margin: clamp(16px, 6vh, 64px) auto;
+  padding: 32px clamp(16px, 5vw, 36px) 24px; text-align: center;
+  background: var(--kartica); border: 1px solid var(--linija);
+  border-radius: var(--radius); box-shadow: var(--sjena);
+}
+.nedostupno h2 { font-size: 26px; line-height: 1.2; margin: 14px 0 6px }
+.nedostupno p { margin: 0 0 22px; color: #526179; font-size: 17px }
+.nedostupno .dugme { width: 100%; font-size: 18px }
+.nedostupno > a { display: inline-block; padding: 12px 18px; margin: 6px 0 -10px; color: var(--plava); font-weight: 600 }
+.nedostupno > a:hover { text-decoration: underline }
