@@ -102,18 +102,24 @@ test('Dijelovi koji su već čekali u pregledu potvrde se kad je isti naziv sigu
   // Stanje kao na sajtu: ranije procijenjeni pa prodani ili zaostali dijelovi bez generacije.
   await db.query(`UPDATE dijelovi SET generacija_id=NULL,sigurnost='srednja' WHERE vanjska_sifra IN ('2','3','4')`);
   await db.query(`UPDATE dijelovi SET status='prodan',kolicina=0,uvoz_otisak=NULL WHERE vanjska_sifra IN ('2','3')`);
-  await db.query(`UPDATE dijelovi SET godiste=CASE WHEN vanjska_sifra='2' THEN 2007 END WHERE vanjska_sifra IN ('2','3')`);
+  await db.query(`UPDATE dijelovi SET godiste=CASE WHEN vanjska_sifra='2' THEN 2012 END WHERE vanjska_sifra IN ('2','3')`);
+  // Dio 2 ima pogrešno godište, ali isti donor i prijedlog kao potvrđeni dio 1.
   assert.equal((await pregled(db,1)).stavke.find(r=>r.kljuc===izvor.kljuc).neupareno,2);
   // Novi uvoz sadrži samo dijelove na stanju (1, 4, 5).
   const rez = await uvoz([dio('1','ML W164 (05-08)','v-1'),dio('4','ML W164 (08-11)','v-3'),dio('5','ML W164 (05-08)','v-4')]);
   const s = (await db.query(`SELECT vanjska_sifra s,generacija_id g,rucno_vozilo r FROM dijelovi ORDER BY vanjska_sifra`)).rows;
   assert.deepEqual(s.map(r=>[r.s,r.g,r.r]),[['1',1,false],['2',1,false],['3',1,false],['4',2,false],['5',2,true]]);
   assert.equal(rez.potvrdjeno,3);
+  await db.query(`UPDATE dijelovi SET generacija_id=NULL,sigurnost='srednja',godiste=2012 WHERE vanjska_sifra='3'`);
+  assert.equal((await uvoz([dio('1','ML W164 (05-08)','v-1')])).potvrdjeno,0,
+    'odstupanje iz v-1 ne smije potvrditi v-2 pri narednom uvozu');
+  await db.query(`UPDATE dijelovi SET godiste=2007 WHERE vanjska_sifra='3'`);
+  assert.equal((await uvoz([dio('1','ML W164 (05-08)','v-1')])).potvrdjeno,1);
   const ml = (await pregled(db,1)).stavke.filter(r=>r.kljuc.includes('ML W164'));
   assert.ok(ml.every(r=>r.trenutno.every(id=>id!==null)), 'u pregledu nema više neuparenih ML W164');
 });
 
-test('Tačan raspon prepoznaje stare prijedloge bez aktivnog uzorka i čuva sukobe', async t => {
+test('Jednoznačan raspon prepoznaje stare prijedloge bez aktivnog uzorka i čuva sukobe', async t => {
   const db = new PGlite();
   t.after(()=>db.close());
   await db.exec(readFileSync(new URL('../db/schema.sql',import.meta.url),'utf8'));
@@ -129,10 +135,13 @@ test('Tačan raspon prepoznaje stare prijedloge bez aktivnog uzorka i čuva suko
       (1,'B','m:Skoda · Octavia A7 · Octavia A7 (13-17)',2,NULL),
       (1,'C','m:Skoda · Octavia A7 · Octavia A7 (13-17)',2,2020),
       (1,'D','m:Skoda · Octavia A7 · Octavia A7 (13-17)',3,2017),
+      (1,'F','m:Audi · A6 4G · A6 4G (10-14)',1,2010),
+      (1,'G','m:Audi · A6 4G · A6 4G (10-14)',1,2018),
+      (1,'H','m:Skoda · Octavia A7 · Octavia A7 (13-17)',2,0),
       (2,'E','m:Audi · A6 4G · A6 4G (11-15)',1,2013);`);
   const uvoz = () => db.transaction(tx=>uveziDijelove(tx,1,[{sifra:'x',naziv:'Far'}]));
-  assert.equal((await uvoz()).potvrdjeno,2);
+  assert.equal((await uvoz()).potvrdjeno,4);
   assert.equal((await uvoz()).potvrdjeno,0);
   const {rows}=await db.query('SELECT generacija_id FROM dijelovi WHERE izvor_vozila IS NOT NULL ORDER BY naziv');
-  assert.deepEqual(rows.map(r=>r.generacija_id),[1,2,null,null,null]);
+  assert.deepEqual(rows.map(r=>r.generacija_id),[1,2,null,null,null,1,null,2]);
 });

@@ -332,7 +332,7 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
   const { rows: izvori } = await db.query(`SELECT DISTINCT izvor_vozila FROM dijelovi
     WHERE otpad_id=$1 AND generacija_id IS NULL AND NOT rucno_vozilo
       AND izvor_vozila IS NOT NULL AND auto_gen IS NOT NULL`, [otpadId]);
-  const tacni = [];
+  const pouzdani = [];
   for (const {izvor_vozila: naziv} of izvori) {
     const [ime,model,vozilo,...ostalo] = naziv.slice(2).split(' · ');
     const raspon = rasponIzVozila(vozilo);
@@ -342,11 +342,11 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
     if (!marka) continue;
     const kandidati = kandidatiPoNazivu(kat.nazivi,marka.id,{model}) ||
       kat.gens.filter(g => g.marka_id === marka.id && slugify(g.naziv) === slugify(model));
-    const isti = kandidati.filter(g => g.od_god === raspon.od && g.do_god === raspon.do);
-    if (isti.length === 1) tacni.push({naziv,gen:isti[0].id,marka:marka.id,od:raspon.od,kraj:raspon.do});
+    const g = kandidati.find(g => godineSeSlazu(g, kandidati, {vozilo}));
+    if (g) pouzdani.push({naziv,gen:g.id,marka:marka.id,od:g.od_god,kraj:g.do_god});
   }
-  // Zadrži prethodnu potvrdu po istom godištu. Za različita godišta traži
-  // tačan raspon i isti prijedlog, uz istu toleranciju kao godineSeSlazu.
+  // Kod odstupanja godišta traži potvrdu sa istog donora, bez sukoba
+  // s drugim dijelovima tog vozila. Sam naziv grupe nije dovoljan.
   rez.potvrdjeno = 0;
   if (izvori.length) {
     const { rowCount } = await db.query(
@@ -362,11 +362,24 @@ export async function uveziDijelove(db, otpadId, redovi, { izvor = 'csv', potpun
        WHERE d.otpad_id=$1 AND d.generacija_id IS NULL AND NOT d.rucno_vozilo
          AND d.auto_gen=s.gen AND d.izvor_vozila=s.naziv AND NOT g.arhivirana
          AND (d.auto_marka IS NULL OR d.auto_marka=mo.marka_id)
-         AND ((s.od IS NULL AND d.godiste IS NOT DISTINCT FROM s.godiste)
-           OR (s.marka=mo.marka_id AND (d.godiste IS NULL OR d.godiste BETWEEN s.od-1 AND s.kraj+1)))
+         AND ((s.od IS NULL AND d.godiste IS NOT DISTINCT FROM s.godiste
+             -- Odstupanje potvrđeno po donoru ne prenosi se na druga vozila.
+             AND (s.godiste IS NULL OR s.godiste BETWEEN coalesce(g.od_god,0)-1 AND coalesce(g.do_god,9999)+1))
+           OR (s.marka=mo.marka_id AND (NULLIF(d.godiste,0) IS NULL
+             OR d.godiste BETWEEN s.od-1 AND s.kraj+1
+             OR (d.donor_id IS NOT NULL AND EXISTS (
+               SELECT 1 FROM dijelovi v
+               WHERE v.otpad_id=d.otpad_id AND v.donor_id=d.donor_id
+               GROUP BY v.donor_id
+               HAVING bool_or(v.izvor_vozila=d.izvor_vozila AND v.sigurnost='visoka'
+                 AND v.generacija_id=d.auto_gen AND v.auto_gen=d.auto_gen)
+                 AND bool_and(NOT v.rucno_vozilo
+                   AND (v.generacija_id IS NULL OR v.generacija_id=d.auto_gen)
+                   AND (v.auto_gen IS NULL OR v.auto_gen=d.auto_gen))
+             )))))
          AND NOT EXISTS (SELECT FROM pravila_vozila p WHERE p.otpad_id=d.otpad_id
            AND p.kljuc IN (d.izvor_vozila, 'v:' || d.donor_id))`,
-      [otpadId,JSON.stringify(tacni)]);
+      [otpadId,JSON.stringify(pouzdani)]);
     rez.potvrdjeno = rowCount;
   }
 
