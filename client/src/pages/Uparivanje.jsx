@@ -95,7 +95,8 @@ function Ispravka({ red, katalog, zatvori, posalji, gotovo }) {
 
 function Pravila({ otpad, api }) {
   const [podaci,set] = useState(null);
-  const [izvor,otvori,nazad] = useKorak('uparivanje.'+(otpad||'moj'));
+  const [korak,otvori,nazad] = useKorak('uparivanje.'+(otpad||'moj'));
+  const izvor = korak ?? '';
   const [vozila,V] = useState(null);
   const [red,uredi] = useState(null);
   const [q,trazi] = usePamtim((otpad||'moj')+'.Uparivanje.q','');
