@@ -62,6 +62,26 @@ test('Ponude za spisak dijelova', async t=>{
     await poziv(path,drugi,undefined,'GET',404);
     assert.equal((await poziv(path,o)).data.telefon,null);
     assert.equal((await poziv(path+'/zaliha/0',o)).data[0].id,dio);
+    // Isti model ima osnovnu izvedbu, redizajn sa drugim kodom i noviju generaciju.
+    const {rows:[fl,novija]}=await db.query(`INSERT INTO generacije(model_id,naziv,kod,slug)
+      SELECT model_id,x.naziv,x.kod,x.slug FROM generacije g CROSS JOIN
+      (VALUES ('Model X facelift (X.5)','X5','fl'),('Model XI','XI','novi')) x(naziv,kod,slug)
+      WHERE g.id=$1 ORDER BY x.slug RETURNING id`,[gen]);
+    const {rows:[far,drugiModel]}=await db.query(`INSERT INTO dijelovi(otpad_id,naziv,generacija_id,oem_norm,spec)
+      VALUES(1,'Far LED',$1,'TEST100','{}'),(1,'Far desni',$2,'DRUGI456','{"interna_sifra":"AB-55","drugi_oem":"ZZ 98-76"}'),
+      (2,'Far tuđi',$1,'TUĐI','{}') RETURNING id`,[fl.id,novija.id]);
+    const zaliha=async(q='')=>(await poziv(path+'/zaliha/0'+q,o)).data;
+    assert.deepEqual((await zaliha()).map(x=>x.id),[dio,far.id]);
+    assert.equal((await zaliha())[1].srodna,true);
+    await db.query('UPDATE nab_zahtjev SET gen=$1 WHERE id=$2',[fl.id,+path.split('/').pop()]);
+    assert.deepEqual((await zaliha()).map(x=>x.id),[far.id,dio]);
+    await db.query("UPDATE nab_zahtjev SET stavke=jsonb_set(stavke,'{0,oem}',to_jsonb('TEST100'::text)) WHERE id=$1",[+path.split('/').pop()]);
+    assert.equal((await zaliha())[0].isti_oem,true);
+    for(const q of ['desni%20far','AB-55','drugi%204-56','ZZ9876','AA'+String(drugiModel.id).padStart(5,'0')])
+      assert.equal((await zaliha('?q='+q))[0].id,drugiModel.id);
+    assert.ok((await zaliha('?sve=1')).some(x=>x.id===drugiModel.id));
+    assert.deepEqual(await zaliha('?q=tu%C4%91i'),[]);
+    await poziv(path+'/zaliha/0',drugiOtpad,undefined,'GET',404);
     const foto='data:image/jpeg;base64,/9j/2Q==';
     const ponuda={stavke:[{id:dio,cijena:2000,foto},{cijena:1000,slika:foto}],popust:500,dostava:300,uslov:'popust',verzija:0};
     const snimi=(v,status=200)=>poziv(path+'/ponuda',o,v,'PUT',status);
@@ -69,6 +89,7 @@ test('Ponude za spisak dijelova', async t=>{
     const prije=(await db.query('SELECT count(*) n FROM dijelovi')).rows[0].n;
     await snimi(ponuda);
     const stavke=(await poziv(path,k)).data.razgovori[0].ponuda.stavke;
+    assert.equal(stavke[0].id,dio); // Prihvaćen je i artikal bez traženog OEM-a.
     assert.equal(stavke[0].foto,foto);
     assert.equal(stavke[1].slika,foto);
     assert.equal(stavke[1].id,null);

@@ -5,7 +5,9 @@ import { q, transakcija } from '../db/index.js';
 import { prijavljen } from '../lib/auth.js';
 import { samoServis, odbij, postanskiBroj } from '../lib/servis.js';
 import { upiti, izborNabavke, razgovoriNabavke } from '../lib/sigurnost.js';
-import { asyncH } from '../lib/util.js';
+import {procitajInternetId} from '../../internet-id.mjs';
+import {opisDijela,bezKvacica} from '../lib/indeksi-pretrage.js';
+import { asyncH,normOem } from '../lib/util.js';
 import { VIDLJIV } from '../lib/zivo.js';
 import { javiTimu, posalji, BOT_IME, ukljucen } from '../lib/telegram.js';
 import { kataloski } from '../../kataloski.mjs';
@@ -177,17 +179,63 @@ async function pristup(db,req){
   if(!t) odbij('Razgovor nije dostupan.',404);
   return t;
 }
+// Katalog ponekad mijenja oznaku kod redizajna (npr. Passat B5 3B → 3BG).
+// Poredi samo izvedbe unutar istog modela. Ovo nije potvrda kompatibilnosti.
+function porodica(generacije,gen){
+  const g=generacije.find(x=>x.id===gen);
+  if(!g)return [];
+  const osnova=x=>x.naziv.toLowerCase().replace(/\s+(?:lci\b|\(?facelift\b|redizajn\b).*$/,'').trim();
+  const izvedba=x=>osnova(x)!==x.naziv.toLowerCase();
+  return generacije.filter(x=>x.id===gen||((izvedba(x)||izvedba(g))&&
+    (osnova(x)===osnova(g)||(g.kod?.trim()&&g.kod===x.kod)))).map(x=>x.id);
+}
+
 r.get('/:id/zaliha/:i',asyncH(async(req,res)=>{
   if(!req.prodavac) odbij('Samo za otpade.',403);
-  const t=await transakcija(db=>pristup(db,req));
-  const s=t.stavke[broj(Number(req.params.i),0,t.stavke.length-1)];
+  const otpadId=req.korisnik.otpad_id;
+  const {rows:[t]}=await q(`SELECT z.gen,z.servis,z.stavke->$3::int->>'naziv' naziv,z.stavke->$3::int->>'oem' oem
+    FROM nab_razgovor t JOIN nab_zahtjev z ON z.id=t.zahtjev
+    WHERE t.zahtjev=$1 AND t.otpad=$2`,[id(req),otpadId,broj(Number(req.params.i),0,19)]);
+  if(!t?.naziv)odbij('Stavka nije dostupna.',404);
   const pojam=tekst(req.query.q);
-  const {rows}=await q(`SELECT ${upozorenje('d.id','$6')},d.id,d.naziv,d.oem,d.spec->>'interna_sifra' interna_sifra,d.slike[1] slika,d.cijena_km FROM dijelovi d
-    WHERE d.otpad_id=$1 AND ${aktivan} AND
-      (($2<>'' AND (d.oem_norm=$2 OR ${drugi}=$2)) OR ($2='' AND d.generacija_id=$3))
-    AND ($4='' OR strpos(lower(concat_ws(' ',d.naziv,d.oem,d.spec->>'interna_sifra')),lower($4))>0)
-    ORDER BY (strpos(lower(d.naziv),lower($5))>0) DESC,d.id DESC LIMIT 40`,
-    [t.otpad,s.oem,t.gen,pojam,s.naziv.split(' ').sort((a,b)=>b.length-a.length)[0],t.servis]);
+  const sve=!!pojam||req.query.sve==='1';
+  const stranica=broj(Number(req.query.stranica||1),1,100000);
+  const {rows:izvedbe}=await q(`SELECT id,naziv,kod FROM generacije
+    WHERE model_id=(SELECT model_id FROM generacije WHERE id=$1) AND (NOT arhivirana OR id=$1)`,[t.gen]);
+  const grupa=porodica(izvedbe,t.gen);
+  const oznaka=procitajInternetId(pojam);
+  const sifra=normOem(pojam.replace(/^OEM[\s:]+/i,''));
+  const naziv=t.naziv.split(/\s+/).sort((a,b)=>b.length-a.length)[0];
+  const params=[otpadId,t.servis,t.gen,t.oem||'',grupa,(stranica-1)*40];
+  const pregled=sve&&!pojam;
+  if(!pregled)params.push(naziv);
+  const tacan=`($4::text<>'' AND (d.oem_norm=$4 OR ${drugi}=$4))`;
+  let uslov=sve?'true':`(d.generacija_id=ANY($5::int[]) OR ${tacan})`;
+  let prioritet='';
+  if(pojam){
+    params.push(pojam,sifra||null,oznaka?.otpadId===otpadId?oznaka.id:null);
+    const tacnaSifra=`(d.id=$10 OR lower(d.vanjska_sifra)=lower($8) OR lower(d.spec->>'interna_sifra')=lower($8)
+      OR d.oem_norm=$9 OR ${drugi}=$9)`;
+    prioritet=`(${tacnaSifra}) DESC NULLS LAST,`;
+    const rijeci=pojam.split(/\s+/).slice(0,12).map(rijec=>{
+      const p='$'+params.push('%'+rijec.replace(/[!%_]/g,'!$&')+'%');
+      return `(${opisDijela} LIKE ${bezKvacica(p+'::text')} ESCAPE '!' OR
+        d.vanjska_sifra ILIKE ${p} ESCAPE '!' OR d.spec->>'interna_sifra' ILIKE ${p} ESCAPE '!'
+        OR g.naziv ILIKE ${p} ESCAPE '!')`;
+    });
+    uslov=`(${tacnaSifra} OR d.oem_norm LIKE '%'||$9||'%' OR ${drugi} LIKE '%'||$9||'%' OR (${rijeci.join(' AND ')}))`;
+  }
+  // Prazan pregled cijele zalihe ide po ID-u bez rangiranja svih artikala.
+  const rang=pregled?'':`${prioritet} coalesce(${tacan},false) DESC,
+      (strpos(lower(d.naziv),lower($7))>0) DESC,
+      (d.generacija_id=$3) DESC NULLS LAST,(d.generacija_id=ANY($5::int[])) DESC NULLS LAST,`;
+  const {rows}=await q(`SELECT ${upozorenje('d.id','$2')},d.id,d.naziv,d.oem,d.spec->>'interna_sifra' interna_sifra,
+      d.slike[1] slika,d.cijena_km,g.naziv generacija,g.od_god,g.do_god,
+      ${tacan} isti_oem,d.generacija_id=ANY($5::int[]) AND d.generacija_id<>$3 srodna
+    FROM dijelovi d LEFT JOIN generacije g ON g.id=d.generacija_id
+    WHERE d.otpad_id=$1 AND ${aktivan} AND ${uslov}
+    ORDER BY ${rang}d.id DESC
+    LIMIT 40 OFFSET $6`,params);
   res.json(rows);
 }));
 

@@ -68,7 +68,9 @@ export function Artikal({s}){
       otvori(true);
     }}>
       {s.slika&&<img loading="lazy" src={s.slika} alt={s.naziv}/>}
-      <span><strong>{s.naziv} ›</strong><small>{s.sifra||s.interna_sifra||'#'+s.id} {s.oem&&' · OEM '+s.oem}</small></span>
+      <span><strong>{s.naziv} ›</strong>
+        {s.generacija&&<small>{s.generacija} {s.od_god&&'('+s.od_god+'–'+(s.do_god||'')+')'}</small>}
+        {s.isti_oem?<small><b>Isti OEM</b></small>:s.srodna&&<small><b>Druga izvedba · provjerite dio</b></small>}<small>{s.sifra||s.interna_sifra||'#'+s.id} {s.oem&&' · OEM '+s.oem}</small></span>
     </a>
     {otvoren&&createPortal(<div className="pn-pregled">
       <Modal naslov={<button className="dugme malo obrub" onClick={nazad}>← Nazad na ponudu</button>} onZatvori={nazad}>

@@ -7,18 +7,32 @@ import {centi} from './obracun.mjs';
 
 function Zaliha({z,i,izaberi}){
   const [q,Q]=useState(''),[lista,L]=useState(null);
+  const [sve,S]=useState(false),[stranica,P]=useState(1);
+  function pretraga(q,sve,stranica=1){
+    Q(q);S(sve);P(stranica);L(null);
+  }
   useEffect(()=>{
     const c=new AbortController();
-    const h=setTimeout(()=>api(put+'/'+z.id+'/zaliha/'+i+'?q='+encodeURIComponent(q),{signal:c.signal})
-      .then(L).catch(()=>{if(!c.signal.aborted)L(false);}),200);
+    const params=new URLSearchParams({q,sve:sve?'1':'0',stranica});
+    const h=setTimeout(()=>api(put+'/'+z.id+'/zaliha/'+i+'?'+params,{signal:c.signal})
+      .then(r=>{if(!c.signal.aborted)L(r);}).catch(()=>{if(!c.signal.aborted)L(false);}),q?300:0);
     return ()=>{clearTimeout(h);c.abort();};
-  },[q,z.id,i]);
+  },[q,z.id,i,sve,stranica]);
   return <div className="pn-box">
-    <input className="unos" type="search" value={q} placeholder="Naziv, šifra ili OEM" onChange={e=>{L(null);Q(e.target.value);}}/>
+    <div className="rad-red">
+      <button className={'dugme malo'+(sve?' obrub':'')} aria-pressed={!sve} onClick={()=>sve&&pretraga('',false)}>Prijedlozi</button>
+      <button className={'dugme malo'+(sve?'':' obrub')} aria-pressed={sve} onClick={()=>!sve&&pretraga('',true)}>Cijela zaliha</button>
+    </div>
+    <input className="unos" type="search" value={q} maxLength={100} aria-label="Pretraži cijelu zalihu" placeholder="Naziv, šifra, OEM ili Internet ID" onChange={e=>pretraga(e.target.value,true)}/>
+    <small>{sve?'Svi modeli i kataloški brojevi. Provjerite odgovara li dio.':'Prijedlozi uključuju i druge izvedbe iste generacije. Kucanjem pretražujete cijelu zalihu.'}</small>
     {lista===null?'Pretraga…':!lista?'Greška pri učitavanju zalihe.':!lista.length?'Nema artikala za ovaj izbor.':
       lista.map(s=><div className="pn-red" key={s.id}><Artikal s={s}/>{s.ponudjen&&<small className="info">Ponuđeno drugom kupcu · {s.ponudjen.ime} · {s.ponudjen.cijena} KM · {prikaziDatum(s.ponudjen.vrijeme,true)}</small>}<button className="dugme malo" onClick={()=>izaberi(s)}>
         Poveži {+s.cijena_km>0&&'· '+s.cijena_km+' KM'}</button></div>)}
-    {lista?.length===40&&<small>Prvih 40 artikala. Suzite pretragu.</small>}
+    {(stranica>1||lista?.length===40)&&<div className="rad-red">
+      {stranica>1&&<button className="dugme malo obrub" onClick={()=>pretraga(q,sve,stranica-1)}>Prethodna</button>}
+      <small>Stranica {stranica}</small>
+      {lista?.length===40&&<button className="dugme malo obrub" onClick={()=>pretraga(q,sve,stranica+1)}>Sljedeća</button>}
+    </div>}
   </div>;
 }
 const polje=n=>n==null?'':String(n/100);
