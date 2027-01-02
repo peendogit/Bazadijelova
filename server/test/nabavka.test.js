@@ -32,3 +32,15 @@ test('Prepoznavanje OEM broja u stavci popravke',()=>{
   assert.equal(kataloski('Prednji branik 2016'),'');
   assert.equal(kataloski('Far H7'),'');
 });
+
+import {predlozi,zbirPonuda} from '../../pametna.mjs';
+test('Izbor nabavke poštuje komplet, privatni popust, dostupnost i jednu dostavu po otpadu',()=>{
+  const lista=[{otpad:1,ponuda:{uslov:'popust',popust:400,dostava:100,stavke:[{cijena:800},{cijena:500}]}},
+    {otpad:2,ponuda:{uslov:'komplet',popust:0,dostava:50,stavke:[{cijena:350},{cijena:900}]}}];
+  assert.equal(zbirPonuda(lista,[2,1]),null);
+  assert.equal(zbirPonuda(lista,[1,null]).ukupno,900);
+  assert.deepEqual(predlozi(lista,[0,1],new Set()).izbor,[1,1]);
+  lista[0].ponuda.stavke[0].nedostupan=true;
+  assert.deepEqual(predlozi(lista,[0,1],new Set()).izbor,[2,2]);
+  assert.deepEqual(predlozi(lista,[0,1],new Set([0])).izbor,[null,1]);
+});

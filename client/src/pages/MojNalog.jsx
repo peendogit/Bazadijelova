@@ -1,3 +1,4 @@
+import NovePonude from './panel/NovePonude.jsx';
 import { useStranica } from '../useStranica.js';
 import Stranice from '../components/Stranice.jsx';
 import { prikaziDatum } from '../datum.mjs';
@@ -12,6 +13,7 @@ import { Mrvice, Ucitavanje } from '../components/Zajednicko.jsx';
 
 import { lijeno } from '../lijeno.js';
 
+const Pametna = lijeno('Pametna', () => import('./panel/Pametna.jsx'));
 const Radionica = lijeno('Radionica', () => import('./panel/Radionica.jsx'));
 const STATUSI = { nova: 'Nova', potvrdjena: 'Potvrđena', poslana: 'Poslana', zavrsena: 'Završena', otkazana: 'Otkazana', novi: 'Čeka odgovor', odgovoren: 'Odgovoreno', zatvoren: 'Zatvoreno' };
 
@@ -78,7 +80,7 @@ export default function MojNalog({ panel = false }) {
   const [params, promijeni] = useSearchParams();
   const servis = !panel && korisnik.uloga === 'kupac';
   const radionica = servis && odobren(korisnik);
-  const tabovi = radionica ? [...osnovni.slice(0,2), ['popravke','Popravke',Auto],
+  const tabovi = radionica ? [...osnovni.slice(0,2), ['popravke','Popravke',Auto], ['nabavka','Nabavka',Korpa],
     ['omiljeni','Omiljeni',Zastavica], ...osnovni.slice(2)] : osnovni;
   const tab = tabovi.find(([id]) => id === params.get('tab'))?.[0]
     ?? (odobren(korisnik) ? 'narudzbe' : 'nalog');
@@ -144,10 +146,11 @@ export default function MojNalog({ panel = false }) {
             const novi = new URLSearchParams(params);
             novi.set('tab', id);
             return <Link key={id} to={'?' + novi} aria-current={tab === id ? 'page' : undefined}>
-              <Ikona />{naziv}
+              <Ikona />{naziv}{id==='nabavka'&&tab!==id&&<NovePonude/>}
             </Link>;
           })}
         </nav>}
+        {radionica && tab==='nabavka' && <Suspense fallback={<Ucitavanje />}><Pametna key={korisnik.id} /></Suspense>}
         {radionica && ['popravke','omiljeni'].includes(tab) &&
           <Suspense fallback={<Ucitavanje />}><Radionica key={korisnik.id+tab} tab={tab} /></Suspense>}
         {servis && tab === 'nalog' && <>

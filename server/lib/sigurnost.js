@@ -49,3 +49,5 @@ export const prijave = [
 export const registracije = ogranicenje(5);
 export const upiti = ogranicenje(30);
 export const narudzbe = ogranicenje(15);
+export const izborNabavke = ogranicenje(15);
+export const razgovoriNabavke = ogranicenje(90);

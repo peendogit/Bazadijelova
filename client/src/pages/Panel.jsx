@@ -1,3 +1,4 @@
+import NovePonude from './panel/NovePonude.jsx';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
 import { prikaziDatum } from '../datum.mjs';
 import { Suspense, useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
@@ -16,6 +17,7 @@ const PanelUvoz = lijeno('PanelUvoz', () => import('./panel/Uvoz.jsx'));
 const PanelZahtjevi = lijeno('PanelZahtjevi', () => import('./panel/Zahtjevi.jsx'));
 const StranicaPosta = lijeno('StranicaPosta', () => import('./panel/Posta.jsx'));
 const PanelProfil = lijeno('PanelProfil', () => import('./panel/Profil.jsx'));
+const Pametna = lijeno('Pametna', () => import('./panel/Pametna.jsx'));
 const PanelPotraznja = lijeno('PanelPotraznja', () => import('./panel/Potraznja.jsx'));
 const MojNalog = lijeno('MojNalog', () => import('./MojNalog.jsx'));
 const Uparivanje = lijeno('Uparivanje', () => import('./Uparivanje.jsx'));
@@ -55,6 +57,7 @@ export default function Panel({ brojevi, osvjeziBrojeve }) {
         <NavLink to="/panel/narudzbe">Primljene narudžbe{s.novih_narudzbi ? ` (${s.novih_narudzbi})` : ''}</NavLink>
         {korisnik.provjera === "odobren" && <NavLink to="/panel/kupovine">Moje kupovine</NavLink>}
         <NavLink to="/panel/upiti">Upiti{s.novih_upita ? ` (${s.novih_upita})` : ''}</NavLink>
+        {profil.odobren && <NavLink to="/panel/nabavka">Nabavka{pathname!=='/panel/nabavka'&&<NovePonude/>}</NavLink>}
         <NavLink to="/panel/zahtjevi">Tražim dio</NavLink>
         <NavLink to="/panel/potraznja">Potražnja</NavLink>
         <NavLink to="/panel/posta">Brza pošta</NavLink>
@@ -66,6 +69,7 @@ export default function Panel({ brojevi, osvjeziBrojeve }) {
       <Routes>
         <Route index element={<Pregled s={s} profil={profil} />} />
         <Route path="dijelovi" element={<PanelDijelovi onPromjena={osvjezi} />} />
+        {profil.odobren && <Route path="nabavka" element={<Pametna prodavac />} />}
         <Route path="zahtjevi" element={<PanelZahtjevi />} />
         <Route path="potraznja" element={<PanelPotraznja />} />
         <Route path="posta" element={<StranicaPosta />} />

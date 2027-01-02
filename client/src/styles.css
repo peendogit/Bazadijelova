@@ -922,9 +922,9 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .dio-kurir:last-child { padding-bottom: 9px; }
 .dio-postarina .tiho { padding: 5px 12px 9px; }
 
-.servis-tabovi.prosireni { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.servis-tabovi.prosireni { grid-template-columns: repeat(7,minmax(0,1fr)); }
 @media(max-width: 900px) {
-  .servis-tabovi.prosireni { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .servis-tabovi.prosireni { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 
 .nalog-kartica > .nar-red:has(.kontakt-naloga) { position:relative; padding-right:52px; min-height:55px; }

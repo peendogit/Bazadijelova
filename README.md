@@ -237,3 +237,13 @@ Poređenje koristi javne oglase i važeće privatne cijene prijavljenog servisa.
 Grupno slanje koristi postojeće privatne upite i njihova ograničenja. Primalac dobija opis vozila, odgovarajuće stavke i kontakt servisa. Odgovori su uz popravku i u tabu „Upiti“. U slučaju prekida prikazuje se broj poslanih upita. Prije ponovnog slanja osvježiti odgovore.
 
 Dodatak u procentima računa se na nabavnu cijenu svakog komada. PDF i tekst za mušteriju uključuju prodajne iznose, rad, dostavu i ostale unesene troškove. Logo je opcionalan i čuva se lokalno po nalogu. PDF se priprema na uređaju tek na zahtjev. Dostupnost dijeljenja zavisi od aplikacija i podrške preglednika.
+
+## Pametna nabavka
+
+Odobren servis otvara **Moj nalog → Nabavka** ili pokreće zahtjev iz Popravki. Otpad otvara **Panel → Nabavka**. Zahtjev sadrži jednu generaciju, do 20 stavki, po jednu opcionu fotografiju za vozilo i svaku stavku i rok do 30 dana. Kod slobodnog naziva vozila iz popravke treba potvrditi generaciju iz kataloga. OEM se traži nezavisno od generacije. Ostali zahtjevi idu vidljivim otpadima koji imaju aktivne dijelove odgovarajuće generacije ili odgovarajuće vozilo s aktivnim dijelovima.
+
+Otpad bira svoje oglase ili unosi ručnu ponudu. Privatne cijene i fiksna dostava su u KM. Popust važi za sve ponuđene stavke zajedno. Rok za odgovore zaključava izmjene, a nakon toga ponuda važi još onoliko dana koliko je otpad podesio u profilu. Otvaranje detalja bilježi pregled konkretne verzije. Izmijenjena ponuda se poredi sa zadnjom pregledanom verzijom. Sam pregled liste ne označava ponude pročitanim.
+
+Razgovor, slike i dozvola za telefon pripadaju jednom paru servis–otpad unutar zahtjeva. Telegram prenosi obavještenja i link na sajt. Predračun pravi novu popravku u KM, u istom kartonu kada postoji izvorna popravka. Ne rezerviše dijelove. Narudžba zaključava izabranu ponudu i otkriva kontakt. Prodaja ručno ponuđene stavke ne mijenja zalihu drugih oglasa.
+
+Server provjerava dostupnost, vlasništvo, verziju i iznos u transakciji. Zajednički obračun u `pametna.mjs` koristi feninge. Prijedlog kombinacije daje prednost većem broju traženih stavki pa nižem zbiru s dostavom. Pretraga je ograničena na 10.000 koraka, pa za velike spiskove nema garancije najniže cijene.

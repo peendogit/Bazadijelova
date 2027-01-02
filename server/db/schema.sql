@@ -485,3 +485,36 @@ ALTER TABLE servis_popravke ALTER COLUMN kreirana SET DEFAULT now();
 CREATE INDEX IF NOT EXISTS servis_karton ON servis_popravke(korisnik_id,COALESCE(karton,id),id DESC);
 ALTER TABLE upiti ADD COLUMN IF NOT EXISTS popravka_id INTEGER REFERENCES servis_popravke(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS upiti_popravke ON upiti(popravka_id,korisnik_id) WHERE popravka_id IS NOT NULL;
+
+-- Privatna nabavka. Jedan razgovor po otpadu, revizije ponuda su nepromjenjive.
+CREATE TABLE IF NOT EXISTS nab_zahtjev (
+ id serial PRIMARY KEY, servis int NOT NULL REFERENCES korisnici ON DELETE CASCADE,
+ gen int REFERENCES generacije ON DELETE SET NULL, vozilo text NOT NULL,
+ stavke jsonb NOT NULL, slika text, rok timestamptz NOT NULL,
+ popravka int REFERENCES servis_popravke ON DELETE SET NULL,
+ obavijesti text NOT NULL, sazetak boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS nab_servis ON nab_zahtjev(servis,id DESC);
+CREATE TABLE IF NOT EXISTS nab_razgovor (
+ zahtjev int REFERENCES nab_zahtjev ON DELETE CASCADE, otpad int REFERENCES otpadi ON DELETE CASCADE,
+ verzija int NOT NULL DEFAULT 0, vidio int NOT NULL DEFAULT 0, kontakt boolean NOT NULL DEFAULT false,
+ novo_servis boolean NOT NULL DEFAULT false, novo_otpad boolean NOT NULL DEFAULT false, otvoren boolean NOT NULL DEFAULT false,
+ narudzba int REFERENCES narudzbe ON DELETE SET NULL, izabrano int[] NOT NULL DEFAULT '{}',
+ PRIMARY KEY (zahtjev,otpad)
+);
+CREATE INDEX IF NOT EXISTS nab_otpad ON nab_razgovor(otpad,zahtjev DESC);
+CREATE TABLE IF NOT EXISTS nab_ponuda (
+ zahtjev int, otpad int, verzija int, podaci jsonb NOT NULL, vrijedi_do timestamptz NOT NULL, vrijeme timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY (zahtjev,otpad,verzija), FOREIGN KEY (zahtjev,otpad) REFERENCES nab_razgovor ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS nab_poruka (
+ id serial PRIMARY KEY, zahtjev int, otpad int, prodavac boolean NOT NULL,
+ stavka int, tekst text NOT NULL, slika text, vrijeme timestamptz NOT NULL DEFAULT now(),
+ FOREIGN KEY (zahtjev,otpad) REFERENCES nab_razgovor ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS nab_chat ON nab_poruka(zahtjev,otpad,id);
+ALTER TABLE narudzba_stavke ADD COLUMN IF NOT EXISTS rucna_ponuda boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS nab_rok ON nab_zahtjev(rok) WHERE NOT sazetak AND obavijesti<>'sve';
+CREATE TABLE IF NOT EXISTS nab_povezivanje (
+ servis int PRIMARY KEY REFERENCES korisnici ON DELETE CASCADE, kod text UNIQUE NOT NULL, istice timestamptz NOT NULL
+);

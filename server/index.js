@@ -1,3 +1,4 @@
+import { pokreniSazetke } from './routes/pametna.js';
 import compression from 'compression';
 import { ponistiListe } from './lib/javni-kes.js';
 import 'dotenv/config';
@@ -105,6 +106,7 @@ app.listen(PORT, () => console.log(`bazadijelova radi na portu ${PORT}`));
 pripremiIndekse(q).catch(e => console.error('Indeksi pretrage nisu spremni:', e.code));
 dopuniSpecifikacije(q).catch(e => console.error('Specifikacije:', e.message));
 pokreniPolling();
+pokreniSazetke();
 pokreniSinhronizaciju();
 pokreniNadzor();
 pokreniCiscenje();

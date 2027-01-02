@@ -1,3 +1,4 @@
+import pametna from './pametna.js';
 import radionica, { grupniUpit } from './radionica.js';
 import { posaljiStranicu } from '../lib/stranica.js';
 import { internetId } from '../../internet-id.mjs';
@@ -17,6 +18,7 @@ import { obavijestiOtpad, obavijestiAdmina, poruke, posalji, BOT_IME, ukljucen a
 const token = () => crypto.randomBytes(12).toString('base64url');
 
 const r = Router();
+r.use('/nabavka', pametna);
 r.use('/servis/radionica', radionica);
 
 const servis = [prijavljen, samoServis];

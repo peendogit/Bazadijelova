@@ -134,6 +134,7 @@ export default function Radionica({tab}) {
           {x.podaci.stavke.map((s,i)=><div className="rad-ponuda" key={i}><span>{s.kom} × {s.naziv} · {s.cijena?s.cijena+' '+x.podaci.valuta+' / kom.':'Bez cijene'}</span><Ponuda vozilo={x.podaci.vozilo} naziv={s.naziv}/></div>)}
         </details>
         <Trosak p={x.podaci}/>
+        <Link className="dugme obrub" to="/moj-nalog?tab=nabavka" state={{popravka:x}}>Pametna nabavka</Link>
         <PonudaServisa key={x.verzija} red={x}/>
         <div className="rad-red">
           <button className="dugme" disabled={radi} onClick={()=>uporedi(x)}>Uporedi ponude</button>

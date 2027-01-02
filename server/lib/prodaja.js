@@ -14,8 +14,8 @@ export async function promijeniStatus(db, id, otpad, status) {
        WHERE s.narudzba_id = $1 AND d.otpad_id = $2 ORDER BY d.id FOR UPDATE OF d`,
       [n.id, otpad]);
     const { rows: [stavke] } = await db.query(
-      'SELECT COUNT(*)::int AS broj FROM narudzba_stavke WHERE narudzba_id = $1', [n.id]);
-    if (prodaja(status) && (!dijelovi.length || dijelovi.length !== stavke.broj || dijelovi.some(d => d.status !== 'aktivan' || d.kolicina <= 0))) {
+      'SELECT COUNT(*) FILTER (WHERE NOT rucna_ponuda)::int AS broj, COUNT(*)::int ukupno FROM narudzba_stavke WHERE narudzba_id = $1', [n.id]);
+    if (prodaja(status) && (!stavke.ukupno || dijelovi.length !== stavke.broj || dijelovi.some(d => d.status !== 'aktivan' || d.kolicina <= 0))) {
       throw Object.assign(new Error('Dio više nije dostupan za prodaju.'), { status: 409 });
     }
     // Poslije otkazivanja i druga ranije potvrđena narudžba može držati dio prodanim.

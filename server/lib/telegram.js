@@ -102,6 +102,11 @@ async function obradi(upd) {
   const [komanda, kod] = m.text.trim().split(/\s+/);
   if (komanda === '/start' && kod) {
     if (m.chat.type !== 'private') return posalji(chatId,'Za povezivanje otvorite privatni razgovor s botom.');
+    if(kod.startsWith('nab_')){
+      const {rows}=await q(`WITH veza AS (DELETE FROM nab_povezivanje WHERE kod=$1 AND istice>now() RETURNING servis)
+        UPDATE korisnici SET telegram_chat_id=$2 WHERE id IN (SELECT servis FROM veza) AND provjera='odobren' RETURNING id`,[kod,chatId]);
+      return posalji(chatId,rows.length?'Servis povezan za obavještenja o nabavci.':'Link je istekao. Pokušajte ponovo iz Nabavke.');
+    }
     const { rows: [o] } = await q(
       `UPDATE otpadi SET telegram_chat_id = $2, telegram_kod = NULL WHERE telegram_kod = $1 RETURNING naziv`, [kod, chatId]);
     if (o) return posalji(chatId, `✅ Povezano s otpadom <b>${esc(o.naziv)}</b>.\nOvdje stižu nove narudžbe, upiti i zahtjevi kupaca.`);
