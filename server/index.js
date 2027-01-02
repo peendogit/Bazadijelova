@@ -1,7 +1,7 @@
-import { pokreniSazetke } from './routes/pametna.js';
 import compression from 'compression';
 import { ponistiListe } from './lib/javni-kes.js';
 import 'dotenv/config';
+import { pokreniSazetke } from './routes/pametna.js';
 import { pripremiIndekse } from './lib/indeksi-pretrage.js';
 import { primijeniListuVozila } from './lib/katalog-generacija.js';
 import { pokreniKatalog, dodajSinonime } from './lib/javni-tipovi.js';
