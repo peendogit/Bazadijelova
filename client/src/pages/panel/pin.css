@@ -1,0 +1,10 @@
+.tim-pin {min-width:0;display:grid;gap:5px;align-content:start}
+.tim-pin .oznaka {margin:0}
+.tim-pin .pin-prijava {font-size:24px;text-align:center;letter-spacing:.5em;padding-left:.5em;height:48px}
+.tim-pin .pin-prijava::placeholder {letter-spacing:.12em;font-size:18px}
+.pin-izbor {justify-self:center;color:var(--plava);background:none;border:0;cursor:pointer;font:inherit;padding:5px 10px}
+.pin-tipke {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pin-tipke button {font:inherit;font-weight:600;font-size:23px;background:#f2f6fb;border:1px solid #d7e2ef;
+  color:#1a4168;border-radius:12px;min-height:46px;height:clamp(46px,7dvh,60px);touch-action:manipulation;cursor:pointer}
+.pin-tipke button:active {background:#245481;color:white}
+.pin-tipke button:focus-visible {outline:2px solid #245481}

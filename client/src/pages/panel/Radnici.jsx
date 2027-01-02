@@ -1,3 +1,4 @@
+import Pin from './Pin.jsx';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {api} from '../../api.js';
@@ -35,11 +36,12 @@ function Forma({red,zatvori,snimi}){
       <label>Uloga<select className="unos" value={r.uloga} onChange={e=>R({...r,uloga:e.target.value,prava:uloge[e.target.value]})}>
         {Object.keys(uloge).map(u=><option key={u}>{u}</option>)}</select></label>
       <label>Telefon<input className="unos" type="tel" placeholder="Podrazumijevano broj otpada" value={r.telefon||''} onChange={e=>R({...r,telefon:e.target.value})}/></label>
-      <label>PIN za zajednički uređaj<input className="unos" placeholder={red.pin?'Ostavi prazno za postojeći PIN':'4 cifre, opciono'} type="password" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} inputMode="numeric" value={r.pin} onChange={e=>R({...r,pin:e.target.value})}/></label>
+      <Pin vlasnik postoji={red.pin} vrijednost={r.pin} promijeni={pin=>R({...r,pin})}/>
       <label>Fotografija<input type="file" accept="image/*" onChange={e=>foto(e.target.files[0])}/></label>
     </div>
     {r.foto&&<div className="tim-red"><img src={r.foto} width="48" alt="Profil"/><button type="button" className="dugme obrub malo" onClick={()=>R({...r,foto:null})}>Ukloni sliku</button></div>}
     <b>Ovlaštenja</b>
+    <small>{{Prodaja:'Prodaja odgovara na upite, šalje ponude i obrađuje narudžbe.',Magacin:'Magacin pregleda zalihu i šalje potvrđene narudžbe.',Voditelj:'Voditelj ima prava prodaje i može raspoređivati poslove.'}[r.uloga]} Prava ispod možete prilagoditi.</small>
     <div className="tim-red">{Object.entries(prava).map(([p,n])=><label key={p} className="tim-pravo">
       <input type="checkbox" checked={r.prava.includes(p)} onChange={e=>R({...r,prava:e.target.checked?[...r.prava,p]:r.prava.filter(x=>x!==p)})}/>{n}</label>)}</div>
     <small>Izmjena podataka odjavljuje radnika sa svih uređaja. Pozivnicu za email možete kopirati nakon čuvanja.</small>

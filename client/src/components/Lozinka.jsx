@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 export default function Lozinka({ oznaka, ...props }) {
   const id = useId();
   const [vidljiva, prikazi] = useState(false);
-  const naziv = props.name === 'potvrda' ? 'potvrdu lozinke' : 'lozinku';
+  const naziv = props.name === 'pin' ? 'PIN' : props.name === 'potvrda' ? 'potvrdu lozinke' : 'lozinku';
   return <>
     <label className="oznaka" htmlFor={id}>{oznaka}</label>
     <div className="polje-lozinke">
