@@ -194,7 +194,7 @@ r.put('/:id/ponuda',upiti,asyncH(async(req,res)=>{
       if(!s)return null;
       if(typeof s!=='object'||Array.isArray(s))odbij('Neispravna stavka.',400);
       const dio=s.id?rows.find(d=>d.id===s.id):{id:null,naziv:t.stavke[i].naziv,slika:slika(s.slika)};
-      return {...dio,cijena:cijena(s.cijena,1),opis:tekst(s.opis,300)};
+      return {...dio,...(dio.id&&s.foto?{foto:slika(s.foto)}:{}),cijena:cijena(s.cijena,1),opis:tekst(s.opis,300)};
     });
     const ponuda={stavke,uslov:b.uslov,dostava:cijena(b.dostava),popust:b.uslov==='popust'?cijena(b.popust):0};
     if(!obracunPonude(ponuda,stavke.flatMap((s,i)=>s?[i]:[]))) odbij('Popust je prevelik.',400);

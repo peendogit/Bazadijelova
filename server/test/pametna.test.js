@@ -62,10 +62,17 @@ test('Ponude za spisak dijelova', async t=>{
     await poziv(path,drugi,undefined,'GET',404);
     assert.equal((await poziv(path,o)).data.telefon,null);
     assert.equal((await poziv(path+'/zaliha/0',o)).data[0].id,dio);
-    const ponuda={stavke:[{id:dio,cijena:2000},{cijena:1000}],popust:500,dostava:300,uslov:'popust',verzija:0};
+    const foto='data:image/jpeg;base64,/9j/2Q==';
+    const ponuda={stavke:[{id:dio,cijena:2000,foto},{cijena:1000,slika:foto}],popust:500,dostava:300,uslov:'popust',verzija:0};
     const snimi=(v,status=200)=>poziv(path+'/ponuda',o,v,'PUT',status);
     await snimi({...ponuda,stavke:[{id:3,cijena:2000},null]},409);
+    const prije=(await db.query('SELECT count(*) n FROM dijelovi')).rows[0].n;
     await snimi(ponuda);
+    const stavke=(await poziv(path,k)).data.razgovori[0].ponuda.stavke;
+    assert.equal(stavke[0].foto,foto);
+    assert.equal(stavke[1].slika,foto);
+    assert.equal(stavke[1].id,null);
+    assert.equal((await db.query('SELECT count(*) n FROM dijelovi')).rows[0].n,prije);
     await snimi({...ponuda,verzija:1},400);
     assert.equal((await poziv('/nabavka',o)).data[0].poruka,false);
     const lista=async()=> (await poziv('/nabavka',k)).data[0];

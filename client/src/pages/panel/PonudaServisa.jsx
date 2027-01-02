@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../../datum.mjs';
 import { useState } from 'react';
 import { useApp } from '../../store.jsx';
 import { obracun, prikaz } from './obracun.mjs';
@@ -19,7 +20,7 @@ export default function PonudaServisa({red}) {
   const naziv=k.servis.naziv;
   const kontakt=[k.servis.adresa,k.servis.grad,k.servis.telefon].filter(Boolean).join(' · ');
   const vozilo=p.vozilo+(p.km?' · '+p.km+' km':'');
-  const datum=new Date().toLocaleDateString('bs-BA');
+  const datum=prikaziDatum(Date.now());
   const tekst=[naziv,kontakt,'Ponuda za popravku · '+datum,vozilo,
     ...redovi.map(([n,b,c])=>(b?b+' × ':'')+n+' · '+c),'Ukupno '+novac(ukupno)].join('\n');
 

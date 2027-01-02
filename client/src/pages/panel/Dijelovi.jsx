@@ -16,7 +16,7 @@ import * as I from '../../components/Ikone.jsx';
 const PRAZAN = { tip_id: '', tezina_kg: '', naziv: '', oem: '', marka_id: '', generacija_id: '', kategorija_id: '', km: '', godiste: '', motor: '', gorivo: '', cijena_km: '', kolicina: 1, opis: '', slike: [], status: 'aktivan', vanjska_sifra: '' };
 
 
-export function FormaDijela({ dio, onZatvori, onSnimljeno }) {
+function FormaDijela({ dio, onZatvori, onSnimljeno }) {
   const { obavijest } = useApp();
   const [f, setF] = useState(() => ({ ...PRAZAN, ...dio?.spec, ...Object.fromEntries(Object.entries(dio || {}).map(([k, v]) => [k, v ?? ''])) }));
   const [marke, setMarke] = useState([]);
@@ -59,16 +59,14 @@ export function FormaDijela({ dio, onZatvori, onSnimljeno }) {
   async function snimi(e) {
     e.preventDefault(); setGreska(''); setSalje(true);
     try {
-      let novi;
-      if (dio?.id) await api(`/moj-otpad/dijelovi/${dio.id}`, { metoda: 'PUT', tijelo: f });
-      else novi=await api('/moj-otpad/dijelovi', { metoda: 'POST', tijelo: f });
+      await api(`/moj-otpad/dijelovi/${dio.id}`, { metoda: 'PUT', tijelo: f });
       obavijest('Snimljeno');
-      onSnimljeno(novi);
+      onSnimljeno();
     } catch (err) { setGreska(err.message); } finally { setSalje(false); }
   }
 
   return (
-    <Modal naslov={dio?.id ? 'Uredi dio' : 'Novi dio'} onZatvori={onZatvori}>
+    <Modal naslov="Uredi dio" onZatvori={onZatvori}>
       <form onSubmit={snimi}>
         <label className="oznaka">Naziv dijela</label>
         <input className="unos" value={f.naziv} onChange={p('naziv')} required placeholder="npr. Far lijevi xenon" />

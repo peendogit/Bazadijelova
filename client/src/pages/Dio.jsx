@@ -31,8 +31,9 @@ function Postarina({ opcije, napomena, cijena }) {
   </div>;
 }
 
-export default function Dio() {
-  const { id } = useParams();
+export default function Dio({ artikal, nazad }) {
+  const { id: ruta } = useParams();
+  const id = artikal ?? ruta;
   const { korisnik, cijena, cijenaDijela, uKorpi, dodajUKorpu, jeSacuvan, prebaciSacuvano } = useApp();
   const [d, setD] = useState(null);
   const [greska, setGreska] = useState('');
@@ -84,7 +85,7 @@ export default function Dio() {
             <Postarina key={d.id} opcije={d.postarina || []} napomena={o.dostava_info} cijena={cijena} />
             {!dostupan && <div className="greska">Dio nije dostupan.</div>}
             <div className={servis && kontakt ? "akcije akcije-kupovina" : "akcije"}>
-              {vlastiti ? <Link className="dugme" to="/panel">Panel otpada</Link> : servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
+              {vlastiti && nazad ? <button className="dugme" onClick={nazad}>Nazad na ponudu</button> : vlastiti ? <Link className="dugme" to="/panel">Panel otpada</Link> : servis ? uKorpi(d.id) ? <Link className="dugme" to="/korpa">Otvori korpu</Link> :
                 <button className="dugme" disabled={!dostupan} onClick={()=>dodajUKorpu(d)}><I.Korpa/>Dodaj u korpu</button>
                 : kontakt || <span>Kontakt nije dostupan</span>}
               {servis && kontakt}

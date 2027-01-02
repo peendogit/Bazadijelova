@@ -1,10 +1,8 @@
-import {lijeno} from '../../lijeno.js';
-import {Suspense,useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {api} from '../../api.js';
 import {Artikal,Foto,Slika,stanje,uslovi,put,novac,posalji} from './NabavkaPolja.jsx';
 import {centi} from './obracun.mjs';
 
-const NoviOglas=lijeno('NoviOglas',()=>import('./Dijelovi.jsx').then(m=>({default:m.FormaDijela})));
 
 function Zaliha({z,i,izaberi}){
   const [q,Q]=useState(''),[lista,L]=useState(null);
@@ -28,8 +26,8 @@ function Iznos({naziv,v,set}){
 }
 
 export default function OdgovorNabavke({z,t,osvjezi}){
-  const [oglas,G]=useState(null);
   const p=t.ponuda;
+  const [obrada,brojObrada]=useState(0);
   const [lista,L]=useState(z.stavke.map((_,i)=>{
     const s=p?.stavke[i];return s?{...s,km:polje(s.cijena)}:null;
   }));
@@ -43,13 +41,11 @@ export default function OdgovorNabavke({z,t,osvjezi}){
     R(true);E('');
     try{
       await posalji('/'+z.id+'/ponuda',{verzija:t.verzija,uslov,popust:centi(popust),dostava:centi(dostava),
-        stavke:lista.map(s=>s&&{id:s.id,slika:s.id?null:s.slika,opis:s.opis,cijena:centi(s.km)})},'PUT');
+        stavke:lista.map(s=>s&&{id:s.id,slika:s.id?null:s.slika,foto:s.id?s.foto:null,opis:s.opis,cijena:centi(s.km)})},'PUT');
       await osvjezi('Ponuda je poslana.');
     }catch(e){E(e.message);}finally{R(false);}
   }
   return <div className="pn-box">
-    {oglas&&<Suspense fallback={<small>Učitavanje…</small>}><NoviOglas dio={oglas.dio} onZatvori={()=>G(null)}
-      onSnimljeno={d=>{set(oglas.i,{...lista[oglas.i],id:d.id,slika:d.slike?.[0],naziv:d.naziv,oem:d.oem});G(null);}}/></Suspense>}
     <b>{p?'Poslana ponuda · v'+t.verzija:'Pripremite ponudu'} {t.vidio===t.verzija&&p?'· pregledana':''}</b>
     {z.stavke.map((x,i)=>{
       const s=lista[i];
@@ -65,9 +61,10 @@ export default function OdgovorNabavke({z,t,osvjezi}){
           </div>
           {izbor===i&&<Zaliha z={z} i={i} izaberi={d=>{set(i,{...d,sifra:d.interna_sifra,km:+d.cijena_km?String(d.cijena_km):''});I(-1);}}/>}
         </>}
-        {!s?<small>Nemam</small>:zakljucano?<><b>{novac(s.cijena)}</b>{s.opis}</>:<>
-          {!s.id&&<Foto value={s.slika} set={slika=>set(i,{...s,slika})}/>}
-          {!s.id&&<button className="dugme obrub malo" onClick={()=>G({i,dio:{naziv:x.naziv,marka_id:z.marka_id,generacija_id:z.gen}})}>Objavi kao oglas</button>}
+        {!s?<small>Nemam</small>:zakljucano?<><b>{novac(s.cijena)}</b><Slika src={s.foto||(!s.id&&s.slika)} naziv={x.naziv}/>{s.opis}</>:<>
+          <small>{s.id?'Dodatna slika samo za servis':'Ručna ponuda ostaje privatna i ne stvara oglas.'}</small>
+          <Foto value={s.id?s.foto:s.slika} obrada={brojObrada}
+            set={foto=>L(old=>old.map((x,j)=>i===j&&x&&x.id===s.id?{...x,[s.id?'foto':'slika']:foto}:x))}/>
           <Iznos naziv="Privatna cijena" v={s.km} set={km=>set(i,{...s,km})}/>
           <input className="unos" maxLength="300" placeholder="Stanje i napomena" value={s.opis||''} onChange={e=>set(i,{...s,opis:e.target.value})}/>
         </>}
@@ -80,7 +77,7 @@ export default function OdgovorNabavke({z,t,osvjezi}){
     </>}
     <strong>Ukupno sa dostavom · {novac(ukupno)}</strong>
     {greska&&<div className="greska">{greska}</div>}
-    {!zakljucano&&<button className="dugme" disabled={radi||!lista.some(Boolean)||!dostava||lista.some(s=>s&&(!centi(s.km)||s.nedostupan))}
+    {!zakljucano&&<button className="dugme" disabled={radi||obrada>0||!lista.some(Boolean)||!dostava||lista.some(s=>s&&(!centi(s.km)||s.nedostupan))}
       onClick={snimi}>{p?'Pošalji izmijenjenu ponudu':'Pošalji ponudu'}</button>}
   </div>;
 }

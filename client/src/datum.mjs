@@ -5,7 +5,7 @@ export function prikaziDatum(vrijednost, vrijeme = false) {
   // Kalendarski datum bez vremena ne smije se pomjeriti u prethodni dan.
   const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(vrijednost) ? vrijednost + 'T00:00:00' : vrijednost);
   if (Number.isNaN(d.getTime())) return '—';
-  const datum = `${dvije(d.getDate())}.${dvije(d.getMonth()+1)}.${d.getFullYear()}.`;
+  const datum = `${dvije(d.getDate())}.${dvije(d.getMonth()+1)}.${String(d.getFullYear()).padStart(4, '0')}`;
   if (!vrijeme) return datum;
   const sat = `${dvije(d.getHours())}:${dvije(d.getMinutes())}`;
   return datum + ' ' + sat + (vrijeme === 'sekunde' ? ':' + dvije(d.getSeconds()) : '');

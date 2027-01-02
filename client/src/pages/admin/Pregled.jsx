@@ -33,11 +33,11 @@ export default function Pregled({ api, trazi, setTrazi }) {
   async function paket(o, p) {
     let paket_do = null;
     if (p === 'pro') {
-      const d = prompt('Pro važi do (dd.mm.yyyy.), prazno = bez isteka', prikaziDatum(Date.now() + 31 * 864e5));
+      const d = prompt('Pro važi do (dd.mm.yyyy), prazno = bez isteka', prikaziDatum(Date.now() + 31 * 864e5));
       if (d === null) return;
       if (d.trim()) {
         paket_do = datumZaApi(d);
-        if (!paket_do) return alert('Unesite ispravan datum u obliku dd.mm.yyyy.');
+        if (!paket_do) return alert('Unesite ispravan datum u obliku dd.mm.yyyy');
       }
     }
     await api(`/admin/otpadi/${o.id}`, { metoda: 'PUT', tijelo: { paket: p, paket_do } });

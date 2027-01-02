@@ -1,4 +1,4 @@
-import NovePonude from './panel/NovePonude.jsx';
+import NovePonude, { PregledNabavki } from './panel/NovePonude.jsx';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
 import { prikaziDatum } from '../datum.mjs';
 import { Suspense, useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
@@ -90,6 +90,7 @@ function Pregled({ s, profil }) {
   const p = profil.paket;
   return (
     <>
+    {profil.odobren && <PregledNabavki />}
     {!profil.telegram.povezan && profil.telegram.ukljucen && (
       <div className="info">Povežite Telegram da vam narudžbe i upiti stižu odmah na telefon. <Link to="/panel/profil">Poveži →</Link></div>
     )}

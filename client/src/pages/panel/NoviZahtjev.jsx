@@ -1,3 +1,4 @@
+import { datumZaApi, prikaziDatum } from '../../datum.mjs';
 import {useEffect,useState} from 'react';
 import {api} from '../../api.js';
 import Izbor from '../../components/Izbor.jsx';
@@ -11,7 +12,7 @@ export default function NoviZahtjev({izvor={},otvori}){
   const [lista,L]=useState(izvor.stavke||[]);
   const [slika,S]=useState(izvor.slika);
   const [unos,U]=useState('');
-  const [sati,H]=useState(24),[rok,R]=useState('');
+  const [sati,H]=useState(24),[rok,R]=useState(()=>prikaziDatum(Date.now()+86400000)),[sat,setSat]=useState('12:00');
   const [obavijesti,O]=useState('prva');
   const [radi,B]=useState(false),[greska,E]=useState('');
   useEffect(()=>{api('/vozila').then(v=>{
@@ -32,7 +33,8 @@ export default function NoviZahtjev({izvor={},otvori}){
       if(!gen)throw new Error('Izaberite vozilo iz liste.');
       if(unos.trim())throw new Error('Prvo dodajte uneseni spisak.');
       const b={gen,stavke:lista,slika,obavijesti,popravka:izvor.popravka,
-        rok:sati?new Date(Date.now()+sati*3600000):new Date(rok)};
+        rok:sati?new Date(Date.now()+sati*3600000):new Date(datumZaApi(rok)+'T'+sat)};
+      if(!sati&&(!datumZaApi(rok)||!sat))throw new Error('Unesite datum u obliku dd.mm.yyyy i vrijeme.');
       if(!(b.rok>Date.now()))throw new Error('Izaberite rok u budućnosti.');
       const {broj}=await posalji('/pregled',b);
       if(!broj)throw new Error('Nema odgovarajućih otpada za ovaj izbor.');
@@ -60,7 +62,14 @@ export default function NoviZahtjev({izvor={},otvori}){
     <label>Rok za ponude<select className="unos" value={sati} onChange={e=>H(+e.target.value)}>
       {[1,4,24,48,72].map(h=><option key={h} value={h}>{h} h</option>)}<option value="0">Prilagođeni rok</option>
     </select></label>
-    {!sati&&<input className="unos" type="datetime-local" value={rok} onChange={e=>R(e.target.value)}/>}
+    {!sati&&<div className="pn-red">
+      <label>Datum roka<input className="unos" placeholder="dd.mm.yyyy" maxLength={10} inputMode="numeric"
+        value={rok} onChange={e=>{
+          const cifre=e.target.value.replace(/[^0-9]/g,'').slice(0,8);
+          R([cifre.slice(0,2),cifre.slice(2,4),cifre.slice(4)].filter(Boolean).join('.'));
+        }}/></label>
+      <label>Vrijeme<input className="unos" type="time" value={sat} onChange={e=>setSat(e.target.value)}/></label>
+    </div>}
     <label>Telegram obavještenja<select className="unos" value={obavijesti} onChange={e=>O(e.target.value)}>
       <option value="prva">Prva ponuda i sažetak po isteku</option><option value="sve">Svaka ponuda</option><option value="rok">Samo po isteku</option>
     </select></label>

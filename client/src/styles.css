@@ -976,3 +976,11 @@ body:has(.otpad-novo) .obavijest { bottom: calc(76px + env(safe-area-inset-botto
 .upari-katalog > div { max-height: min(32vh, 280px); overflow: auto; overscroll-behavior: contain }
 .upari-katalog button { display: block; width: 100%; min-height: 44px; padding: 10px; text-align: left; background: white; color: var(--tekst); border: 0; border-bottom: 1px solid var(--linija); cursor: pointer }
 .upari-katalog button:hover, .upari-katalog button:focus-visible { background: var(--plava-svijetla) }
+
+.pregled-nabavki { margin: 0 0 14px }
+.pregled-nabavki .traka { flex-wrap: wrap; gap: 8px; margin-bottom: 8px }
+.pregled-nabavki h2 { margin: 0 }
+.pregled-zahtjev { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:12px 0; border-top:1px solid var(--linija); overflow-wrap:anywhere }
+.pregled-zahtjev span { color:var(--tekst) }
+.pregled-zahtjev small { display:block; color:#53647a; margin-top:3px }
+.pregled-zahtjev b { color:var(--plava) }

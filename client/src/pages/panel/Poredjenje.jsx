@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
-import {Artikal,novac,datum,posalji,uslovi} from './NabavkaPolja.jsx';
+import {Artikal,Slika,novac,datum,posalji,uslovi} from './NabavkaPolja.jsx';
 import {obracunPonude,zbirPonuda,predlozi} from '../../../../pametna.mjs';
 import Razgovor from './RazgovorNabavke.jsx';
 
@@ -9,7 +9,7 @@ function Razlike({prije,sada,z}){
   const promjene=[];
   sada.stavke.forEach((s,i)=>{
     const p=prije.stavke[i];
-    if(opis(p)!==opis(s)||p?.id!==s?.id||p?.slika!==s?.slika)
+    if(opis(p)!==opis(s)||p?.id!==s?.id||p?.slika!==s?.slika||p?.foto!==s?.foto)
       promjene.push(z.stavke[i].naziv+' · '+(opis(p)===opis(s)?'Promijenjen artikal ili fotografija':opis(p)+' → '+opis(s)));
   });
   for(const [k,n] of [['dostava','Dostava'],['popust','Popust']])
@@ -81,7 +81,7 @@ export default function Poredjenje({z,osvjezi,ponovi}){
             {t.prethodna&&<Razlike prije={t.prethodna} sada={p} z={z}/>}
             {p.stavke.map((s,i)=><div key={i} className="pn-stavka">
               <div className="pn-red"><strong>{z.stavke[i].naziv}</strong><b>{s?novac(s.cijena):'Nema'}</b></div>
-              {s&&<><Artikal s={s}/>{s.opis}
+              {s&&<><Artikal s={s}/><Slika src={s.foto} naziv={s.naziv}/>{s.opis}
                 {zauzeto.has(i)?<small>Naručeno</small>:s.nedostupan?<div className="greska">Nedostupno
                   {ponude.filter(v=>v.ponuda.stavke[i]&&!v.ponuda.stavke[i].nedostupan).map(v=>
                     <div key={v.otpad}>Zamjena · {v.naziv} · {novac(v.ponuda.stavke[i].cijena)}</div>)}

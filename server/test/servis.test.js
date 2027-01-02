@@ -48,6 +48,7 @@ test('Odobrenje, privatna ponuda, korpa i jedinstvena obrada narudžbe', async t
   };
   const a=(await poziv('/auth/prijava','',{email:'a@example.org',lozinka})).cookie;
   const o=(await poziv('/auth/prijava','',{email:'o@example.org',lozinka})).cookie;
+  await poziv('/moj-otpad/dijelovi',o,{naziv:'Privatna ponuda'},'POST',403);
   await t.test('Potražnja odvaja otpad od opšte statistike', async()=>{
     await db.exec(`INSERT INTO potraznja(vrsta,otpad_id,posjetilac) VALUES
       ('pregled',1,'a'),('pregled',2,'b'),('pretraga',NULL,'c')`);

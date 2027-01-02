@@ -1,3 +1,4 @@
+import { prikaziDatum } from '../../datum.mjs';
 import { Ponuda } from './IzborPopravke.jsx';
 import { useEffect, useState, Suspense } from 'react';
 import { Link } from 'react-router-dom';
@@ -128,7 +129,7 @@ export default function Radionica({tab}) {
       {!lista.length && <p>Dodajte vozilo i spisak dijelova za obračun troška i slanje upita.</p>}
       {lista.map(x=><article key={x.id} className="nalog-kartica">
         <strong>{x.podaci.vozilo}</strong>
-        <small>#{x.id} {x.kreirana && ' · '+new Date(x.kreirana).toLocaleDateString('bs-BA')} {x.podaci.km && ' · '+x.podaci.km+' km'}</small>
+        <small>#{x.id} {x.kreirana && ' · '+prikaziDatum(x.kreirana)} {x.podaci.km && ' · '+x.podaci.km+' km'}</small>
         {x.podaci.oznaka && <small>Interno · {x.podaci.oznaka}</small>}
         <details><summary>Pronađi dijelove ({x.podaci.stavke.length})</summary>
           {x.podaci.stavke.map((s,i)=><div className="rad-ponuda" key={i}><span>{s.kom} × {s.naziv} · {s.cijena?s.cijena+' '+x.podaci.valuta+' / kom.':'Bez cijene'}</span><Ponuda vozilo={x.podaci.vozilo} naziv={s.naziv}/></div>)}

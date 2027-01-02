@@ -314,6 +314,8 @@ function poljaDijela(b) {
 }
 
 r.post('/dijelovi', asyncH(async (req, res) => {
+  if (req.korisnik.uloga !== 'admin')
+    return res.status(403).json({greska:'Novi oglasi otpada dolaze iz programa. Ručna ponuda ostaje privatna.'});
   const v = poljaDijela(req.body || {});
   if (!v[3]) return res.status(400).json({ greska: 'Unesite naziv dijela.' });
   const paket = await stanjePaketa(otpadId(req));

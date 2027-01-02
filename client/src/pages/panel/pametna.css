@@ -24,3 +24,12 @@
 .pn textarea.unos {height:auto;min-height:78px}
 .pn summary {cursor:pointer}
 @media(max-width:540px){.pn-box{padding:12px}.pn .unos{font-size:16px;min-width:0}.pn-art img{width:76px;height:64px}}
+body:has(.pn-pregled) { overflow:hidden }
+.pn-pregled .modal {width:min(1100px,100%);overscroll-behavior:contain}
+.pn-pregled .modal-zaglavlje {z-index:5}
+@media(max-width:640px){
+  .pn-pregled .modal-pozadina {padding:0}
+  .pn-pregled .modal {height:100%;max-height:100dvh;border-radius:0}
+  .pn-pregled .modal-tijelo {padding:8px}
+  .pn-pregled .modal-zaglavlje {padding:8px 12px}
+}
