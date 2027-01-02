@@ -36,9 +36,9 @@ const otpad=req=>broj(req.prodavac?req.korisnik.otpad_id:Number(req.params.otpad
 const aktivan="d.status='aktivan' AND d.kolicina>0";
 const drugi="regexp_replace(upper(d.spec->>'drugi_oem'), '[^A-Z0-9]', '', 'g') COLLATE \"C\"";
 const domen=req=>req.hostname==='bazadelova.com'?'bazadelova.com':'bazadijelova.com';
-function javi(req,chat,n,poruka,prodavac){
+function javi(req,chat,n,poruka,prodavac,razgovor){
   const put=prodavac?'panel/nabavka?zahtjev=':'moj-nalog?tab=nabavka&amp;zahtjev=';
-  if(chat) void posalji(chat,`${poruka} · <a href="https://${domen(req)}/${put}${n}">Nabavka #${n}</a>`);
+  if(chat) void posalji(chat,`${poruka} · <a href="https://${domen(req)}/${put}${n}${razgovor?'&amp;razgovor='+razgovor:''}">Nabavka #${n}</a>`);
 }
 
 async function pripremi(req){
@@ -116,6 +116,20 @@ r.get('/novosti',asyncH(async(req,res)=>{
       WHERE z.servis=$1 AND (t.novo_servis OR t.verzija>t.vidio)`,
     [req.prodavac?req.korisnik.otpad_id:req.korisnik.id]);
   res.json(x);
+}));
+
+// Samo posljednja primljena poruka po nepročitanom razgovoru, bez teksta i fotografija.
+r.get('/neprocitano',asyncH(async(req,res)=>{
+  const p=req.prodavac;
+  const {rows}=await q(`SELECT t.zahtjev,t.otpad,m.id,
+    ${p?"k.servis->>'naziv'":"o.naziv"} posiljalac
+    FROM nab_razgovor t JOIN nab_zahtjev z ON z.id=t.zahtjev
+    ${p?'JOIN korisnici k ON k.id=z.servis':'JOIN otpadi o ON o.id=t.otpad'}
+    JOIN LATERAL (SELECT id FROM nab_poruka WHERE zahtjev=t.zahtjev AND otpad=t.otpad
+      AND prodavac=$2 ORDER BY id DESC LIMIT 1) m ON true
+    WHERE ${p?'t.otpad=$1 AND t.novo_otpad':'z.servis=$1 AND t.novo_servis'}
+    ORDER BY m.id DESC LIMIT 30`,[p?req.korisnik.otpad_id:req.korisnik.id,!p]);
+  res.json(rows);
 }));
 
 r.get('/:id/stanje',asyncH(async(req,res)=>{
@@ -235,15 +249,32 @@ r.post('/:id/:otpad/kontakt',asyncH(async(req,res)=>{
 }));
 
 r.get('/:id/:otpad/poruke',asyncH(async(req,res)=>{
-  res.json(await transakcija(async db=>{
+  const {rows}=await q(`SELECT m.id,m.prodavac,m.stavka,m.tekst,m.slika,m.vrijeme
+    FROM nab_poruka m JOIN nab_zahtjev z ON z.id=m.zahtjev
+    WHERE m.zahtjev=$1 AND m.otpad=$2 AND m.id<$3 AND ($4::int IS NULL OR z.servis=$4)
+    ORDER BY m.id DESC LIMIT 20`,[id(req),otpad(req),broj(Number(req.query.prije||2147483647)),req.prodavac?null:req.korisnik.id]);
+  if(!rows.length){
+    const pravo=await q(`SELECT 1 FROM nab_razgovor t JOIN nab_zahtjev z ON z.id=t.zahtjev
+      WHERE t.zahtjev=$1 AND t.otpad=$2 AND ($3::int IS NULL OR z.servis=$3)`,
+      [id(req),otpad(req),req.prodavac?null:req.korisnik.id]);
+    if(!pravo.rows.length) odbij('Razgovor nije dostupan.',404);
+  }
+  res.json(rows.reverse());
+}));
+
+r.post('/:id/:otpad/procitano',asyncH(async(req,res)=>{
+  const p=req.prodavac;
+  const poruka=broj(req.body?.id);
+  const ok=await transakcija(async db=>{
+    // Isti red zaključava i slanje, pa potvrda ne može prebrisati noviju poruku.
     const t=await pristup(db,req);
-    const par=[t.zahtjev,t.otpad];
-    const {rows}=await db.query(`SELECT id,prodavac,stavka,tekst,slika,vrijeme FROM nab_poruka
-      WHERE zahtjev=$1 AND otpad=$2 AND id<$3 ORDER BY id DESC LIMIT 20`,[...par,broj(Number(req.query.prije||2147483647))]);
-    if(!req.query.prije) await db.query(`UPDATE nab_razgovor SET ${req.prodavac?'novo_otpad':'novo_servis'}=false
-      WHERE zahtjev=$1 AND otpad=$2`,par);
-    return rows.reverse();
-  }));
+    const {rowCount}=await db.query(`UPDATE nab_razgovor SET ${p?'novo_otpad':'novo_servis'}=false
+      WHERE zahtjev=$1 AND otpad=$2 AND $3=(SELECT id FROM nab_poruka
+        WHERE zahtjev=$1 AND otpad=$2 AND prodavac=$4 ORDER BY id DESC LIMIT 1)`,
+      [t.zahtjev,t.otpad,poruka,!p]);
+    return rowCount===1;
+  });
+  res.json({ok});
 }));
 r.post('/:id/:otpad/poruke',razgovoriNabavke,asyncH(async(req,res)=>{
   const b=req.body||{},poruka=tekst(b.tekst,1000),foto=slika(b.slika);
@@ -257,7 +288,7 @@ r.post('/:id/:otpad/poruke',razgovoriNabavke,asyncH(async(req,res)=>{
       WHERE zahtjev=$1 AND otpad=$2`,par);
     return t;
   });
-  javi(req,req.prodavac?t.kupovina:t.prodaja,t.zahtjev,'Nova privatna poruka',!req.prodavac);
+  javi(req,req.prodavac?t.kupovina:t.prodaja,t.zahtjev,'Nova privatna poruka',!req.prodavac,t.otpad);
   res.json({ok:true});
 }));
 

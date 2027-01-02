@@ -1,3 +1,4 @@
+import PorukeNabavke from "./components/PorukeNabavke.jsx";
 import ObavijestiOtpada, { useBrojeviOtpada } from "./components/ObavijestiOtpada.jsx";
 const Tockovi = lijeno('Tockovi', () => import('./pages/Tockovi.jsx'));
 const Vozila = lijeno('Vozila', () => import('./pages/Vozila.jsx'));
@@ -47,7 +48,7 @@ export default function App() {
   usePolozaj();
 
   return (
-    <>
+    <PorukeNabavke korisnik={korisnik}>
       <Zaglavlje />
       <main className="sadrzaj">
         {(["/", "/dijelovi", "/vozila"].includes(pathname) || pathname.startsWith("/tockovi")) && <nav className="ponuda-tab" aria-label="Ponuda">
@@ -91,6 +92,6 @@ export default function App() {
       </footer>
       <ObavijestiOtpada brojevi={brojevi} />
       {poruka && <div className="obavijest">{poruka}</div>}
-    </>
+    </PorukeNabavke>
   );
 }

@@ -1,19 +1,54 @@
-import {useEffect,useState} from 'react';
+import {useLocation} from 'react-router-dom';
+import {Poruke} from '../../components/PorukeNabavke.jsx';
+import {useContext,useRef,useEffect,useState} from 'react';
 import {api} from '../../api.js';
 import {Slika,Foto,datum,put,posalji} from './NabavkaPolja.jsx';
 
-export default function Razgovor({z,t,prodavac}){
+export default function Razgovor({z,t,prodavac=false}){
   const [otvoren,O]=useState(false),[lista,L]=useState([]),[tekst,T]=useState(''),[slika,S]=useState(null);
   const [stavka,I]=useState(''),[kontakt,K]=useState(t.kontakt),[radi,R]=useState(false),[greska,E]=useState('');
-  const [novo,N]=useState(prodavac?t.novo_otpad:t.novo_servis);
+  const {lista:obavijesti,osvjezi}=useContext(Poruke);
+  const nova=obavijesti?.find(x=>x.zahtjev===z.id&&x.otpad===t.otpad)?.id;
+  const novo=obavijesti?nova:(prodavac?t.novo_otpad:t.novo_servis);
+  const {search,key}=useLocation();
+  const zadnja=useRef(null),skok=useRef(false);
+  const [starije,D]=useState(false);
   const url='/'+z.id+'/'+t.otpad;
   async function ucitaj(prije){
     try{
       const rows=await api(put+url+'/poruke'+(prije?'?prije='+prije:''));
-      L(old=>prije?[...rows,...old]:rows);N(false);
+      if(prije||!lista.length)D(rows.length===20);
+      L(old=>[...new Map([...old,...rows].map(m=>[m.id,m])).values()].sort((a,b)=>a.id-b.id));
     }catch(e){E(e.message);}
   }
-  useEffect(()=>{if(otvoren)ucitaj();},[otvoren]);
+  useEffect(()=>{
+    const p=new URLSearchParams(search);
+    if(+p.get('zahtjev')===z.id&&+p.get('razgovor')===t.otpad){
+      skok.current=true;O(true);
+    }
+  },[key,z.id,t.otpad]);
+  useEffect(()=>{if(otvoren)ucitaj();},[otvoren,nova,key]);
+  const cilj=nova||lista.at(-1)?.id;
+  useEffect(()=>{
+    if(!otvoren||!zadnja.current)return;
+    if(skok.current){
+      zadnja.current.scrollIntoView({block:'center'});
+      skok.current=false;
+    }
+    if(!nova)return;
+    let timer;
+    const observer=new IntersectionObserver(([red])=>{
+      clearTimeout(timer);
+      if(red.isIntersecting&&!document.hidden){
+        timer=setTimeout(()=>{
+          if(document.hidden)return;
+          posalji(url+'/procitano',{id:nova}).then(osvjezi).catch(e=>E(e.message));
+        },1500);
+      }
+    });
+    observer.observe(zadnja.current);
+    return ()=>{clearTimeout(timer);observer.disconnect();};
+  },[otvoren,lista,nova,key,url,osvjezi,obavijesti]);
   async function akcija(kontakt){
     R(true);E('');
     try{
@@ -29,9 +64,9 @@ export default function Razgovor({z,t,prodavac}){
   return <>
     <button className="dugme obrub" onClick={()=>O(!otvoren)}>{otvoren?'Zatvori poruke':novo?'Nova poruka':'Privatne poruke'}</button>
     {otvoren&&<div className="pn-stavka">
-      {lista.length>=20&&lista.length%20===0&&<button className="dugme obrub malo" onClick={()=>ucitaj(lista[0].id)}>Starije poruke</button>}
-      {lista.map(m=><div key={m.id} className={m.prodavac===prodavac?'info':'pn-stavka'}>
-        <small>{m.prodavac?t.naziv:z.servis} · {datum(m.vrijeme)} · {z.stavke[m.stavka]?.naziv}</small>
+      {starije&&<button className="dugme obrub malo" onClick={()=>ucitaj(lista[0].id)}>Starije poruke</button>}
+      {lista.map(m=><div key={m.id} ref={m.id===cilj?zadnja:null} className={m.prodavac===prodavac?'info':'pn-stavka'}>
+        <small>{m.id===nova&&<b>Nova poruka · </b>}{m.prodavac?t.naziv:z.servis} · {datum(m.vrijeme)} · {z.stavke[m.stavka]?.naziv}</small>
         {m.tekst}<Slika src={m.slika} naziv="poruku"/>
       </div>)}
       <button className="dugme obrub malo" onClick={()=>ucitaj()}>Osvježi poruke</button>

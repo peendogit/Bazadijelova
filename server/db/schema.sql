@@ -518,3 +518,5 @@ CREATE INDEX IF NOT EXISTS nab_rok ON nab_zahtjev(rok) WHERE NOT sazetak AND oba
 CREATE TABLE IF NOT EXISTS nab_povezivanje (
  servis int PRIMARY KEY REFERENCES korisnici ON DELETE CASCADE, kod text UNIQUE NOT NULL, istice timestamptz NOT NULL
 );
+CREATE INDEX IF NOT EXISTS nab_neprocitano_otpad ON nab_razgovor(otpad,zahtjev) WHERE novo_otpad;
+CREATE INDEX IF NOT EXISTS nab_neprocitano_servis ON nab_razgovor(zahtjev,otpad) WHERE novo_servis;

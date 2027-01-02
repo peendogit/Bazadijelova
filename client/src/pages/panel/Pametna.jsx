@@ -19,6 +19,8 @@ export default function Pametna({prodavac=false}){
   const id=Number(params.get('zahtjev'))||0;
   const {state}=useLocation();
   const [novi,N]=useState(()=>prodavac?null:izPopravke(state?.popravka));
+  const lokacija=useLocation();
+  useEffect(()=>{if(params.has('razgovor'))N(null);},[lokacija.key]);
   const [lista,L]=useState([]),[z,Z]=useState(null),[greska,E]=useState('');
   const [info,A]=useState(''),[verzija,V]=useState(0),[prije,P]=useState(0);
   const [radi,R]=useState(true);
@@ -40,7 +42,6 @@ export default function Pametna({prodavac=false}){
             if(!t)continue;
             if(t.verzija!==r.verzija){F(t.vidio||t.verzija?'Izmijenjena ponuda':'Nova ponuda');break;}
             if(t.kontakt!==r.kontakt||t.narudzba!==r.narudzba)F('Zahtjev je ažuriran');
-            if(prodavac?r.novo_otpad:r.novo_servis)F('Nova poruka');
           }
         }
       }catch{ /* Ručno osvježavanje prikazuje grešku. */ }
