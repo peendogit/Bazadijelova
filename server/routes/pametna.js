@@ -1,3 +1,4 @@
+import {evidentiraj,potpis,ponudjeno,upozorenje} from '../lib/tim.js';
 import { Router } from 'express';
 import { randomBytes } from 'node:crypto';
 import { q, transakcija } from '../db/index.js';
@@ -6,7 +7,7 @@ import { samoServis, odbij, postanskiBroj } from '../lib/servis.js';
 import { upiti, izborNabavke, razgovoriNabavke } from '../lib/sigurnost.js';
 import { asyncH } from '../lib/util.js';
 import { VIDLJIV } from '../lib/zivo.js';
-import { posalji, BOT_IME, ukljucen } from '../lib/telegram.js';
+import { javiTimu, posalji, BOT_IME, ukljucen } from '../lib/telegram.js';
 import { kataloski } from '../../kataloski.mjs';
 import { obracunPonude } from '../../pametna.mjs';
 
@@ -82,6 +83,7 @@ r.post('/',upiti,asyncH(async(req,res)=>{
     await db.query('INSERT INTO nab_razgovor(zahtjev,otpad) SELECT $1,unnest($2::int[])',[z.id,rows.map(x=>x.id)]);
     return z.id;
   });
+  for(const o of rows)void javiTimu(o.id,'nabavka',n,'Nova nabavka').catch(()=>{});
   rows.forEach(o=>javi(req,o.telegram_chat_id,n,'Novi zahtjev za ponudu',true));
   res.json({id:n});
 }));
@@ -127,8 +129,10 @@ r.get('/neprocitano',asyncH(async(req,res)=>{
     ${p?'JOIN korisnici k ON k.id=z.servis':'JOIN otpadi o ON o.id=t.otpad'}
     JOIN LATERAL (SELECT id FROM nab_poruka WHERE zahtjev=t.zahtjev AND otpad=t.otpad
       AND prodavac=$2 ORDER BY id DESC LIMIT 1) m ON true
-    WHERE ${p?'t.otpad=$1 AND t.novo_otpad':'z.servis=$1 AND t.novo_servis'}
-    ORDER BY m.id DESC LIMIT 30`,[p?req.korisnik.otpad_id:req.korisnik.id,!p]);
+    WHERE ${p?`t.otpad=$1 AND t.novo_otpad AND ($3::int IS NULL OR NOT EXISTS(
+      SELECT 1 FROM zaduzenja a JOIN radnici r ON r.id=a.radnik WHERE a.otpad=t.otpad AND a.vrsta='nabavka'
+      AND a.broj=t.zahtjev AND r.aktivan AND 'nabavka'=ANY(r.prava) AND r.zadnje>now()-interval '2 minutes' AND r.id<>$3))`:'z.servis=$1 AND t.novo_servis'}
+    ORDER BY m.id DESC LIMIT 30`,[p?req.korisnik.otpad_id:req.korisnik.id,!p,...(p?[req.korisnik.radnik||null]:[])]);
   res.json(rows);
 }));
 
@@ -147,8 +151,8 @@ r.get('/:id',asyncH(async(req,res)=>{
     FROM nab_zahtjev z JOIN korisnici k ON k.id=z.servis JOIN nab_razgovor t ON t.zahtjev=z.id
     WHERE z.id=$1 AND ${p?'t.otpad':'z.servis'}=$2 LIMIT 1`,[n,p?k.otpad_id:k.id]);
   if(!z) odbij('Zahtjev nije dostupan.',404);
-  const {rows}=await q(`SELECT t.*,o.naziv,o.grad,${VIDLJIV()} dostupan,
-    a.podaci ponuda,v.podaci prethodna,a.vrijeme,a.vrijedi_do
+  const {rows}=await q(`SELECT t.*,o.naziv,o.grad,o.telefon centrala,${VIDLJIV()} dostupan,
+    ${potpis('a.autor')},a.podaci ponuda,v.podaci prethodna,a.vrijeme,a.vrijedi_do
     FROM nab_razgovor t JOIN otpadi o ON o.id=t.otpad
     LEFT JOIN nab_ponuda a ON (a.zahtjev,a.otpad,a.verzija)=(t.zahtjev,t.otpad,t.verzija)
     LEFT JOIN nab_ponuda v ON (v.zahtjev,v.otpad,v.verzija)=(t.zahtjev,t.otpad,t.vidio) AND t.vidio<t.verzija
@@ -165,7 +169,7 @@ r.get('/:id',asyncH(async(req,res)=>{
 }));
 
 async function pristup(db,req){
-  const {rows:[t]}=await db.query(`SELECT t.*,z.stavke,z.gen,z.rok,z.obavijesti,z.popravka,z.vozilo,
+  const {rows:[t]}=await db.query(`SELECT t.*,z.servis,z.stavke,z.gen,z.rok,z.obavijesti,z.popravka,z.vozilo,
     o.telegram_chat_id prodaja,k.telegram_chat_id kupovina FROM nab_razgovor t JOIN nab_zahtjev z ON z.id=t.zahtjev
     JOIN otpadi o ON o.id=t.otpad JOIN korisnici k ON k.id=z.servis
     WHERE t.zahtjev=$1 AND t.otpad=$2 AND ($3::int IS NULL OR z.servis=$3) FOR UPDATE OF z,t`,
@@ -178,12 +182,12 @@ r.get('/:id/zaliha/:i',asyncH(async(req,res)=>{
   const t=await transakcija(db=>pristup(db,req));
   const s=t.stavke[broj(Number(req.params.i),0,t.stavke.length-1)];
   const pojam=tekst(req.query.q);
-  const {rows}=await q(`SELECT d.id,d.naziv,d.oem,d.spec->>'interna_sifra' interna_sifra,d.slike[1] slika,d.cijena_km FROM dijelovi d
+  const {rows}=await q(`SELECT ${upozorenje('d.id','$6')},d.id,d.naziv,d.oem,d.spec->>'interna_sifra' interna_sifra,d.slike[1] slika,d.cijena_km FROM dijelovi d
     WHERE d.otpad_id=$1 AND ${aktivan} AND
       (($2<>'' AND (d.oem_norm=$2 OR ${drugi}=$2)) OR ($2='' AND d.generacija_id=$3))
     AND ($4='' OR strpos(lower(concat_ws(' ',d.naziv,d.oem,d.spec->>'interna_sifra')),lower($4))>0)
     ORDER BY (strpos(lower(d.naziv),lower($5))>0) DESC,d.id DESC LIMIT 40`,
-    [t.otpad,s.oem,t.gen,pojam,s.naziv.split(' ').sort((a,b)=>b.length-a.length)[0]]);
+    [t.otpad,s.oem,t.gen,pojam,s.naziv.split(' ').sort((a,b)=>b.length-a.length)[0],t.servis]);
   res.json(rows);
 }));
 
@@ -218,8 +222,14 @@ r.put('/:id/ponuda',upiti,asyncH(async(req,res)=>{
       SELECT $1,$2,$3::int+1,$4::jsonb,
         greatest(now(),$5::timestamptz)+interval '24 hours'*(SELECT ponuda_dana FROM otpadi WHERE id=$2)
         WHERE NOT EXISTS(SELECT 1 FROM nab_ponuda
-      WHERE zahtjev=$1 AND otpad=$2 AND verzija=$3 AND podaci=$4::jsonb) RETURNING verzija`,[...par,t.verzija,ponuda,t.rok]);
+      WHERE zahtjev=$1 AND otpad=$2 AND verzija=$3 AND podaci=$4::jsonb) RETURNING verzija,vrijedi_do`,[...par,t.verzija,ponuda,t.rok]);
     if(!upis.rows.length) odbij('Ponuda nije promijenjena.',400);
+    const prije=(await db.query('SELECT podaci FROM nab_ponuda WHERE zahtjev=$1 AND otpad=$2 AND verzija=$3',[...par,t.verzija])).rows[0]?.podaci;
+    if(req.korisnik.radnik)await db.query('UPDATE nab_ponuda SET autor=$4 WHERE zahtjev=$1 AND otpad=$2 AND verzija=$3',[...par,t.verzija+1,req.korisnik.radnik]);
+    await ponudjeno(db,req.korisnik,'nabavka',t.zahtjev,t.servis,stavke.map(s=>s&&({id:s.id,km:s.cijena/100})),upis.rows[0].vrijedi_do);
+    const opis=stavke.map((s,i)=>t.stavke[i].naziv+' '+(s?.id||'')+' · '+(prije?.stavke[i]?prije.stavke[i].cijena/100:'—')+' → '+(s?s.cijena/100:'—')).join(', ');
+    await evidentiraj(db,req.korisnik,'nabavka',t.zahtjev,'Ponuda',opis+
+      ' · Dostava '+(prije?.dostava||0)/100+' → '+ponuda.dostava/100+' · Popust '+(prije?.popust||0)/100+' → '+ponuda.popust/100);
     await db.query('UPDATE nab_razgovor SET verzija=verzija+1 WHERE zahtjev=$1 AND otpad=$2',par);
     return {t,prva:!z.ranije};
   });
@@ -249,7 +259,7 @@ r.post('/:id/:otpad/kontakt',asyncH(async(req,res)=>{
 }));
 
 r.get('/:id/:otpad/poruke',asyncH(async(req,res)=>{
-  const {rows}=await q(`SELECT m.id,m.prodavac,m.stavka,m.tekst,m.slika,m.vrijeme
+  const {rows}=await q(`SELECT m.id,${potpis('m.autor')},m.prodavac,m.stavka,m.tekst,m.slika,m.vrijeme
     FROM nab_poruka m JOIN nab_zahtjev z ON z.id=m.zahtjev
     WHERE m.zahtjev=$1 AND m.otpad=$2 AND m.id<$3 AND ($4::int IS NULL OR z.servis=$4)
     ORDER BY m.id DESC LIMIT 20`,[id(req),otpad(req),broj(Number(req.query.prije||2147483647)),req.prodavac?null:req.korisnik.id]);
@@ -282,12 +292,14 @@ r.post('/:id/:otpad/poruke',razgovoriNabavke,asyncH(async(req,res)=>{
   const t=await transakcija(async db=>{
     const t=await pristup(db,req);
     const par=[t.zahtjev,t.otpad];
-    await db.query('INSERT INTO nab_poruka(zahtjev,otpad,prodavac,stavka,tekst,slika) VALUES($1,$2,$3,$4,$5,$6)',
-      [...par,req.prodavac,b.stavka==null?null:broj(b.stavka,0,t.stavke.length-1),poruka,foto]);
+    await db.query('INSERT INTO nab_poruka(zahtjev,otpad,prodavac,stavka,tekst,slika,autor) VALUES($1,$2,$3,$4,$5,$6,$7)',
+      [...par,req.prodavac,b.stavka==null?null:broj(b.stavka,0,t.stavke.length-1),poruka,foto,req.korisnik.radnik||null]);
+    if(req.prodavac)await evidentiraj(db,req.korisnik,'nabavka',t.zahtjev,'Poruka',t.vozilo);
     await db.query(`UPDATE nab_razgovor SET ${req.prodavac?'novo_servis':'novo_otpad'}=true
       WHERE zahtjev=$1 AND otpad=$2`,par);
     return t;
   });
+  if(!req.prodavac)void javiTimu(t.otpad,'nabavka',t.zahtjev,'Nova privatna poruka').catch(()=>{});
   javi(req,req.prodavac?t.kupovina:t.prodaja,t.zahtjev,'Nova privatna poruka',!req.prodavac,t.otpad);
   res.json({ok:true});
 }));
@@ -299,7 +311,7 @@ r.post('/:id/izbor',izborNabavke,asyncH(async(req,res)=>{
   const rezultat=await transakcija(async db=>{
     const {rows:[z]}=await db.query('SELECT * FROM nab_zahtjev WHERE id=$1 AND servis=$2 FOR UPDATE',[n,k.id]);
     if(!z) odbij('Zahtjev nije dostupan.',404);
-    const {rows}=await db.query(`SELECT t.*,a.podaci,a.vrijedi_do,o.telegram_chat_id FROM nab_razgovor t
+    const {rows}=await db.query(`SELECT t.*,a.autor,a.podaci,a.vrijedi_do,o.telegram_chat_id FROM nab_razgovor t
       JOIN nab_ponuda a USING(zahtjev,otpad,verzija) JOIN otpadi o ON o.id=t.otpad
       WHERE t.zahtjev=$1 AND ${VIDLJIV()} ORDER BY t.otpad FOR UPDATE OF t`,[n]);
     const zauzeto=new Set((await db.query('SELECT unnest(izabrano) i FROM nab_razgovor WHERE zahtjev=$1',[n])).rows.map(x=>x.i));
@@ -329,10 +341,11 @@ r.post('/:id/izbor',izborNabavke,asyncH(async(req,res)=>{
         if(!s.telefon||!s.adresa||!s.grad||!postanskiBroj(s.postanski_broj)) odbij('Dopunite profil servisa za dostavu.',400);
         const {rows:[a]}=await db.query(`INSERT INTO narudzbe(otpad_id,korisnik_id,ime,telefon,email,adresa,grad,primalac,postanski_broj,ukupno_km,dostava_km,token,napomena)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,[t.otpad,k.id,s.ime,s.telefon,k.email,s.adresa,s.grad,s.naziv,s.postanski_broj,p.roba/100,p.dostava/100,randomBytes(12).toString('base64url'),'Pametna nabavka #'+n]);
+        if(t.autor)await db.query('UPDATE narudzbe SET prodavac_id=$1 WHERE id=$2',[t.autor,a.id]);
         for(const x of p.stavke) await db.query(`INSERT INTO narudzba_stavke(narudzba_id,dio_id,naziv,oem,cijena_km,rucna_ponuda)
           VALUES($1,$2,$3,$4,$5,$6)`,[a.id,x.id,x.naziv,x.oem||null,x.neto/100,!x.id]);
         await db.query('UPDATE nab_razgovor SET kontakt=true,narudzba=$3,izabrano=$4 WHERE zahtjev=$1 AND otpad=$2',[n,t.otpad,a.id,izbor]);
-        poslano.push({id:a.id,chat:t.telegram_chat_id});
+        poslano.push({otpad:t.otpad,id:a.id,chat:t.telegram_chat_id});
       }
     }
     if(ukupno!==b.ukupno) odbij('Ukupan iznos je promijenjen.');
@@ -342,6 +355,7 @@ r.post('/:id/izbor',izborNabavke,asyncH(async(req,res)=>{
     const {rows:[a]}=await db.query('INSERT INTO servis_popravke(korisnik_id,podaci,karton) VALUES($1,$2,$3) RETURNING id',[k.id,podaci,stara?.karton||null]);
     return {predracun:a.id};
   });
+  for(const a of rezultat.poslano||[])void javiTimu(a.otpad,'narudzbe',a.id,'Nova narudžba').catch(()=>{});
   for(const a of rezultat.poslano||[]) javi(req,a.chat,n,'Nova narudžba #'+a.id,true);
   res.json({predracun:rezultat.predracun,narudzbe:rezultat.poslano?.map(a=>a.id)});
 }));

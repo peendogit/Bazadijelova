@@ -32,8 +32,19 @@ export async function posalji(chatId, html, reply_markup) {
   }
 }
 
+export async function javiTimu(otpad,vrsta,broj,tekst){
+  if(!ukljucen())return;
+  const {rows}=await q(`SELECT DISTINCT r.telegram FROM radnici r WHERE r.otpad=$1 AND r.aktivan AND $2=ANY(r.prava)
+    AND r.telegram IS NOT NULL AND NOT EXISTS(SELECT 1 FROM zaduzenja z JOIN radnici a ON a.id=z.radnik
+      WHERE z.otpad=$1 AND z.vrsta=$2 AND z.broj=$3 AND a.id<>r.id AND a.aktivan AND $2=ANY(a.prava)
+      AND a.zadnje>now()-interval '2 minutes' AND a.telegram IS NOT NULL)`,[otpad,vrsta,broj]);
+  const url=SAJT()+'/panel/'+vrsta+(broj?'?'+(vrsta==='nabavka'?'zahtjev':'broj')+'='+broj:'');
+  for(const r of rows)await posalji(r.telegram,tekst+' · <a href="'+url+'">Otvori u panelu</a>');
+}
 export async function obavijestiOtpad(otpadId, html, akcije) {
   const { rows: [o] } = await q(`SELECT telegram_chat_id FROM otpadi WHERE id = $1`, [otpadId]);
+  if(akcije?.narudzba||akcije?.upit||akcije?.opsti)void javiTimu(otpadId,akcije.narudzba?'narudzbe':'upiti',
+    akcije.narudzba||akcije.upit||akcije.opsti,akcije.narudzba?'Nova narudžba':'Novi upit').catch(()=>{});
   return posalji(o?.telegram_chat_id, html, dugmad(akcije));
 }
 
@@ -102,6 +113,10 @@ async function obradi(upd) {
   const [komanda, kod] = m.text.trim().split(/\s+/);
   if (komanda === '/start' && kod) {
     if (m.chat.type !== 'private') return posalji(chatId,'Za povezivanje otvorite privatni razgovor s botom.');
+    if(/^r[a-f0-9]{48}$/.test(kod)){
+      const {rowCount}=await q('UPDATE radnici SET telegram=$2,kod=null WHERE kod=$1 AND kod_rok>now() AND aktivan',[kod,chatId]);
+      return posalji(chatId,rowCount?'Radnik je povezan.':'Poziv je istekao.');
+    }
     if(kod.startsWith('nab_')){
       const {rows}=await q(`WITH veza AS (DELETE FROM nab_povezivanje WHERE kod=$1 AND istice>now() RETURNING servis)
         UPDATE korisnici SET telegram_chat_id=$2 WHERE id IN (SELECT servis FROM veza) AND provjera='odobren' RETURNING id`,[kod,chatId]);

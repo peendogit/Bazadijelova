@@ -1,3 +1,4 @@
+import {postaviSmjenu} from './api.js';
 import { nazivVozila } from '../../model.mjs';
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api, KURS_EUR, SRBIJA } from './api.js';
@@ -20,7 +21,7 @@ export function Provider({ children }) {
   const setValuta = (v) => setValutaS(VALUTE.includes(v) ? v : VALUTE[0]);
   const sljedecaValuta = () => setValutaS((v) => VALUTE[(VALUTE.indexOf(v) + 1) % VALUTE.length]);
   const [postavke, setPostavke] = useState({ kurs_rsd_eur: 117.2, paketi: null, telegram: false });
-  const kljucKorpe = korisnik?.provjera==='odobren' ? 'bd_korpa_'+korisnik.id : null;
+  const kljucKorpe = !korisnik?.radnik&&korisnik?.provjera==='odobren' ? 'bd_korpa_'+korisnik.id : null;
   const [stanjeKorpe, postaviKorpu] = useState(null);
   const korpa = kljucKorpe ? (stanjeKorpe?.kljuc===kljucKorpe ? stanjeKorpe.lista : citaj(kljucKorpe,[])) : [];
   function setKorpa(fn) {
@@ -53,16 +54,43 @@ export function Provider({ children }) {
   useEffect(() => {
     try { localStorage.removeItem('bd_token'); } catch { /* privatni režim */ }
     let aktivno = true;
-    const istek = () => setKorisnik(null);
+    const promjena=e=>{if(e.key==='bd_promjena_sesije')location.reload();};
+    window.addEventListener('storage',promjena);
+    const istek = () => {postaviSmjenu(null);setKorisnik(null);};
     window.addEventListener('bd-istek', istek);
-    api('/auth/sesija').then(k => { if (aktivno) setKorisnik(k); })
+    api('/auth/sesija').then(k => { if (aktivno){postaviSmjenu(k);setKorisnik(k);} })
       .catch(() => {}).finally(() => { if (aktivno) setUcitan(true); });
-    return () => { aktivno = false; window.removeEventListener('bd-istek', istek); };
+    return () => { aktivno = false; window.removeEventListener('storage',promjena);window.removeEventListener('bd-istek', istek); };
   }, []);
 
-  const prijava = k => setKorisnik(k);
+  useEffect(()=>{
+    if(!korisnik?.radnik)return;
+    let zadnje=Date.now(),slanje=0,odjava=false;
+    const zakljucaj=()=>{
+      if(odjava)return;
+      odjava=true;
+      setKorisnik(null);
+      location.replace(korisnik.minuta?'/smjena':'/prijava');
+    };
+    function provjeri(e){
+      const sad=Date.now();
+      if(korisnik.minuta&&sad-zadnje>=korisnik.minuta*60000)return zakljucaj();
+      if(e?.isTrusted&&e.type!=='visibilitychange')zadnje=sad;
+      if(!document.hidden&&sad-zadnje<15000&&sad-slanje>10000){
+        slanje=sad;
+        api('/tim/aktivnost',{metoda:'POST'}).catch(e=>{if(e.status===401)zakljucaj();});
+      }
+    }
+    const dogadjaji=['pointerdown','keydown','scroll','visibilitychange'];
+    dogadjaji.forEach(d=>document.addEventListener(d,provjeri,true));
+    provjeri();
+    const t=setInterval(provjeri,1000);
+    return ()=>{clearInterval(t);dogadjaji.forEach(d=>document.removeEventListener(d,provjeri,true));};
+  },[korisnik]);
+  const prijava = k => {postaviSmjenu(k);setKorisnik(k);};
   const odjava = async () => {
     try {
+      postaviSmjenu(null);
       await api('/auth/odjava', { metoda: 'POST' });
       setKorisnik(null);
       return true;

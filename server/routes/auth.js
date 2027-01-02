@@ -20,14 +20,14 @@ const vlasnik = k => k.uloga === 'admin' && !demoEmail(k.email)
 const demoDostupan = (k, demoDo) => demoUkljucen()
   && (vlasnik(k) || (demoEmail(k.email) && demoDo > Date.now() / 1000));
 
-const javniKorisnik = (k, demoDo = null) => ({ servis:k.kupovina || k.servis, provjera:k.uloga==='otpad' ? (k.kupovina ? 'odobren' : null) : k.provjera, mozeDemo: demoDostupan(k, demoDo), id: k.id, email: k.email, ime: k.ime, telefon: k.telefon, uloga: k.uloga, otpad_id: k.otpad_id });
+const javniKorisnik = (k, demoDo = null) => ({ radnik:k.radnik,prava:k.prava,funkcija:k.funkcija,minuta:k.minuta,servis:k.kupovina || k.servis, provjera:k.uloga==='otpad' ? (k.kupovina ? 'odobren' : null) : k.provjera, mozeDemo: demoDostupan(k, demoDo), id: k.id, email: k.email, ime: k.ime, telefon: k.telefon, uloga: k.uloga, otpad_id: k.otpad_id });
 
 // Registracija kupca ili otpada. Otpad čeka odobrenje admina prije nego što se dijelovi vide javno.
 r.post('/registracija', registracije, asyncH(async (req, res) => {
   const { email, lozinka, ime, telefon, tip, otpad } = req.body || {};
   if (typeof email !== 'string' || demoEmail(email) || !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ greska: 'Unesite ispravan email.' });
   if (typeof lozinka !== 'string' || lozinka.length < 6) return res.status(400).json({ greska: 'Lozinka mora imati bar 6 znakova.' });
-  const { rows: [postoji] } = await q(`SELECT id FROM korisnici WHERE lower(email) = lower($1)`, [email]);
+  const { rows: [postoji] } = await q(`SELECT id FROM korisnici WHERE lower(email) = lower($1) UNION ALL SELECT id FROM radnici WHERE email=lower($1)`, [email]);
   if (postoji) return res.status(409).json({ greska: 'Nalog sa ovim emailom već postoji.' });
   const servis = tip === 'servis' ? podaciServisa(req.body) : null;
   const jib = typeof req.body.jib === 'string' ? req.body.jib.trim() : '';
@@ -70,6 +70,15 @@ r.post('/prijava', prijave, asyncH(async (req, res) => {
   const adresa = typeof email === 'string' ? email.trim() : '';
   const { rows: [k] } = await q(`SELECT k.*, ${profilOtpada} FROM korisnici k LEFT JOIN otpadi o ON o.id=k.otpad_id
     WHERE lower(k.email) = lower($1) AND (k.uloga <> 'otpad' OR o.odobren OR o.ceka_odobrenje)`, [adresa]);
+  if(!k&&typeof lozinka==='string'){
+    const {rows:[r]}=await q(`SELECT k.*,r.id radnik,r.verzija,r.lozinka,r.ime,r.email,r.telefon,r.prava,r.uloga funkcija,
+      json_build_object('naziv',o.naziv) kupovina FROM radnici r JOIN korisnici k ON k.id=r.vlasnik AND k.otpad_id=r.otpad
+      JOIN otpadi o ON o.id=r.otpad WHERE k.uloga='otpad' AND o.odobren AND r.email=lower($1) AND r.aktivan`,[adresa]);
+    if(r?.lozinka&&await bcrypt.compare(lozinka,r.lozinka)){
+      await otvoriSesiju(req,res,r);
+      return res.json({korisnik:javniKorisnik(r)});
+    }
+  }
   if (!k || demoEmail(k.email) || typeof lozinka !== 'string' || !(await bcrypt.compare(lozinka, k.lozinka_hash)))
     return res.status(401).json({ greska: 'Pogrešan email ili lozinka.' });
   await otvoriSesiju(req, res, k);

@@ -1,3 +1,4 @@
+import Potpis from '../components/Potpis.jsx';
 import Kontakt from '../components/Kontakt.jsx';
 import { nazivVozila } from '../../../model.mjs';
 // "Tražim dio": kupac objavi šta mu treba, otpadi šalju ponude
@@ -158,7 +159,7 @@ export function Zahtjev() {
           {z.ponude.map((p) => (
             <div key={p.id}>
               <div className="traka" style={{ marginBottom: 4 }}>
-                <span><Link to={`/otpad/${p.otpad_slug}`}><b>{p.otpad}</b></Link> <span className="tiho malo">{p.grad}</span> {p.ocjena && <span className="zvjezdice malo"><span className="zv">★</span> {Number(p.ocjena).toFixed(1)}</span>}</span>
+                <Potpis osoba={p.potpis} telefon={p.telefon}/><span><Link to={`/otpad/${p.otpad_slug}`}><b>{p.otpad}</b></Link> <span className="tiho malo">{p.grad}</span> {p.ocjena && <span className="zvjezdice malo"><span className="zv">★</span> {Number(p.ocjena).toFixed(1)}</span>}</span>
                 <b className="cijena">{p.cijena_km ? cijena(p.cijena_km) : 'Cijena po dogovoru'}</b>
               </div>
               {p.poruka && <p style={{ margin: '4px 0' }}>{p.poruka}</p>}

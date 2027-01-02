@@ -1,3 +1,5 @@
+import Potpis from '../../components/Potpis.jsx';
+import {Pise} from './Pisanje.jsx';
 // Panel otpada: Tražim dio
 import { prikaziDatum } from '../../datum.mjs';
 import { nazivVozila } from '../../../../model.mjs';
@@ -13,7 +15,7 @@ function PanelZahtjevi() {
   const { cijena, obavijest } = useApp();
   const [lista, setLista] = useState(null);
   const [forme, setForme] = useState({});
-  const ucitaj = () => api('/moj-otpad/zahtjevi').then(setLista).catch(() => setLista([]));
+  const ucitaj = () => api('/moj-otpad/zahtjevi'+location.search).then(setLista).catch(() => setLista([]));
   useEffect(() => { ucitaj(); }, []);
   const f = (id) => forme[id] || {};
   const set = (id, k, v) => setForme({ ...forme, [id]: { ...f(id), [k]: v } });
@@ -32,8 +34,8 @@ function PanelZahtjevi() {
       {!lista.length && <p className="tiho">Trenutno nema otvorenih zahtjeva.</p>}
       <div className="lista-stavki">
         {lista.map((z) => (
-          <div key={z.id}>
-            <div className="traka" style={{ marginBottom: 2 }}>
+          <div key={z.id} data-posao="zahtjevi" data-broj={z.id}>
+            <Pise vrsta="zahtjevi" broj={z.id}/><Potpis osoba={z.potpis}/><div className="traka" style={{ marginBottom: 2 }}>
               <b>{z.naziv}</b>
               <span className="tiho malo">{prikaziDatum(z.kreiran)} · {z.broj_ponuda} ponuda</span>
             </div>

@@ -1,3 +1,4 @@
+import {prikaziDatum} from '../../datum.mjs';
 import {useEffect,useState} from 'react';
 import {api} from '../../api.js';
 import {Artikal,Foto,Slika,stanje,uslovi,put,novac,posalji} from './NabavkaPolja.jsx';
@@ -15,7 +16,7 @@ function Zaliha({z,i,izaberi}){
   return <div className="pn-box">
     <input className="unos" type="search" value={q} placeholder="Naziv, šifra ili OEM" onChange={e=>{L(null);Q(e.target.value);}}/>
     {lista===null?'Pretraga…':!lista?'Greška pri učitavanju zalihe.':!lista.length?'Nema artikala za ovaj izbor.':
-      lista.map(s=><div className="pn-red" key={s.id}><Artikal s={s}/><button className="dugme malo" onClick={()=>izaberi(s)}>
+      lista.map(s=><div className="pn-red" key={s.id}><Artikal s={s}/>{s.ponudjen&&<small className="info">Ponuđeno drugom kupcu · {s.ponudjen.ime} · {s.ponudjen.cijena} KM · {prikaziDatum(s.ponudjen.vrijeme,true)}</small>}<button className="dugme malo" onClick={()=>izaberi(s)}>
         Poveži {+s.cijena_km>0&&'· '+s.cijena_km+' KM'}</button></div>)}
     {lista?.length===40&&<small>Prvih 40 artikala. Suzite pretragu.</small>}
   </div>;

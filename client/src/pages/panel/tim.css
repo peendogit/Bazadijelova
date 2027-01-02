@@ -1,0 +1,15 @@
+.tim {display:grid;gap:14px;min-width:0}
+.tim .kartica {padding:16px;display:grid;gap:12px;min-width:0;overflow-wrap:anywhere;align-content:start}
+.tim :is(h2,h3,p){margin:0}
+.tim-red {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tim-red>*{min-width:0;max-width:100%}
+.tim-red .unos{width:auto;flex:1 1 155px}
+.tim-mreza {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px}
+.tim label {display:grid;gap:4px;min-width:0}
+.tim .tim-pravo {display:flex;gap:6px;align-items:center;padding:6px}
+.tim .tim-pravo input{width:18px;height:18px}
+.tim .tim-zadatak {padding:12px 0;border-top:1px solid #e0e7ee;justify-content:space-between}
+.tim .tim-zadatak>a {flex:2 1 200px}
+.tim small{display:block;color:#52647b}
+.tim .tim-online{color:#147046;font-weight:bold}
+.tim .tim-promet{font-size:1.5rem;color:#245481}

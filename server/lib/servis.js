@@ -39,7 +39,7 @@ export function iznos(v, nula=false) {
 }
 
 export const ponuda = `LEFT JOIN LATERAL (
-  SELECT id, status, ponuda_km, vrijedi_do FROM upiti
+  SELECT id, autor, status, ponuda_km, vrijedi_do FROM upiti
   WHERE korisnik_id=$2 AND dio_id=d.id AND otpad_id=d.otpad_id AND za_cijenu
   ORDER BY id DESC LIMIT 1
 ) u ON true`;

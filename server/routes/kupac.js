@@ -1,3 +1,4 @@
+import {potpis} from '../lib/tim.js';
 import pametna from './pametna.js';
 import radionica, { grupniUpit } from './radionica.js';
 import { posaljiStranicu } from '../lib/stranica.js';
@@ -13,7 +14,7 @@ import crypto from 'crypto';
 import { izracunaj } from '../lib/postarina.js';
 import { VIDLJIV } from '../lib/zivo.js';
 import { zabiljezi, tipIzTeksta } from '../lib/potraznja.js';
-import { obavijestiOtpad, obavijestiAdmina, poruke, posalji, BOT_IME, ukljucen as tgUkljucen } from '../lib/telegram.js';
+import { javiTimu, obavijestiOtpad, obavijestiAdmina, poruke, posalji, BOT_IME, ukljucen as tgUkljucen } from '../lib/telegram.js';
 
 const token = () => crypto.randomBytes(12).toString('base64url');
 
@@ -95,7 +96,7 @@ r.post('/upiti', upiti, servis, asyncH(async (req, res) => {
   if (dio_id) ({ rows: [dio] } = await q(`SELECT id, naziv, marka_id, generacija_id, kategorija_id, tip_id, oem_norm FROM dijelovi WHERE id = $1`, [int(dio_id)]));
   zabiljezi(req, { vrsta: 'upit', otpad_id: otpadId, dio_id: dio?.id, marka_id: dio?.marka_id, generacija_id: dio?.generacija_id,
     kategorija_id: dio?.kategorija_id, tip_id: dio?.tip_id, oem_norm: dio?.oem_norm });
-  obavijestiOtpad(otpadId, poruke.upit({ ime, telefon, email, poruka }, dio));
+  obavijestiOtpad(otpadId, poruke.upit({ ime, telefon, email, poruka }, dio),{opsti:u.id});
   res.json({ ok: true, id: u.id });
 }));
 
@@ -114,7 +115,7 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
 
   const rezultat = await transakcija(async (db) => {
     const { rows: dijelovi } = await db.query(
-      `SELECT d.id, d.naziv, d.oem, ${cijena} cijena_km, d.otpad_id, o.naziv otpad,
+      `SELECT d.id,u.id izvor, CASE WHEN coalesce(d.cijena_km,0)<=0 THEN u.autor END autor, d.naziv, d.oem, ${cijena} cijena_km, d.otpad_id, o.naziv otpad,
               d.marka_id, d.generacija_id, d.kategorija_id, d.tip_id, d.oem_norm
        FROM dijelovi d JOIN otpadi o ON o.id = d.otpad_id AND ${VIDLJIV()}
        ${ponuda}
@@ -155,10 +156,12 @@ r.post('/narudzbe', narudzbe, servis, asyncH(async (req, res) => {
         [otpadId, req.korisnik?.id || null, ime, telefon, email || null, adresa || null, grad || null,
          nacinP, napomena || null, ukupno, dostava, token(), kurir, p && !p.nepoznato ? p.tezina_kg : null, poDogovoru, req.korisnik.servis.naziv, broj]
       );
+      const autori=[...new Set(lista.map(d=>d.autor).filter(Boolean))];
+      if(autori.length===1&&lista.every(d=>d.autor))await db.query('UPDATE narudzbe SET prodavac_id=$1 WHERE id=$2',[autori[0],n.id]);
       for (const d of lista) {
         await db.query(
-          `INSERT INTO narudzba_stavke (narudzba_id, dio_id, naziv, oem, cijena_km) VALUES ($1,$2,$3,$4,$5)`,
-          [n.id, d.id, d.naziv, d.oem, d.cijena_km]
+          `INSERT INTO narudzba_stavke (narudzba_id, dio_id, naziv, oem, cijena_km,izvor_upita) VALUES ($1,$2,$3,$4,$5,$6)`,
+          [n.id, d.id, d.naziv, d.oem, d.cijena_km,d.autor?d.izvor:null]
         );
       }
       narudzbe.push({ id: n.id, otpad_id: otpadId, otpad: lista[0].otpad, ukupno_km: ukupno, dostava_km: dostava, kurir, dostava_po_dogovoru: poDogovoru, token: n.token, _n: n, _stavke: lista });
@@ -204,7 +207,7 @@ r.get('/moje-narudzbe', prijavljen, asyncH(async (req, res) => {
 
 r.get('/moji-upiti', prijavljen, asyncH(async (req, res) => {
   await stranicaNaloga(req, res, `
-    SELECT u.*, o.naziv otpad, o.telefon otpad_telefon, o.grad otpad_grad, o.viber otpad_viber, o.whatsapp otpad_whatsapp, d.naziv dio FROM upiti u
+    SELECT u.*, ${potpis('u.autor')}, o.naziv otpad, o.telefon otpad_telefon, o.grad otpad_grad, o.viber otpad_viber, o.whatsapp otpad_whatsapp, d.naziv dio FROM upiti u
     JOIN otpadi o ON o.id = u.otpad_id LEFT JOIN dijelovi d ON d.id = u.dio_id
     WHERE u.korisnik_id = $1
     ORDER BY u.kreiran DESC, u.id DESC`);
@@ -257,7 +260,9 @@ r.post('/zahtjevi', upiti, opcionalno, asyncH(async (req, res) => {
   const { rows: [v] } = await q(`
     SELECT concat_ws(' ', m.naziv, g.naziv) vozilo FROM (SELECT 1) x
     LEFT JOIN marke m ON m.id = $1 LEFT JOIN generacije g ON g.id = $2`, [z.marka_id, z.generacija_id]);
-  const { rows: otpadi } = await q(`SELECT telegram_chat_id FROM otpadi WHERE odobren AND telegram_chat_id IS NOT NULL`);
+  const { rows: otpadi } = await q(`SELECT id,telegram_chat_id FROM otpadi o WHERE odobren AND (telegram_chat_id IS NOT NULL OR
+    EXISTS(SELECT 1 FROM radnici r WHERE r.otpad=o.id AND r.aktivan AND r.telegram IS NOT NULL AND 'zahtjevi'=ANY(r.prava)))`);
+  for(const o of otpadi)void javiTimu(o.id,'zahtjevi',z.id,'Novi zahtjev za dio').catch(()=>{});
   for (const o of otpadi) posalji(o.telegram_chat_id, poruke.zahtjev(z, v.vozilo));
   obavijestiAdmina(poruke.zahtjev(z, v.vozilo));
   res.json({ ok: true, token: z.token, telegram: tgUkljucen() && req.korisnik ? `https://t.me/${BOT_IME()}?start=${z.token}` : null });
@@ -281,7 +286,7 @@ r.get('/zahtjevi/:token', asyncH(async (req, res) => {
     WHERE z.token = $1`, [req.params.token]);
   if (!z) return res.status(404).json({ greska: 'Zahtjev nije pronađen.' });
   const { rows: ponude } = await q(`
-    SELECT p.id, p.cijena_km, p.poruka, p.kreiran, p.dio_id,
+    SELECT p.id, ${potpis('p.autor')}, p.cijena_km, p.poruka, p.kreiran, p.dio_id,
       o.naziv otpad, o.slug otpad_slug, o.grad, o.telefon,
       (SELECT ROUND(AVG(ocjena)::numeric, 1) FROM ocjene WHERE otpad_id = o.id) ocjena
     FROM ponude p JOIN otpadi o ON o.id = p.otpad_id WHERE p.zahtjev_id = $1 ORDER BY p.cijena_km NULLS LAST`, [z.id]);

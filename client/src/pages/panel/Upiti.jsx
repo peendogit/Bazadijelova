@@ -1,3 +1,5 @@
+import {Pise} from './Pisanje.jsx';
+import Potpis from '../../components/Potpis.jsx';
 import { useStranica } from '../../useStranica.js';
 import Stranice from '../../components/Stranice.jsx';
 // Panel otpada: upiti kupaca
@@ -12,7 +14,7 @@ import { Ucitavanje } from '../../components/Zajednicko.jsx';
 
 function PanelUpiti({ onPromjena }) {
   const [broj, idi] = useState(1);
-  const {lista, jos, greska, ucitaj} = useStranica('/moj-otpad/upiti',broj);
+  const {lista, jos, greska, ucitaj} = useStranica('/moj-otpad/upiti'+location.search,broj);
   const [odgovori, setOdgovori] = useState({});
   async function snimi(u, status) {
     try {await api(`/moj-otpad/upiti/${u.id}`, { metoda: 'PUT', tijelo: u.za_cijenu ? {cijena:odgovori[u.id]} : { odgovor: odgovori[u.id] || null, status } });} catch(e){alert(e.message);}
@@ -27,7 +29,10 @@ function PanelUpiti({ onPromjena }) {
       {!lista.length && <p className="tiho">Još nema upita.</p>}
       <div className="panel-upiti">
         {lista.map((u) => (
-          <article key={u.id}>
+          <article key={u.id} data-posao="upiti" data-broj={u.id}>
+            <Pise vrsta="upiti" broj={u.id}/>
+            {u.ponudjen&&<div className="info">Već ponuđeno drugom kupcu · {u.ponudjen.ime} · {u.ponudjen.cijena} KM · {prikaziDatum(u.ponudjen.vrijeme,true)}</div>}
+            <Potpis osoba={u.potpis}/>
             <div className="nar-red">
               <strong>{u.dio && u.dio_id ? <Link className="naruceni-dio" to={`/dio/${u.dio_id}`}>{u.dio}</Link> : u.dio || 'Opšti upit'}</strong>
               <span className={`status status-${u.status}`}>{{novi:'Novi', odgovoren:'Odgovoreno', zatvoren:'Zatvoreno'}[u.status]}</span>

@@ -2,8 +2,11 @@ export const KURS_EUR = 1.95583;
 export const SRBIJA = typeof location !== 'undefined' && location.hostname.includes('bazadelova');
 export const IME_SAJTA = SRBIJA ? 'bazadelova' : 'bazadijelova';
 
+let smjena=null;
+export function postaviSmjenu(k){smjena=k?.uloga==='otpad'?String(k.radnik||0):null;}
 export async function api(putanja, { metoda = 'GET', tijelo, forma, signal, potpisi } = {}) {
   const headers = metoda === 'GET' ? {} : { 'X-BD-App': '1' };
+  if(smjena&&/^\/(tim|nabavka|moj-otpad)(\/|\?|$)/.test(putanja))headers['X-BD-Radnik']=smjena;
   if (potpisi) headers['X-BD-Lista'] = potpisi;
   let body;
   if (forma) body = forma;
@@ -17,6 +20,9 @@ export async function api(putanja, { metoda = 'GET', tijelo, forma, signal, potp
     e.status = res.status;
     e.data = data;
     throw e;
+  }
+  if(['/auth/prijava','/auth/odjava','/tim/pin','/tim/uredjaj'].includes(putanja)&&!tijelo?.ukini){
+    try{localStorage.setItem('bd_promjena_sesije',String(Date.now()));}catch{}
   }
   return data;
 }

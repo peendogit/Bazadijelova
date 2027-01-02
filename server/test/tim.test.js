@@ -1,0 +1,93 @@
+import tim from '../routes/tim.js';
+import otpad from '../routes/otpad.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import bcrypt from 'bcryptjs';
+import { PGlite } from '@electric-sql/pglite';
+import { pool } from '../db/index.js';
+import auth from '../routes/auth.js';
+import kupac from '../routes/kupac.js';
+
+
+test('Radnici, pristup, potpisi i deaktivacija', async t=>{
+  const env=process.env;
+  process.env={...env,TELEGRAM_BOT_TOKEN:'',NODE_ENV:'test',JWT_SECRET:randomBytes(32).toString('hex')};
+  t.after(()=>{process.env=env;});
+  const db=new PGlite();
+  t.after(()=>db.close());
+  await db.exec(readFileSync(new URL('../db/schema.sql', import.meta.url),'utf8'));
+  const lozinka=randomBytes(20).toString('hex');
+  await db.exec(`INSERT INTO otpadi(naziv,slug,odobren,stanje_potvrdjeno,telegram_chat_id) VALUES
+    ('A','a',true,now(),'123'),('B','b',true,now(),'456');
+    INSERT INTO dijelovi(otpad_id,naziv,cijena_km) VALUES(1,'Far',0),(1,'Motor',100),(2,'Guma',25);`);
+  await db.query(`INSERT INTO korisnici(email,lozinka_hash,uloga,otpad_id) VALUES
+    ('o@example.org',$1,'otpad',1),('b@example.org',$1,'otpad',2)`,[await bcrypt.hash(lozinka,4)]);
+  const query=async (sql,p)=>{
+    const r=await db.query(sql,p);
+    return {...r,rowCount:r.affectedRows||r.rows.length};
+  };
+  t.mock.method(pool,'query',query);
+  t.mock.method(pool,'connect',async()=>({query,release(){}}));
+  const app=express().use(express.json()).use('/api/auth',auth).use('/api/tim',tim).use('/api/moj-otpad',otpad).use('/api',kupac)
+    .use((e,req,res,next)=>res.status(e.status||500).json({greska:e.message}));
+  const server=app.listen(0,'127.0.0.1');
+  t.after(()=>server.close());
+  await new Promise(r=>server.once('listening',r));
+  const poziv=async(path,cookie='',body,method=body?'POST':'GET',status=200)=>{
+    const r=await fetch('http://127.0.0.1:'+server.address().port+'/api'+path,{method,headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const data=await r.json();
+    assert.equal(r.status,status,path+' '+(data?.greska||''));
+    return {data,cookie:r.headers.get('set-cookie')?.split(';')[0]};
+  };
+  const prijava=async email=>(await poziv('/auth/prijava','',{email,lozinka})).cookie;
+  const o=await prijava('o@example.org'),d=await prijava('b@example.org');
+  const pin=String(randomBytes(2).readUInt16BE()%9000+1000);
+  const {data:{id}}=await poziv('/tim',o,{ime:'Marko',uloga:'Prodaja',prava:['upiti','nabavka'],pin});
+  assert.equal((await poziv('/tim',d)).data.length,0);
+  await poziv('/tim/poziv',d,{id},'POST',409);
+  const {data:{poziv:link}}=await poziv('/tim/poziv',o,{id});
+  const email='rad@example.org';
+  await poziv('/tim/prihvati','',{poziv:link,email,lozinka});
+  await poziv('/tim/prihvati','',{poziv:link,email,lozinka},'POST',409);
+  const m=await prijava(email);
+  assert.equal((await poziv('/auth/sesija',m)).data.radnik,id);
+  await poziv('/tim',m,undefined,'GET',403);
+  await poziv('/moj-otpad/profil',m,{},'PUT',403);
+  await poziv('/moj-otpad/narudzbe',m,undefined,'GET',403);
+  await poziv('/tim/aktivnost',m,{});
+  await db.exec("INSERT INTO upiti(ime,otpad_id,dio_id,poruka) VALUES('Servis',1,1,'Test')");
+  await poziv('/tim/prenesi',o,{vrsta:'upiti',broj:1,kome:id});
+  assert.equal((await poziv('/tim/poslovi?moji=1',m)).data.length,1);
+  assert.equal((await poziv('/tim',o)).data[0].upiti,1);
+  await poziv('/tim/pisem',m,{vrsta:'upiti',broj:1});
+  assert.equal((await poziv('/tim/poslovi',o)).data[0].pise,'Marko');
+  await poziv('/moj-otpad/upiti/1',m,{odgovor:'Test'},'PUT');
+  assert.equal((await poziv('/moj-otpad/upiti',o)).data[0].potpis.ime,'Marko');
+  assert.equal((await poziv('/tim/statistika',m)).data[0].promet,null);
+  assert.equal((await poziv('/tim/dnevnik',o)).data[0].radnik,id);
+  await db.exec(`INSERT INTO narudzbe(otpad_id,ime,telefon,status,ukupno_km) VALUES(1,'Test','123','poslana',90);
+    INSERT INTO narudzba_stavke(narudzba_id,dio_id,naziv,cijena_km,izvor_upita) VALUES(1,1,'Far',50,1),(1,2,'Test',40,null);`);
+  assert.equal(+(await poziv('/tim/statistika',o)).data[0].promet,50);
+  assert.equal(+(await poziv('/tim/statistika',o)).data[0].prodaje,1);
+  assert.equal((await poziv('/moj-otpad/narudzbe',o)).data.length,1);
+  await poziv('/tim/zaliha',m,undefined,'GET',403);
+  const drugiRadnik=(await poziv('/tim',o,{ime:'Ana',uloga:'Voditelj',prava:['zaliha','raspored','narudzbe','nabavka','upiti']})).data;
+  await db.exec("INSERT INTO upiti(ime,otpad_id,dio_id,poruka,za_cijenu) VALUES('Servis',1,1,'Cijena',true),('Servis 2',1,1,'Cijena',false)");
+  await poziv('/moj-otpad/upiti/2',m,{cijena:52},'PUT');
+  await poziv('/tim/prenesi',o,{vrsta:'upiti',broj:3,kome:id});
+  const {cookie:uredjaj}=await poziv('/tim/uredjaj',o,{});
+  await poziv('/tim/pin','',{id,pin},'POST',401);
+  const {cookie:sesija}=await poziv('/tim/pin',uredjaj,{id,pin});
+  assert.equal((await poziv('/auth/sesija',sesija)).data.minuta,15);
+  await db.exec("UPDATE sesije SET aktivnost=now()-interval '16 minutes'");
+  assert.equal((await poziv('/auth/sesija',sesija)).data,null);
+  const vlasnik=await prijava('o@example.org');
+  await poziv('/tim/prenesi',vlasnik,{iskljuci:id,kome:drugiRadnik.id});
+  assert.equal((await poziv('/auth/sesija',m)).data,null);
+  assert.equal((await poziv('/tim/dnevnik',vlasnik)).data.length,5);
+  assert.equal((await poziv('/tim/poslovi',vlasnik)).data.find(x=>x.vrsta==='upiti').ime,'Ana');
+  assert.equal((await poziv('/moj-otpad/upiti?broj=2',vlasnik)).data[0].potpis.ime,'Marko');
+});

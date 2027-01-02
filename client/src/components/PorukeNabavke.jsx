@@ -5,7 +5,7 @@ import {api} from '../api.js';
 export const Poruke=createContext({});
 export default function PorukeNabavke({korisnik,children}){
   const prodavac=korisnik?.uloga==='otpad';
-  const nalog=korisnik?.provjera==='odobren'&&(prodavac||korisnik.uloga==='kupac')?korisnik.id:null;
+  const nalog=(!korisnik?.radnik||korisnik.prava.includes('nabavka'))&&korisnik?.provjera==='odobren'&&(prodavac||korisnik.uloga==='kupac')?korisnik.id:null;
   const [podaci,set]=useState({}),[broj,povecaj]=useState(0);
   const osvjezi=useCallback(()=>povecaj(n=>n+1),[]);
   useEffect(()=>{

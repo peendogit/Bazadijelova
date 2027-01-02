@@ -1,3 +1,5 @@
+import Potpis from '../../components/Potpis.jsx';
+import {Pise} from './Pisanje.jsx';
 import {useState,useEffect} from 'react';
 import {useLocation,useSearchParams} from 'react-router-dom';
 import {api} from '../../api.js';
@@ -94,15 +96,15 @@ export default function Pametna({prodavac=false}){
         <small>Zahtjev #{z.id} · {new Date(z.rok)<Date.now()?'Rok istekao':'Do '+datum(z.rok)}</small>
         <h2>{z.vozilo}</h2>
         <Slika src={z.slika} naziv="vozilo"/>
-        {prodavac?<><b>{z.servis} · {z.grad}</b>
+        {prodavac?<><b>{z.servis} · {z.grad}</b><Pise vrsta="nabavka" broj={z.id}/><Potpis osoba={t.potpis}/>
           {z.telefon&&<a href={'tel:'+z.telefon}>{z.telefon}</a>}
           {t.narudzba&&<b>Narudžba #{t.narudzba}</b>}
-          <Razgovor z={z} t={t} prodavac/>
+          <div data-posao="nabavka" data-broj={z.id}><Razgovor z={z} t={t} prodavac/></div>
         </>:<details><summary>Traženi dijelovi ({z.stavke.length})</summary>
           {z.stavke.map((s,i)=><div className="pn-stavka" key={i}>{s.naziv} · {stanje[s.stanje]}<Slika src={s.slika} naziv={s.naziv}/></div>)}
         </details>}
       </div>
-      {prodavac?<Odgovor z={z} t={t} osvjezi={osvjezi}/>:<Poredjenje z={z} osvjezi={osvjezi}
+      {prodavac?<div data-posao="nabavka" data-broj={z.id}><Odgovor z={z} t={t} osvjezi={osvjezi}/></div>:<Poredjenje z={z} osvjezi={osvjezi}
         ponovi={stavke=>N({...z,stavke:stavke.length?stavke:z.stavke})}/>}
     </>}
   </div>;

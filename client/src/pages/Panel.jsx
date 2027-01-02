@@ -1,3 +1,4 @@
+import {Aktivnost} from './panel/Pisanje.jsx';
 import NovePonude, { PregledNabavki } from './panel/NovePonude.jsx';
 // Panel otpada: pregled, dijelovi, narudžbe, upiti, uvoz zaliha, profil
 import { prikaziDatum } from '../datum.mjs';
@@ -10,6 +11,7 @@ import { lijeno } from '../lijeno.js';
 import * as I from '../components/Ikone.jsx';
 
 // Svaki tab panela je u svom fajlu (pages/panel/) i preuzima se tek kad se otvori.
+const Radnici=lijeno('Radnici',()=>import('./panel/Radnici.jsx'));
 const PanelDijelovi = lijeno('PanelDijelovi', () => import('./panel/Dijelovi.jsx'));
 const PanelNarudzbe = lijeno('PanelNarudzbe', () => import('./panel/Narudzbe.jsx'));
 const PanelUpiti = lijeno('PanelUpiti', () => import('./panel/Upiti.jsx'));
@@ -29,6 +31,20 @@ export default function Panel({ brojevi, osvjeziBrojeve }) {
   const [profil, setProfil] = useState(null);
   const osvjezi = useCallback(() => api('/moj-otpad/profil').then(setProfil).catch(() => {}), []);
   useEffect(() => { osvjezi(); }, [osvjezi]);
+  useEffect(()=>{
+    if(!korisnik.radnik)return;
+    let zadnje='',vrijeme=0;
+    function pisem(e){
+      const posao=e.target.closest('[data-posao]')?.dataset;
+      if(!posao)return;
+      const kljuc=posao.posao+posao.broj;
+      if(zadnje===kljuc&&Date.now()-vrijeme<12000)return;
+      vrijeme=Date.now();zadnje=kljuc;
+      api('/tim/pisem',{metoda:'POST',tijelo:{vrsta:posao.posao,broj:posao.broj}}).catch(()=>{});
+    }
+    document.addEventListener('input',pisem);
+    return ()=>document.removeEventListener('input',pisem);
+  },[korisnik]);
   const nakonObrade = () => { osvjeziBrojeve(); osvjezi(); };
   const s = { ...profil?.statistika, ...brojevi };
   useLayoutEffect(() => {
@@ -42,6 +58,30 @@ export default function Panel({ brojevi, osvjeziBrojeve }) {
     }
   }, [pathname, !!profil, s.novih_narudzbi, s.novih_upita]);
   if (!profil) return <Ucitavanje />;
+  const prati=/^\/panel\/(upiti|nabavka|zahtjevi)$/.test(pathname);
+  if(korisnik.radnik){
+    const smije=p=>korisnik.prava.includes(p);
+    return <>
+      <div className="traka"><strong>{profil.naziv} · {korisnik.ime} · {korisnik.funkcija}</strong>
+        {korisnik.minuta&&<button className="dugme obrub malo" onClick={async()=>{
+          await api('/auth/odjava',{metoda:'POST'});location.replace('/smjena');
+        }}>Promijeni radnika</button>}</div>
+      <nav className="panel-tabovi" ref={tabovi}>
+        <NavLink to="/panel" end>Poslovi</NavLink>
+        {smije('upiti')&&<NavLink to="/panel/upiti">Upiti ({s.novih_upita||0})</NavLink>}
+        {smije('nabavka')&&<NavLink to="/panel/nabavka">Nabavka <NovePonude/></NavLink>}
+        {smije('narudzbe')&&<NavLink to="/panel/narudzbe">Narudžbe ({s.novih_narudzbi||0})</NavLink>}
+        {smije('zahtjevi')&&<NavLink to="/panel/zahtjevi">Tražim dio</NavLink>}
+      </nav>
+      <Aktivnost ukljuceno={prati}><Suspense fallback={<Ucitavanje/>}><Routes>
+        {smije('upiti')&&<Route path="upiti" element={<PanelUpiti onPromjena={nakonObrade}/>}/>}
+        {smije('narudzbe')&&<Route path="narudzbe" element={<PanelNarudzbe onPromjena={nakonObrade}/>}/>}
+        {smije('nabavka')&&<Route path="nabavka" element={<Pametna prodavac/>}/>}
+        {smije('zahtjevi')&&<Route path="zahtjevi" element={<PanelZahtjevi/>}/>}
+        <Route path="*" element={<Radnici/>}/>
+      </Routes></Suspense></Aktivnost>
+    </>;
+  }
 
   return (
     <>
@@ -63,10 +103,11 @@ export default function Panel({ brojevi, osvjeziBrojeve }) {
         <NavLink to="/panel/posta">Brza pošta</NavLink>
         <NavLink to="/panel/uvoz">Sinhronizacija</NavLink>
         <NavLink to="/panel/uparivanje">Uparivanje vozila</NavLink>
+        {profil.odobren&&<NavLink to="/panel/radnici">Radnici</NavLink>}
         <NavLink to="/panel/profil">Profil i dostava</NavLink>
       </nav>
       <Suspense fallback={<Ucitavanje />}>
-      <Routes>
+      <Aktivnost ukljuceno={prati&&profil.tim}><Routes>
         <Route index element={<Pregled s={s} profil={profil} />} />
         <Route path="dijelovi" element={<PanelDijelovi onPromjena={osvjezi} />} />
         {profil.odobren && <Route path="nabavka" element={<Pametna prodavac />} />}
@@ -78,8 +119,9 @@ export default function Panel({ brojevi, osvjeziBrojeve }) {
         <Route path="upiti" element={<PanelUpiti onPromjena={nakonObrade} />} />
         <Route path="uvoz" element={<PanelUvoz profil={profil} onPromjena={osvjezi} />} />
         <Route path="uparivanje" element={<Uparivanje />} />
+        <Route path="radnici" element={<Radnici/>}/>
         <Route path="profil" element={<PanelProfil profil={profil} onSnimljeno={osvjezi} />} />
-      </Routes>
+      </Routes></Aktivnost>
       </Suspense>
     </>
   );

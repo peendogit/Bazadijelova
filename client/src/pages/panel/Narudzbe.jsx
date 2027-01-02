@@ -1,3 +1,4 @@
+import Potpis from '../../components/Potpis.jsx';
 import { useStranica } from '../../useStranica.js';
 import Stranice from '../../components/Stranice.jsx';
 // Panel otpada: primljene narudžbe
@@ -48,7 +49,7 @@ function BrojPosiljke({ n, osvjezi }) {
 
 function PanelNarudzbe({ onPromjena }) {
   const { snimak, zapamti } = usePovratak();
-  const [unos, setUnos] = useState(snimak?.pojam || '');
+  const [unos, setUnos] = useState(()=>{const n=+new URLSearchParams(location.search).get('broj');return n?'#'+n:snimak?.pojam||'';});
   const [pojam, setPojam] = useState(unos);
   const [stranica, setStranica] = useState(snimak?.stranica || 1);
 
@@ -70,7 +71,8 @@ function PanelNarudzbe({ onPromjena }) {
     const otvorene = Array.from(e.currentTarget.querySelectorAll('details[data-narudzba][open]'), el => el.dataset.narudzba);
     zapamti({ otvorene, pojam, stranica, strArhive, poslate: !!e.currentTarget.querySelector('.nar-poslate[open]') })(e);
   }
-  const { cijena, obavijest } = useApp();
+  const { cijena, obavijest,korisnik } = useApp();
+  const odluke=!korisnik.radnik||korisnik.prava.includes('odluke');
   async function kopirajSifru(sifra) {
     try {
       await navigator.clipboard.writeText(sifra);
@@ -120,7 +122,7 @@ function PanelNarudzbe({ onPromjena }) {
         </span>
         {n.dostava_po_dogovoru && <span className="tiho malo nar-postarina">+ poštarina po dogovoru</span>}
       </summary>
-      <div className="nar-sadrzaj">
+      <div className="nar-sadrzaj"><Potpis osoba={n.potpis}/>
         <div className="nar-kontakt">
           <div className="nar-primalac">
             <span className="nar-adresa tiho malo">
@@ -159,10 +161,10 @@ function PanelNarudzbe({ onPromjena }) {
         {n.kurir && <div>{n.kurir} · {n.dostava_po_dogovoru?'po dogovoru':cijena(n.dostava_km)}</div>}
         {n.napomena && <div className="malo tiho">Napomena: {n.napomena}</div>}
         <div className="nar-akcije">
-          {n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
+          {odluke&&n.status === 'nova' && <button className="dugme malo" onClick={() => status(n, 'potvrdjena')}>Potvrdi</button>}
           {n.status==='potvrdjena' && <button className="dugme malo" onClick={()=>status(n,'poslana')}>Označi kao poslato</button>}
-          {['nova','potvrdjena'].includes(n.status) && <button className="dugme opasno malo" onClick={()=>status(n,'otkazana')}>{n.status==='nova'?'Odbij':'Otkaži'}</button>}
-          {n.dostava_po_dogovoru && n.status!=='otkazana' && <button className="info" onClick={()=>status(n,'postarina')}>Poštarina {n.naknadna_dostava!=null && <b>{cijena(n.naknadna_dostava)}</b>}</button>}
+          {odluke&&['nova','potvrdjena'].includes(n.status) && <button className="dugme opasno malo" onClick={()=>status(n,'otkazana')}>{n.status==='nova'?'Odbij':'Otkaži'}</button>}
+          {odluke&&n.dostava_po_dogovoru && n.status!=='otkazana' && <button className="info" onClick={()=>status(n,'postarina')}>Poštarina {n.naknadna_dostava!=null && <b>{cijena(n.naknadna_dostava)}</b>}</button>}
           {n.razlog && <p>{n.razlog}</p>}
           <BrojPosiljke n={n} osvjezi={ucitaj} />
         </div>

@@ -1,3 +1,4 @@
+import Potpis from '../../components/Potpis.jsx';
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Artikal,Slika,novac,datum,posalji,uslovi} from './NabavkaPolja.jsx';
@@ -71,7 +72,7 @@ export default function Poredjenje({z,osvjezi,ponovi}){
       const iznos=p&&obracunPonude(p,indeksi);
       const blok=t.narudzba||new Date(t.vrijedi_do)<=Date.now()||!t.dostupan||p?.uslov==='komplet'&&indeksi.some(i=>zauzeto.has(i)||p.stavke[i].nedostupan);
       return <div className="pn-box" key={t.otpad}>
-        <div className="pn-red"><strong>{t.naziv}</strong><small>{t.grad}</small></div>
+        <div className="pn-red"><strong>{t.naziv}</strong><small>{t.grad}</small></div><Potpis osoba={t.potpis} telefon={t.centrala}/>
         {!p?<small>Čeka se ponuda</small>:<>
           {!pregledano(t)&&<b className="pn-oznaka">{t.vidio?'Izmijenjena ponuda':'Nova ponuda'}</b>}
           <div className="pn-red"><span>{indeksi.length}/{z.stavke.length} · {uslovi[p.uslov]}</span><b>{novac(iznos.ukupno)}</b></div>

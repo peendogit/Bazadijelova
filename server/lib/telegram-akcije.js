@@ -1,3 +1,4 @@
+import {evidentiraj,ponudjeno} from './tim.js';
 import { odgovori, obradiNarudzbu, odbij, prijedlog } from './servis.js';
 
 const dugme = (text, akcija, id) => ({text,callback_data:akcija+':'+id});
@@ -26,16 +27,21 @@ export async function telegramAkcija(db,chat,akcija,id,tekst) {
   }
   if (akcija==='cijena') {
     await odgovori(db,id,o.id,tekst);
+    const {rows:[u]}=await db.query('SELECT dio_id,korisnik_id,ponuda_km,vrijedi_do FROM upiti WHERE id=$1',[id]);
+    await ponudjeno(db,{otpad_id:o.id},'upiti',id,u.korisnik_id,[{id:u.dio_id,km:u.ponuda_km}],u.vrijedi_do);
+    await evidentiraj(db,{otpad_id:o.id},'upiti',id,'Odgovor','Zajednički Telegram · #'+u.dio_id+' · '+u.ponuda_km+' KM');
     return {text:'Cijena poslata servisu za upit #'+id+'.'};
   }
   if (!['potvrdjena','otkazana','poslana','broj'].includes(akcija)) odbij('Nepoznata radnja.');
   if (akcija==='otkazana' && o.status!=='nova') odbij('Narudžba je već obrađena.');
   if (dopuna) {
     await obradiNarudzbu(db,id,o.id,{status:'broj',posiljka:tekst});
+    await evidentiraj(db,{otpad_id:o.id},'narudzbe',id,'Obrada','Zajednički Telegram · broj pošiljke');
     return {text:'Broj pošiljke je upisan za narudžbu #'+id+'.'};
   }
   const status=akcija==='broj'?'poslana':akcija;
   const n=await obradiNarudzbu(db,id,o.id,{status,razlog:tekst,posiljka:tekst},null,akcija==='otkazana'?'nova':undefined);
+  await evidentiraj(db,{otpad_id:o.id},'narudzbe',id,'Obrada','Zajednički Telegram · '+o.status+' → '+status);
   const naziv={potvrdjena:'potvrđena',poslana:'poslata',otkazana:'odbijena'};
   return {text:'Narudžba #'+id+' je '+naziv[status]+'.',
     reply_markup:status==='potvrdjena'?dugmad({poslati:n.id}):undefined};

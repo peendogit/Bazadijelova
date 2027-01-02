@@ -33,7 +33,7 @@ export function Prijava() {
 
   return (
     <div className="kartica kartica-tijelo" style={{ maxWidth: 440, margin: '20px auto' }}>
-      <h1>Prijava</h1>
+      <h1>Prijava</h1><Link to="/smjena">Radnik · Prijava PIN-om</Link>
       <form onSubmit={posalji}>
         <label className="oznaka">Email</label>
         <input className="unos" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />

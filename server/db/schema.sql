@@ -520,3 +520,51 @@ CREATE TABLE IF NOT EXISTS nab_povezivanje (
 );
 CREATE INDEX IF NOT EXISTS nab_neprocitano_otpad ON nab_razgovor(otpad,zahtjev) WHERE novo_otpad;
 CREATE INDEX IF NOT EXISTS nab_neprocitano_servis ON nab_razgovor(zahtjev,otpad) WHERE novo_servis;
+
+-- Zaposleni ne posjeduju zalihe. Svi poslovni zapisi ostaju na otpadu.
+ALTER TABLE otpadi ADD COLUMN IF NOT EXISTS zakljucavanje int NOT NULL DEFAULT 15;
+CREATE TABLE IF NOT EXISTS radnici(
+ id serial PRIMARY KEY, otpad int NOT NULL REFERENCES otpadi ON DELETE CASCADE,
+ vlasnik int NOT NULL REFERENCES korisnici ON DELETE CASCADE,
+ ime text NOT NULL, uloga text NOT NULL, prava text[] NOT NULL, telefon text, foto text,
+ email text UNIQUE, lozinka text, pin text, poziv text UNIQUE, rok timestamptz,
+ aktivan boolean NOT NULL DEFAULT true, verzija int NOT NULL DEFAULT 1,
+ zadnje timestamptz, telegram text, kod text UNIQUE, kod_rok timestamptz,
+ pokusaji int DEFAULT 0, blokada timestamptz
+);
+CREATE INDEX IF NOT EXISTS rad_otpad ON radnici(otpad);
+CREATE TABLE IF NOT EXISTS terminali(
+ id text PRIMARY KEY, vlasnik int REFERENCES korisnici ON DELETE CASCADE,
+ otpad int REFERENCES otpadi ON DELETE CASCADE, rok timestamptz NOT NULL
+);
+ALTER TABLE sesije ADD COLUMN IF NOT EXISTS aktivnost timestamptz DEFAULT now();
+CREATE TABLE IF NOT EXISTS zaduzenja(
+ otpad int REFERENCES otpadi ON DELETE CASCADE, vrsta text, broj int,
+ radnik int REFERENCES radnici ON DELETE SET NULL, pise int REFERENCES radnici ON DELETE SET NULL,
+ do_kad timestamptz, PRIMARY KEY(otpad,vrsta,broj)
+);
+CREATE TABLE IF NOT EXISTS rad_dnevnik(
+ id serial PRIMARY KEY, otpad int REFERENCES otpadi ON DELETE CASCADE,
+ radnik int REFERENCES radnici ON DELETE SET NULL, vrsta text, broj int,
+ akcija text, opis text, vrijeme timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS rad_datum ON rad_dnevnik(otpad,vrijeme DESC);
+CREATE INDEX IF NOT EXISTS rad_osoba ON rad_dnevnik(otpad,radnik,vrijeme DESC);
+ALTER TABLE upiti ADD COLUMN IF NOT EXISTS autor int REFERENCES radnici ON DELETE SET NULL;
+ALTER TABLE ponude ADD COLUMN IF NOT EXISTS autor int REFERENCES radnici ON DELETE SET NULL;
+ALTER TABLE nab_ponuda ADD COLUMN IF NOT EXISTS autor int REFERENCES radnici ON DELETE SET NULL;
+ALTER TABLE nab_poruka ADD COLUMN IF NOT EXISTS autor int REFERENCES radnici ON DELETE SET NULL;
+ALTER TABLE narudzbe ADD COLUMN IF NOT EXISTS prodavac_id int REFERENCES radnici ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS rad_prodaja ON narudzbe(otpad_id,prodavac_id,kreiran) WHERE prodavac_id IS NOT NULL;
+ALTER TABLE narudzba_stavke ADD COLUMN IF NOT EXISTS izvor_upita int REFERENCES upiti ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS rad_upit_stavka ON narudzba_stavke(izvor_upita) WHERE izvor_upita IS NOT NULL;
+CREATE INDEX IF NOT EXISTS rad_ponude ON nab_ponuda(otpad,autor,vrijeme);
+CREATE INDEX IF NOT EXISTS rad_upiti ON upiti(otpad_id,autor,odgovoreno) WHERE autor IS NOT NULL;
+CREATE TABLE IF NOT EXISTS rad_ponudjeno(
+ otpad int REFERENCES otpadi ON DELETE CASCADE, vrsta text, broj int, dio int REFERENCES dijelovi ON DELETE CASCADE,
+ kupac int REFERENCES korisnici ON DELETE CASCADE, radnik int REFERENCES radnici ON DELETE SET NULL,
+ iznos numeric, istice timestamptz, vrijeme timestamptz DEFAULT now(), PRIMARY KEY(otpad,vrsta,broj,dio)
+);
+CREATE INDEX IF NOT EXISTS rad_dio ON rad_ponudjeno(otpad,dio,istice);
+CREATE INDEX IF NOT EXISTS rad_pisanje ON zaduzenja(otpad,do_kad) WHERE pise IS NOT NULL;
+CREATE INDEX IF NOT EXISTS rad_zadaci ON zaduzenja(otpad,radnik);

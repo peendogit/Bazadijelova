@@ -1,3 +1,4 @@
+import Potpis from '../../components/Potpis.jsx';
 import {useLocation} from 'react-router-dom';
 import {Poruke} from '../../components/PorukeNabavke.jsx';
 import {useContext,useRef,useEffect,useState} from 'react';
@@ -67,7 +68,7 @@ export default function Razgovor({z,t,prodavac=false}){
       {starije&&<button className="dugme obrub malo" onClick={()=>ucitaj(lista[0].id)}>Starije poruke</button>}
       {lista.map(m=><div key={m.id} ref={m.id===cilj?zadnja:null} className={m.prodavac===prodavac?'info':'pn-stavka'}>
         <small>{m.id===nova&&<b>Nova poruka · </b>}{m.prodavac?t.naziv:z.servis} · {datum(m.vrijeme)} · {z.stavke[m.stavka]?.naziv}</small>
-        {m.tekst}<Slika src={m.slika} naziv="poruku"/>
+        <Potpis osoba={m.potpis} telefon={t.centrala}/>{m.tekst}<Slika src={m.slika} naziv="poruku"/>
       </div>)}
       <button className="dugme obrub malo" onClick={()=>ucitaj()}>Osvježi poruke</button>
       <select className="unos" aria-label="Dio uz poruku" value={stavka} onChange={e=>I(e.target.value)}>

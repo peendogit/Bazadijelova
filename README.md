@@ -247,3 +247,16 @@ Otpad bira svoje oglase ili unosi ručnu ponudu. Privatne cijene i fiksna dostav
 Razgovor, slike i dozvola za telefon pripadaju jednom paru servis–otpad unutar zahtjeva. Telegram prenosi obavještenja i link na sajt. Predračun pravi novu popravku u KM, u istom kartonu kada postoji izvorna popravka. Ne rezerviše dijelove. Narudžba zaključava izabranu ponudu i otkriva kontakt. Prodaja ručno ponuđene stavke ne mijenja zalihu drugih oglasa.
 
 Server provjerava dostupnost, vlasništvo, verziju i iznos u transakciji. Zajednički obračun u `pametna.mjs` koristi feninge. Prijedlog kombinacije daje prednost većem broju traženih stavki pa nižem zbiru s dostavom. Pretraga je ograničena na 10.000 koraka, pa za velike spiskove nema garancije najniže cijene.
+
+## Radnici otpada
+
+Vlasnik u panelu otvara **Radnici → Dodaj radnika**. Broj radnika nije ograničen. Svaki radnik pripada jednom otpadu i koristi njegove postojeće poslove i zalihe. Ne kreira se novi otpad niti veza s programom. Raniji odgovori nemaju naknadno dodijeljenog autora.
+
+- Na ličnom uređaju radnik otvori jednokratnu pozivnicu koja važi 24 sata i unese email i lozinku. Nakon toga koristi redovnu prijavu. Sesija traje najviše 30 dana.
+- Na zajedničkom računaru vlasnik otvara **Radnici → Zajednički računari → Odobri uređaj i odjavi me**. Uređaj važi 30 dana. Na stranici `/smjena` radnik bira svoje ime i unosi četverocifreni PIN. Pet neuspješnih pokušaja blokira PIN na 15 minuta. Vlasnik bira vrijeme zaključavanja od 1 do 480 minuta. Može ukinuti sva odobrenja uređaja.
+- Prodaja obrađuje upite, ponude i narudžbe. Magacin pregleda zalihu i šalje potvrđene narudžbe. Voditelj dodatno može rasporediti poslove. Vlasnik podešava ovlaštenja i može deaktivirati radnika uz prijenos poslova. Deaktivacija ukida pristup i čuva autorstvo.
+- Novi upiti stižu nadležnim radnicima. Kod nastavka razgovora prednost ima zaduženi radnik koji je bio aktivan u posljednje dvije minute. Zajednički Telegram otpada ostaje povezan. Pojedinačni Telegram vodi na panel radi evidencije autora. Odgovori direktno iz zajedničkog Telegrama nemaju identitet pojedinačnog radnika.
+- Privatna ponuda cijene ili verzija ponude u Nabavci određuje autora prodaje. Promet je vrijednost robe bez dostave za poslane i završene narudžbe kreirane u izabranom periodu. U mješovitoj korpi računaju se samo stavke vezane za ponudu tog radnika. Uspješnost mjeri udio privatnih ponuda i nabavki iz perioda koje su dovele do slanja. Periodi se računaju prema vremenskoj zoni Europe/Sarajevo.
+- Upozorenje o drugoj ponudi zavisi od veze sa artiklom i roka ponude. Ne rezerviše dio. Evidencija počinje od objave ove funkcije.
+
+Serverska provjera koristi `server/test/tim.test.js` i izolovanu bazu. Aktivne lične sesije provjeravaju verziju radnika, prava i odobrenje otpada na svakom zaštićenom zahtjevu.

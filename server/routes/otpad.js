@@ -1,3 +1,4 @@
+import {evidentiraj,potpis,ponudjeno,upozorenje} from '../lib/tim.js';
 import { posaljiStranicu } from '../lib/stranica.js';
 import { mapaLink } from "../lib/mapa.js";
 import { pregled, izmjena } from '../lib/uparivanje.js';
@@ -51,7 +52,8 @@ const slikeUpload = multer({
 // ---------- Profil ----------
 
 r.get('/profil', asyncH(async (req, res) => {
-  const { rows: [o] } = await q(`SELECT * FROM otpadi WHERE id = $1`, [otpadId(req)]);
+  if(req.korisnik.radnik)return res.json((await q('SELECT naziv,slug,odobren FROM otpadi WHERE id=$1',[otpadId(req)])).rows[0]);
+  const { rows: [o] } = await q(`SELECT *, EXISTS(SELECT 1 FROM radnici WHERE otpad=$1 AND aktivan) tim FROM otpadi WHERE id = $1`, [otpadId(req)]);
   const { rows: [s] } = await q(`
     SELECT COUNT(*) FILTER (WHERE status = 'aktivan')::int aktivnih,
            COUNT(*) FILTER (WHERE status = 'prodan')::int prodanih,
@@ -375,26 +377,34 @@ r.get('/upiti', asyncH(async (req, res) => {
   const paginiraj = req.query.stranica !== undefined;
   const strana = Math.min(1000000, Math.max(1, parseInt(req.query.stranica, 10) || 1));
   const { rows } = await q(`
-    SELECT u.*, d.naziv dio, d.oem, CASE WHEN u.za_cijenu AND u.status='novi' THEN ${prijedlog} END prijedlog FROM upiti u LEFT JOIN dijelovi d ON d.id = u.dio_id
-    WHERE u.otpad_id = $1 ORDER BY (u.status = 'novi') DESC, (u.status = 'novi' AND u.za_cijenu) DESC, u.kreiran DESC, u.id DESC
-    LIMIT $2 OFFSET $3`, [otpadId(req), paginiraj ? 21 : 200, (strana-1)*20]);
+    SELECT u.*, ${potpis('u.autor')},
+      d.naziv dio,
+      ${upozorenje('u.dio_id','u.korisnik_id')}, d.oem, CASE WHEN u.za_cijenu AND u.status='novi' THEN ${prijedlog} END prijedlog FROM upiti u LEFT JOIN dijelovi d ON d.id = u.dio_id
+    WHERE u.otpad_id = $1 AND ($4::int IS NULL OR u.id=$4) ORDER BY (u.status = 'novi') DESC, (u.status = 'novi' AND u.za_cijenu) DESC, u.kreiran DESC, u.id DESC
+    LIMIT $2 OFFSET $3`, [otpadId(req), paginiraj ? 21 : 200, (strana-1)*20,int(req.query.broj)||null]);
   if (paginiraj) return posaljiStranicu(req,res,rows,20);
   res.json(rows);
 }));
 
 r.put('/upiti/:id', asyncH(async (req, res) => {
-  if (req.body?.cijena !== undefined)
-    return res.json(await odgovori({query:q},int(req.params.id),otpadId(req),req.body.cijena));
-  const { odgovor, status } = req.body || {};
-  const s = ['novi', 'odgovoren', 'zatvoren'].includes(status) ? status : odgovor ? 'odgovoren' : 'zatvoren';
-  const { rows: [u] } = await q(
-    // odgovoreno: prva reakcija otpada (odgovor ili zatvaranje), za brzinu odgovora u adminu
-    `UPDATE upiti SET odgovor = COALESCE($3, odgovor), status = $4,
-       odgovoreno = CASE WHEN $4 <> 'novi' THEN COALESCE(odgovoreno, NOW()) ELSE odgovoreno END
-     WHERE id = $1 AND otpad_id = $2 AND NOT za_cijenu RETURNING *`,
-    [int(req.params.id), otpadId(req), odgovor || null, s]
-  );
-  res.json(u || {});
+  const n=int(req.params.id),o=otpadId(req),k=req.korisnik;
+  const {odgovor,status,cijena}=req.body||{};
+  const rezultat=await transakcija(async db=>{
+    if(cijena!==undefined)await odgovori(db,n,o,cijena);
+    const stanje=['novi','odgovoren','zatvoren'].includes(status)?status:odgovor?'odgovoren':'zatvoren';
+    const {rows:[u]}=await db.query(cijena!==undefined?
+      'UPDATE upiti SET autor=$3 WHERE id=$1 AND otpad_id=$2 RETURNING *':
+      `UPDATE upiti SET autor=$3,odgovor=coalesce($4,odgovor),status=$5,
+        odgovoreno=CASE WHEN $5<>'novi' THEN coalesce(odgovoreno,now()) ELSE odgovoreno END
+        WHERE id=$1 AND otpad_id=$2 AND NOT za_cijenu AND status='novi' RETURNING *`,
+      cijena!==undefined?[n,o,k.radnik||null]:[n,o,k.radnik||null,odgovor||null,stanje]);
+    if(!u)throw Object.assign(new Error('Upit je već obrađen ili nedostupan.'),{status:409});
+    const dio=u.dio_id?(await db.query('SELECT naziv FROM dijelovi WHERE id=$1',[u.dio_id])).rows[0]:null;
+    if(u.ponuda_km)await ponudjeno(db,k,'upiti',n,u.korisnik_id,[{id:u.dio_id,km:u.ponuda_km}],u.vrijedi_do);
+    await evidentiraj(db,k,'upiti',n,'Odgovor',[dio?.naziv,u.dio_id,u.status,u.ponuda_km].filter(Boolean).join(' · '));
+    return cijena!==undefined?{id:n}:u;
+  });
+  res.json(rezultat);
 }));
 
 // ---------- Narudžbe ----------
@@ -405,6 +415,10 @@ r.get('/narudzbe/broj', asyncH(async (req,res) => {
             count(*)::int novih_upita, (count(*) FILTER (WHERE za_cijenu))::int novih_za_cijenu
        FROM upiti WHERE otpad_id=$1 AND status='novi'`,
     [otpadId(req)]);
+  if(req.korisnik.radnik){
+    if(!req.korisnik.prava.includes('upiti'))broj.novih_upita=broj.novih_za_cijenu=0;
+    if(!req.korisnik.prava.includes('narudzbe'))broj.novih_narudzbi=0;
+  }
   res.set('Cache-Control','private, no-store').json(broj);
 }));
 
@@ -428,7 +442,7 @@ r.get('/narudzbe', asyncH(async (req, res) => {
           dio.spec->>'interna_sifra')), lower($2)) > 0
       ))`;
   const { rows } = await q(`
-    SELECT n.*, COALESCE(n.primalac, CASE WHEN k.uloga='otpad' THEN kupac.naziv ELSE k.servis->>'naziv' END) naziv_primaoca, (
+    SELECT n.*, ${potpis("(SELECT l.radnik FROM rad_dnevnik l WHERE l.otpad=n.otpad_id AND l.vrsta='narudzbe' AND l.broj=n.id AND l.akcija='Obrada' ORDER BY l.id DESC LIMIT 1)")}, COALESCE(n.primalac, CASE WHEN k.uloga='otpad' THEN kupac.naziv ELSE k.servis->>'naziv' END) naziv_primaoca, (
       SELECT json_agg(to_jsonb(s) || jsonb_build_object('interna_sifra', d.spec->>'interna_sifra') ORDER BY s.id)
       FROM narudzba_stavke s
       LEFT JOIN dijelovi d ON d.id = s.dio_id AND d.otpad_id = n.otpad_id
@@ -451,7 +465,16 @@ r.get('/narudzbe', asyncH(async (req, res) => {
 // Promjena statusa: potvrđena/poslana/završena → dijelovi prodani; otkazana → dijelovi ponovo aktivni
 r.put('/narudzbe/:id', asyncH(async (req, res) => {
   const podaci = req.body || {};
-  const n = await transakcija(db => obradiNarudzbu(db, int(req.params.id), otpadId(req), podaci, null, podaci.prethodni));
+  if(req.korisnik.radnik&&!req.korisnik.prava.includes('odluke')&&
+      (!['poslana','broj'].includes(podaci.status)||podaci.postarina!==undefined))
+    return res.status(403).json({greska:'Dozvoljena je samo priprema i slanje.'});
+  const n = await transakcija(async db => {
+    const prije=(await db.query('SELECT status, dostava_km FROM narudzbe WHERE id=$1 AND otpad_id=$2 FOR UPDATE',[int(req.params.id),otpadId(req)])).rows[0];
+    const red=await obradiNarudzbu(db, int(req.params.id), otpadId(req), podaci, null, podaci.prethodni);
+    const artikli=(await db.query('SELECT naziv,dio_id FROM narudzba_stavke WHERE narudzba_id=$1',[red.id])).rows.map(x=>x.naziv+' '+(x.dio_id||'')).join(', ');
+    await evidentiraj(db,req.korisnik,'narudzbe',red.id,'Obrada',artikli+' · '+prije.status+' → '+red.status+' · Dostava '+prije.dostava_km+' → '+(podaci.postarina??prije.dostava_km));
+    return red;
+  });
   if (n.status === 'potvrdjena' && podaci.postarina === undefined)
     obavijestiOtpad(n.otpad_id, 'Narudžba #'+n.id+' je potvrđena u panelu.', {poslati:n.id}).catch(()=>{});
   res.json(n);
@@ -461,7 +484,7 @@ r.put('/narudzbe/:id', asyncH(async (req, res) => {
 
 r.get('/zahtjevi', asyncH(async (req, res) => {
   const { rows } = await q(`
-    SELECT z.id, z.naziv, z.godiste, z.motor, z.oem, z.opis, z.grad, z.kreiran, m.naziv marka, g.naziv generacija, g.od_god, g.do_god, mo.naziv model,
+    SELECT ${potpis('p.autor')},z.id, z.naziv, z.godiste, z.motor, z.oem, z.opis, z.grad, z.kreiran, m.naziv marka, g.naziv generacija, g.od_god, g.do_god, mo.naziv model,
       p.id ponuda_id, p.cijena_km ponuda_cijena, p.poruka ponuda_poruka,
       (SELECT COUNT(*)::int FROM ponude x WHERE x.zahtjev_id = z.id) broj_ponuda,
       (SELECT json_agg(json_build_object('id', d.id, 'naziv', d.naziv, 'cijena_km', d.cijena_km, 'oem', d.oem))
@@ -472,8 +495,8 @@ r.get('/zahtjevi', asyncH(async (req, res) => {
     FROM zahtjevi z
     LEFT JOIN marke m ON m.id = z.marka_id LEFT JOIN generacije g ON g.id = z.generacija_id LEFT JOIN modeli mo ON mo.id = g.model_id
     LEFT JOIN ponude p ON p.zahtjev_id = z.id AND p.otpad_id = $1
-    WHERE z.status = 'otvoren' AND z.istice > NOW()
-    ORDER BY (p.id IS NULL) DESC, z.kreiran DESC LIMIT 100`, [otpadId(req)]);
+    WHERE z.status = 'otvoren' AND z.istice > NOW() AND ($2::int IS NULL OR z.id=$2)
+    ORDER BY (p.id IS NULL) DESC, z.kreiran DESC LIMIT 100`, [otpadId(req),int(req.query.broj)||null]);
   res.json(rows);
 }));
 
@@ -482,13 +505,17 @@ r.post('/zahtjevi/:id/ponuda', asyncH(async (req, res) => {
   if (!cijena_km && !poruka) return res.status(400).json({ greska: 'Unesite cijenu ili poruku.' });
   const { rows: [z] } = await q(`SELECT * FROM zahtjevi WHERE id = $1 AND status = 'otvoren'`, [int(req.params.id)]);
   if (!z) return res.status(404).json({ greska: 'Zahtjev više nije otvoren.' });
-  const { rows: [p] } = await q(
-    `INSERT INTO ponude (zahtjev_id, otpad_id, dio_id, cijena_km, poruka) VALUES ($1,$2,$3,$4,$5)
-     ON CONFLICT (zahtjev_id, otpad_id) DO UPDATE SET dio_id = EXCLUDED.dio_id, cijena_km = EXCLUDED.cijena_km,
-       poruka = EXCLUDED.poruka, kreiran = NOW()
-     RETURNING *`,
-    [z.id, otpadId(req), int(dio_id), cijena_km ? Number(cijena_km) : null,
-     poruka ? String(poruka).slice(0, 1000) : null]);
+  const p=await transakcija(async db=>{
+    const {rows:[stara]}=await db.query('SELECT cijena_km FROM ponude WHERE zahtjev_id=$1 AND otpad_id=$2 FOR UPDATE',[z.id,otpadId(req)]);
+    const {rows:[red]}=await db.query(`INSERT INTO ponude(zahtjev_id,otpad_id,dio_id,cijena_km,poruka,autor) VALUES($1,$2,$3,$4,$5,$6)
+      ON CONFLICT(zahtjev_id,otpad_id) DO UPDATE SET dio_id=$3,cijena_km=$4,poruka=$5,autor=$6,kreiran=now() RETURNING *`,
+      [z.id,otpadId(req),int(dio_id),cijena_km?Number(cijena_km):null,poruka?String(poruka).slice(0,1000):null,req.korisnik.radnik||null]);
+    if(red.dio_id&&!(await db.query('SELECT 1 FROM dijelovi WHERE id=$1 AND otpad_id=$2',[red.dio_id,otpadId(req)])).rowCount)
+      throw Object.assign(new Error('Dio nije dostupan.'),{status:400});
+    await ponudjeno(db,req.korisnik,'zahtjevi',z.id,z.korisnik_id,[{id:red.dio_id,km:red.cijena_km}],z.istice);
+    await evidentiraj(db,req.korisnik,'zahtjevi',z.id,'Ponuda',z.naziv+' · '+(stara?.cijena_km||'—')+' → '+(red.cijena_km||'—'));
+    return red;
+  });
   if (z.korisnik_id) {
     const { rows: [k] } = await q(`SELECT telegram_chat_id FROM korisnici WHERE id = $1`, [z.korisnik_id]);
     const { rows: [o] } = await q(`SELECT naziv FROM otpadi WHERE id = $1`, [otpadId(req)]);

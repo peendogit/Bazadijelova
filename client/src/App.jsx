@@ -1,5 +1,6 @@
 import PorukeNabavke from "./components/PorukeNabavke.jsx";
 import ObavijestiOtpada, { useBrojeviOtpada } from "./components/ObavijestiOtpada.jsx";
+const Smjena=lijeno('Smjena',()=>import('./pages/panel/Smjena.jsx'));
 const Tockovi = lijeno('Tockovi', () => import('./pages/Tockovi.jsx'));
 const Vozila = lijeno('Vozila', () => import('./pages/Vozila.jsx'));
 import { usePolozaj } from "./povratak.js";
@@ -75,6 +76,7 @@ export default function App() {
           <Route path="/zahtjev/:token" element={<Zahtjev />} />
           <Route path="/ocjena/:token" element={<Ocjena />} />
           <Route path="/za-otpade" element={<ZaOtpade />} />
+          <Route path="/smjena" element={<Smjena/>}/>
           <Route path="/prijava" element={<Prijava />} />
           <Route path="/registracija" element={<Registracija />} />
           <Route path="/moj-nalog" element={<Zasticeno><MojNalog /></Zasticeno>} />

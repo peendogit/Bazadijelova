@@ -37,6 +37,8 @@ postaviZastitu(app);
 app.use(express.json({ limit: '25mb' }));
 
 app.get('/api/zdravlje', (_req, res) => res.json({ ok: true, kurs_eur: KURS_EUR }));
+import tim from './routes/tim.js';
+app.use('/api/tim',tim);
 app.use('/api/auth', auth);
 app.use('/api/uvoz', cors(), apiUvoz);
 app.use('/api/moj-otpad', otpad);
