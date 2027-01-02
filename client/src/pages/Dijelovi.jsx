@@ -1,3 +1,4 @@
+import {usePamtim} from '../pamcenje.js';
 import { usePovratak } from '../povratak.js';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
@@ -36,6 +37,7 @@ export function ListaDijelova({ fiksno = {}, nazivDonora }) {
     ...Object.fromEntries((fiksno.donor ? (mozeTraziti ? ['q'] : []) : [...polja,'godiste','sifra','internet_id','oem','tacno']).map(k => [k, sp.get(k) || ''])),
     sort: sp.get('sort') || 'novo', strana: sp.get('strana') || '1', ...fiksno,
   };
+  const [prosireno,prosiri]=usePamtim('katalog.prosireno',false);
   const izKataloga = filteri.generacija || sp.get('iz') === 'katalog';
   const kljuc = qs(filteri);
   useEffect(() => {
@@ -61,7 +63,7 @@ export function ListaDijelova({ fiksno = {}, nazivDonora }) {
   return (
     <>
       {!fiksno.donor && (izKataloga ? (
-        <details className="katalog-pretraga">
+        <details className="katalog-pretraga" open={prosireno} onToggle={e=>prosiri(e.currentTarget.open)}>
           <summary>Detaljna pretraga</summary>
           <Pretraga key={valuta} />
         </details>

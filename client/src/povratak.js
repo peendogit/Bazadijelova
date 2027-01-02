@@ -5,10 +5,15 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 const stranice = new Map();
 const polozaji = new Map();
 
-export function usePolozaj() {
-  const { key, pathname, hash } = useLocation();
+export function usePolozaj(memorija) {
+  const { key, pathname, hash, state, search } = useLocation();
   const tip = useNavigationType();
   const prethodna = useRef(null);
+
+  useLayoutEffect(()=>{
+    stranice.clear();
+    polozaji.clear();
+  },[memorija]);
 
   useLayoutEffect(() => {
     const staro = history.scrollRestoration;
@@ -17,23 +22,31 @@ export function usePolozaj() {
   }, []);
 
   useLayoutEffect(() => {
-    const put = pathname + hash;
-    const cilj = tip === 'POP' ? polozaji.get(key) : undefined;
+    const put = pathname + hash + (state?.korak||'') +
+      (pathname.startsWith('/panel')||pathname==='/moj-nalog'?search:'');
+    const povratak=tip==='POP'?polozaji.get(key):null;
+    const cilj=povratak?.y;
     let posmatrac, rok;
     const prekini = () => {
       posmatrac?.disconnect();
       posmatrac = null;
       clearTimeout(rok);
     };
-    const snimi = () => {
+    const snimi = e => {
       if (posmatrac) return;
-      polozaji.set(key, window.scrollY);
+      const red=e?.type==='click'&&e.target.closest?.('[data-povratak]');
+      polozaji.set(key,{y:window.scrollY,id:red?.dataset?.povratak,vrh:red?.getBoundingClientRect?.().top});
       if (polozaji.size > 300) polozaji.delete(polozaji.keys().next().value);
     };
 
     if (cilj !== undefined) {
       // Rezultati i profil vozila mogu stići u odvojenim odgovorima.
       const vrati = () => {
+        const red=povratak.id&&document.querySelector('[data-povratak="'+CSS.escape(povratak.id)+'"]');
+        if(red){
+          window.scrollTo(0,window.scrollY+red.getBoundingClientRect().top-povratak.vrh);
+          return;
+        }
         const zapis = stranice.get(key);
         const kartica = zapis?.y === cilj && document.querySelector('[data-dio="' + zapis.id + '"]');
         const y = kartica ? window.scrollY + kartica.getBoundingClientRect().top - zapis.vrh : cilj;
@@ -59,7 +72,7 @@ export function usePolozaj() {
       window.removeEventListener('scroll', snimi);
       document.removeEventListener('click', snimi, true);
     };
-  }, [key, pathname, hash]);
+  }, [key, pathname, hash, search, state?.korak]);
 }
 
 export function usePovratak() {

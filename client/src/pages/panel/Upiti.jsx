@@ -1,10 +1,10 @@
+import {usePamtim} from '../../pamcenje.js';
 import {Pise} from './Pisanje.jsx';
 import Potpis from '../../components/Potpis.jsx';
 import { useStranica } from '../../useStranica.js';
 import Stranice from '../../components/Stranice.jsx';
 // Panel otpada: upiti kupaca
 import { prikaziDatum } from '../../datum.mjs';
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
 import { Ucitavanje } from '../../components/Zajednicko.jsx';
@@ -13,11 +13,13 @@ import { Ucitavanje } from '../../components/Zajednicko.jsx';
 // ---------- Upiti ----------
 
 function PanelUpiti({ onPromjena }) {
-  const [broj, idi] = useState(1);
+  const [broj, idi] = usePamtim('Upiti.broj',1);
   const {lista, jos, greska, ucitaj} = useStranica('/moj-otpad/upiti'+location.search,broj);
-  const [odgovori, setOdgovori] = useState({});
+  const [odgovori, setOdgovori] = usePamtim('Upiti.odgovori',{});
   async function snimi(u, status) {
-    try {await api(`/moj-otpad/upiti/${u.id}`, { metoda: 'PUT', tijelo: u.za_cijenu ? {cijena:odgovori[u.id]} : { odgovor: odgovori[u.id] || null, status } });} catch(e){alert(e.message);}
+    try {await api(`/moj-otpad/upiti/${u.id}`, { metoda: 'PUT', tijelo: u.za_cijenu ? {cijena:odgovori[u.id]} : { odgovor: odgovori[u.id] || null, status } });
+      setOdgovori(staro=>{const novi={...staro};delete novi[u.id];return novi;});
+    } catch(e){alert(e.message);}
     ucitaj(); onPromjena();
   }
   const ponovi = <button className="dugme obrub malo" onClick={ucitaj}>Učitavanje nije uspjelo · Pokušaj ponovo</button>;
@@ -29,7 +31,7 @@ function PanelUpiti({ onPromjena }) {
       {!lista.length && <p className="tiho">Još nema upita.</p>}
       <div className="panel-upiti">
         {lista.map((u) => (
-          <article key={u.id} data-posao="upiti" data-broj={u.id}>
+          <article data-povratak={u.id} key={u.id} data-posao="upiti" data-broj={u.id}>
             <Pise vrsta="upiti" broj={u.id}/>
             {u.ponudjen&&<div className="info">Već ponuđeno drugom kupcu · {u.ponudjen.ime} · {u.ponudjen.cijena} KM · {prikaziDatum(u.ponudjen.vrijeme,true)}</div>}
             <Potpis osoba={u.potpis}/>

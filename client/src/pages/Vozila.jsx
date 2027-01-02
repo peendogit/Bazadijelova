@@ -2,7 +2,7 @@ import SlikaRezultata from '../components/SlikaRezultata.jsx';
 import Izbor, { lista, normalno } from '../components/Izbor.jsx';
 import Galerija from '../components/Galerija.jsx';
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams,useNavigate,useLocation } from 'react-router-dom';
 import { api, qs } from '../api.js';
 import { Auto } from '../components/Ikone.jsx';
 import { Ucitavanje } from '../components/Zajednicko.jsx';
@@ -119,6 +119,8 @@ function Filteri({ marka, q, postavi, ukupno }) {
 
 export default function Vozila() {
   const { id } = useParams();
+  const nav=useNavigate();
+  const {state}=useLocation();
   const [sp, postavi] = useSearchParams();
   const q = sp.get('q') || '';
   const marka = sp.get('marka') || '';
@@ -134,7 +136,9 @@ export default function Vozila() {
   const data = rez.url === url && rez.data;
   const stanje = rez.url === url && rez.greska ? <p role="alert">{rez.greska}</p> : <Ucitavanje />;
   if (id) return <>
-    <Link to="/vozila">← Sva vozila</Link>
+    <Link to="/vozila" onClick={e=>{
+      if(state?.izVozila&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();nav(-1);}
+    }}>← Sva vozila</Link>
     {!data ? stanje : <>
       <ProfilVozila v={data} />
       <h2>Dijelovi s ovog vozila</h2>
@@ -145,7 +149,7 @@ export default function Vozila() {
     <Filteri marka={marka} q={q} postavi={postavi} ukupno={data?.ukupno}/>
     {!data ? stanje : <>
       <div className="donori">{data.vozila.map(v =>
-        <Link className="kartica donor" key={v.id} to={'/vozila/' + v.id}><Podaci v={v} /></Link>)}</div>
+        <Link className="kartica donor" state={{izVozila:true}} data-povratak={v.id} key={v.id} to={'/vozila/' + v.id}><Podaci v={v} /></Link>)}</div>
       {!data.vozila.length && <p>{q || marka ? 'Nema vozila za ovu pretragu.' : 'Trenutno nema vozila s povezanim dijelovima.'}</p>}
       <div className="traka">
         {prije && <Link to={'/vozila'+qs({marka,q})}>Prva stranica</Link>}

@@ -1,6 +1,7 @@
+import {useKorak,usePamtim} from '../../pamcenje.js';
 import Pin from './Pin.jsx';
 import {useEffect,useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link,useSearchParams} from 'react-router-dom';
 import {api} from '../../api.js';
 import {useApp} from '../../store.jsx';
 import {prikaziDatum} from '../../datum.mjs';
@@ -49,7 +50,7 @@ function Forma({red,zatvori,snimi}){
   </form>;
 }
 function Zaliha(){
-  const [q,Q]=useState(''),[lista,L]=useState([]);
+  const [q,Q]=usePamtim('Radnici.q',''),[lista,L]=useState([]);
   useEffect(()=>{
     const c=new AbortController();
     const t=setTimeout(()=>api('/tim/zaliha?q='+encodeURIComponent(q),{signal:c.signal}).then(L).catch(()=>{}),300);
@@ -57,13 +58,13 @@ function Zaliha(){
   },[q]);
   return <section className="kartica">
     <input className="unos" type="search" placeholder="Naziv, šifra ili OEM" value={q} onChange={e=>Q(e.target.value)}/>
-    {lista.slice(0,30).map(s=><Link key={s.id} to={'/dio/'+s.id}>{s.naziv} · {s.kolicina} kom. <small>{s.sifra} {s.oem}</small></Link>)}
+    {lista.slice(0,30).map(s=><Link data-povratak={s.id} key={s.id} to={'/dio/'+s.id}>{s.naziv} · {s.kolicina} kom. <small>{s.sifra} {s.oem}</small></Link>)}
     {lista.length>30&&<small>Prvih 30 artikala. Suzite pretragu.</small>}
     {!lista.length&&<small>Nema artikala.</small>}
   </section>;
 }
 function Statistika({radnik}){
-  const [period,P]=useState('mjesec'),[lista,L]=useState([]);
+  const [period,P]=usePamtim('Radnici.period','mjesec'),[lista,L]=useState([]);
   useEffect(()=>{api('/tim/statistika?period='+period).then(L).catch(e=>alert(e.message));},[period]);
   return <><div className="tim-red">{['dan','sedmica','mjesec'].map(p=><button className={'dugme malo '+(period===p?'':'obrub')} key={p} onClick={()=>P(p)}>{{dan:'Danas',sedmica:'Ova sedmica',mjesec:'Ovaj mjesec'}[p]}</button>)}</div>
     <small>Promet i prodaje obuhvataju poslane i završene narudžbe kreirane u periodu, bez dostave. Kod podijeljene narudžbe svakome se računa samo njegova roba.</small>
@@ -77,14 +78,15 @@ function Statistika({radnik}){
     </section>)}</div></>;
 }
 function Dnevnik({lista}){
-  const [redovi,L]=useState([]),[filter,F]=useState('');
+  const [redovi,L]=useState([]),[filter,F]=usePamtim('Radnici.filter','');
+  const polja=new URLSearchParams(filter);
   useEffect(()=>{api('/tim/dnevnik?'+filter).then(L).catch(e=>alert(e.message));},[filter]);
   return <section className="kartica">
     <form className="tim-red" onSubmit={e=>{e.preventDefault();F(new URLSearchParams(new FormData(e.target)).toString());}}>
-      <select name="radnik" className="unos" aria-label="Radnik"><option value="">Svi radnici</option>{lista.map(r=><option key={r.id} value={r.id}>{r.ime}</option>)}</select>
-      <input type="date" className="unos" name="datum" aria-label="Datum"/>
-      <select name="akcija" className="unos" aria-label="Aktivnost"><option value="">Sve aktivnosti</option>{['Odgovor','Poruka','Ponuda','Obrada','Deaktivacija','Preraspodjela'].map(n=><option key={n}>{n}</option>)}</select>
-      <input name="trazi" className="unos" placeholder="Artikal ili broj"/><button className="dugme">Pronađi</button>
+      <select key={lista.length} defaultValue={polja.get('radnik')||''} name="radnik" className="unos" aria-label="Radnik"><option value="">Svi radnici</option>{lista.map(r=><option key={r.id} value={r.id}>{r.ime}</option>)}</select>
+      <input type="date" className="unos" defaultValue={polja.get('datum')||''} name="datum"  aria-label="Datum"/>
+      <select defaultValue={polja.get('akcija')||''} name="akcija"  className="unos" aria-label="Aktivnost"><option value="">Sve aktivnosti</option>{['Odgovor','Poruka','Ponuda','Obrada','Deaktivacija','Preraspodjela'].map(n=><option key={n}>{n}</option>)}</select>
+      <input defaultValue={polja.get('trazi')||''} name="trazi"  className="unos" placeholder="Artikal ili broj"/><button className="dugme">Pronađi</button>
     </form>
     {!redovi.length&&<small>Nema aktivnosti za prikaz.</small>}
     {redovi.map(r=><div className="tim-zadatak" key={r.id}>
@@ -97,9 +99,17 @@ function Dnevnik({lista}){
 export default function Radnici(){
   const {korisnik:k}=useApp(),radnik=k.radnik;
   const raspored=!radnik||k.prava.includes('raspored');
-  const [tab,T]=useState(radnik?'Moji poslovi':'Radnici'),[lista,L]=useState([]),[forma,F]=useState(null);
-  const [poslovi,P]=useState([]),[od,O]=useState(0),[promjena,V]=useState(0),[poruka,A]=useState('');
-  const [iskljuci,I]=useState(null),[kome,K]=useState(0);
+  const [params,postavi]=useSearchParams();
+  const tabovi=radnik?['Moji poslovi','Svi poslovi','Moj učinak']:['Radnici','Svi poslovi','Statistika','Dnevnik'];
+  if(k.prava?.includes('zaliha'))tabovi.push('Zaliha');
+  const tab=tabovi.find(x=>x===params.get('prikaz'))||tabovi[0];
+  const od=Number(params.get('od'))||0;
+  const O=n=>postavi({prikaz:tab,od:n});
+  const [lista,L]=useState([]);
+  const [korak,otvori,vrati]=useKorak('radnici');
+  const {forma,iskljuci}=korak||{};
+  const [poslovi,P]=useState([]),[promjena,V]=useState(0),[poruka,A]=useState('');
+  const [kome,K]=useState(0);
   useEffect(()=>{
     let traje=true;
     async function osvjezi(){
@@ -128,31 +138,29 @@ export default function Radnici(){
       catch{prompt('Kopirajte privatnu pozivnicu',link);}
     });
   }
-  const tabovi=radnik?['Moji poslovi','Svi poslovi','Moj učinak']:['Radnici','Svi poslovi','Statistika','Dnevnik'];
-  if(k.prava?.includes('zaliha'))tabovi.push('Zaliha');
   return <div className="tim">
 
-    <div className="tim-red">{tabovi.map(n=><button className={'dugme malo '+(n===tab?'':'obrub')} key={n} onClick={()=>{O(0);T(n);A('');}}>{n}</button>)}
+    <div className="tim-red">{tabovi.map(n=><button className={'dugme malo '+(n===tab?'':'obrub')} key={n} onClick={()=>{if(n!==tab){P([]);A('');postavi({prikaz:n});}}}>{n}</button>)}
       {radnik&&<button className="dugme obrub malo" onClick={()=>uradi('/telegram',{},r=>location.assign(r.url))}>Poveži Telegram</button>}</div>
     {poruka&&<div className="info" role="status">{poruka}</div>}
     {tab==='Radnici'&&<>
-      {!forma&&!iskljuci&&<div className="tim-red"><button className="dugme" onClick={()=>F(novi)}>+ Dodaj radnika</button>
+      {!forma&&!iskljuci&&<div className="tim-red"><button className="dugme" onClick={()=>otvori({forma:novi})}>+ Dodaj radnika</button>
         {!lista.length&&<small>Bez dodatnih radnika prijava ostaje kao do sada.</small>}</div>}
-      {forma&&<Forma red={forma} zatvori={()=>F(null)} snimi={r=>uradi('',r,()=>F(null))}/>}
+      {forma&&<Forma red={forma} zatvori={vrati} snimi={r=>uradi('',r,vrati)}/>}
       {iskljuci&&<section className="kartica">
         <h3>Deaktiviraj · {iskljuci.ime}</h3><span>Kome prenijeti poslove? Bez zaduženja poslovi ostaju vlasniku.</span>
         <Izbor lista={lista} izaberi={K} vrijednost={kome} izuzmi={iskljuci.id}/>
-        <div className="tim-red"><button  className="dugme" onClick={()=>uradi('/prenesi',{iskljuci:iskljuci.id,kome},()=>I(null))}>Prenesi i odjavi sa svih uređaja</button>
-        <button className="dugme obrub" onClick={()=>I(null)}>Odustani</button></div>
+        <div className="tim-red"><button  className="dugme" onClick={()=>uradi('/prenesi',{iskljuci:iskljuci.id,kome},vrati)}>Prenesi i odjavi sa svih uređaja</button>
+        <button className="dugme obrub" onClick={vrati}>Odustani</button></div>
       </section>}
       {!forma&&!iskljuci&&<div className="tim-mreza">{lista.map(r=><section className="kartica" key={r.id}>
         <Potpis osoba={r}/>
         <small className={r.aktivan&&r.online?'tim-online':''}>{!r.aktivan?'Deaktiviran':r.online?'Na mreži':r.zadnje?'Aktivan '+prikaziDatum(r.zadnje,true):'Još nije prijavljen'}</small>
         {r.aktivan&&<><small>{r.email||'Bez emaila'} {r.pin&&' · PIN aktivan'}</small>
           <div>Upiti {r.upiti} · Nabavke {r.nabavka} · Narudžbe {r.narudzbe}</div>
-          <div className="tim-red"><button className="dugme malo" onClick={()=>F(r)}>Uredi</button>
+          <div className="tim-red"><button className="dugme malo" onClick={()=>otvori({forma:r})}>Uredi</button>
           <button className="dugme obrub malo" onClick={()=>poziv(r.id)}>Kopiraj pozivnicu</button>
-          <button className="dugme obrub malo" onClick={()=>{K(0);I(r);}}>Deaktiviraj</button></div></>}
+          <button className="dugme obrub malo" onClick={()=>{K(0);otvori({iskljuci:r});}}>Deaktiviraj</button></div></>}
       </section>)}</div>}
       {!!lista.length&&<details className="kartica"><summary>Zajednički računari · PIN</summary>
         <form className="tim-red" onSubmit={e=>{e.preventDefault();uradi('/vrijeme',{minuta:e.target.minuta.value});}}>
@@ -165,7 +173,7 @@ export default function Radnici(){
     {tab.endsWith('poslovi')&&<section className="kartica">
       {!poslovi.length&&<p>Nema otvorenih poslova u ovom prikazu.</p>}
       {poslovi.map(p=><div className="tim-red tim-zadatak" key={p.vrsta+p.broj}>
-        <Link to={'/panel/'+p.vrsta+'?'+(p.vrsta==='nabavka'?'zahtjev':'broj')+'='+p.broj}>
+        <Link data-povratak={p.vrsta+p.broj} to={'/panel/'+p.vrsta+'?'+(p.vrsta==='nabavka'?'zahtjev':'broj')+'='+p.broj}>
           <small>{prava[p.vrsta]} #{p.broj}</small><b>{p.naziv}</b>
           <small>{p.pise?p.pise+' odgovara':p.ime||'Bez zaduženja'}</small></Link>
         {raspored&&<Izbor lista={lista} vrijednost={p.radnik} vrsta={p.vrsta} izaberi={kome=>uradi('/prenesi',{kome,vrsta:p.vrsta,broj:p.broj})}/>}

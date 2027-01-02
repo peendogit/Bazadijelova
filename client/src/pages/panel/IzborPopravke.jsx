@@ -9,9 +9,9 @@ export function Ponuda({vozilo,naziv}) {
   const oem=kataloski(naziv);
   if (!naziv.trim() || (!oem && !vozilo.trim())) return null;
   const filteri=oem ? {oem,tacno:'1'} : {model:vozilo.trim(),q:naziv.trim()};
-  return <Link target="_blank" rel="noopener" to={'/dijelovi'+qs(filteri)}
+  return <Link to={'/dijelovi'+qs(filteri)}
     aria-label={oem?'Pronađi OEM '+oem:'Pronađi '+naziv+' za '+vozilo}>
-    {oem?'Pronađi po OEM broju':'Pronađi u ponudi'} ↗</Link>;
+    {oem?'Pronađi po OEM broju':'Pronađi u ponudi'} →</Link>;
 }
 
 export function DioPopravke({naziv,broj,postavi}) {

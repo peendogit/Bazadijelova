@@ -9,8 +9,9 @@ const pocetnaZa = (k) => (k.uloga === 'admin' ? '/admin' : k.uloga === 'otpad' ?
 
 // Povratak nakon prijave vodi samo na zaštićene stranice ove aplikacije.
 function povratakZa(k, nazad) {
-  if (nazad === '/moj-nalog') return nazad;
-  if (k.uloga === 'otpad' && /^\/panel\/[a-z-]+$/.test(nazad)) return nazad;
+  const put=nazad?.split('?')[0];
+  if (put === '/moj-nalog'&&!k.radnik) return nazad;
+  if (k.uloga === 'otpad' && /^\/panel(?:\/[a-z-]+)?$/.test(put)) return nazad;
   return pocetnaZa(k);
 }
 

@@ -1,3 +1,4 @@
+import {usePamtim} from '../../pamcenje.js';
 import Potpis from '../../components/Potpis.jsx';
 import {useLocation} from 'react-router-dom';
 import {Poruke} from '../../components/PorukeNabavke.jsx';
@@ -6,8 +7,8 @@ import {api} from '../../api.js';
 import {Slika,Foto,datum,put,posalji} from './NabavkaPolja.jsx';
 
 export default function Razgovor({z,t,prodavac=false}){
-  const [otvoren,O]=useState(false),[lista,L]=useState([]),[tekst,T]=useState(''),[slika,S]=useState(null);
-  const [stavka,I]=useState(''),[kontakt,K]=useState(t.kontakt),[radi,R]=useState(false),[greska,E]=useState('');
+  const [otvoren,O]=usePamtim('poruke.'+z.id+'.'+t.otpad+'.otvoren',false),[lista,L]=useState([]),[tekst,T]=usePamtim('poruke.'+z.id+'.'+t.otpad+'.tekst',''),[slika,S]=usePamtim('poruke.'+z.id+'.'+t.otpad+'.slika',null);
+  const [stavka,I]=usePamtim('poruke.'+z.id+'.'+t.otpad+'.stavka',''),[kontakt,K]=useState(t.kontakt),[radi,R]=useState(false),[greska,E]=useState('');
   const {lista:obavijesti,osvjezi}=useContext(Poruke);
   const nova=obavijesti?.find(x=>x.zahtjev===z.id&&x.otpad===t.otpad)?.id;
   const novo=obavijesti?nova:(prodavac?t.novo_otpad:t.novo_servis);

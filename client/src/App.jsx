@@ -1,3 +1,5 @@
+import {useMemo} from 'react';
+import {Memorija} from './pamcenje.js';
 import PorukeNabavke from "./components/PorukeNabavke.jsx";
 import ObavijestiOtpada, { useBrojeviOtpada } from "./components/ObavijestiOtpada.jsx";
 const Smjena=lijeno('Smjena',()=>import('./pages/panel/Smjena.jsx'));
@@ -37,7 +39,7 @@ function Zasticeno({ uloge, children }) {
   const { korisnik, ucitan } = useApp();
   const loc = useLocation();
   if (!ucitan) return null;
-  if (!korisnik) return <Navigate to={`/prijava?nazad=${encodeURIComponent(loc.pathname)}`} replace />;
+  if (!korisnik) return <Navigate to={`/prijava?nazad=${encodeURIComponent(loc.pathname+loc.search)}`} replace />;
   if (uloge && !uloge.includes(korisnik.uloga)) return <Navigate to="/" replace />;
   return children;
 }
@@ -46,9 +48,11 @@ export default function App() {
   const { poruka, korisnik } = useApp();
   const [brojevi, osvjeziBrojeve] = useBrojeviOtpada(korisnik);
   const { pathname } = useLocation();
-  usePolozaj();
+  const memorija=useMemo(()=>new Map(),[korisnik]);
+  usePolozaj(memorija);
 
   return (
+    <Memorija.Provider value={memorija}>
     <PorukeNabavke korisnik={korisnik}>
       <Zaglavlje />
       <main className="sadrzaj">
@@ -95,5 +99,6 @@ export default function App() {
       <ObavijestiOtpada brojevi={brojevi} />
       {poruka && <div className="obavijest">{poruka}</div>}
     </PorukeNabavke>
+    </Memorija.Provider>
   );
 }

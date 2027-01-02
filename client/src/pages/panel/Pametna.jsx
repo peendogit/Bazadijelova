@@ -1,7 +1,8 @@
 import Potpis from '../../components/Potpis.jsx';
 import {Pise} from './Pisanje.jsx';
 import {useState,useEffect} from 'react';
-import {useLocation,useSearchParams} from 'react-router-dom';
+import {useKorak} from '../../pamcenje.js';
+import {useLocation,useSearchParams,useNavigate} from 'react-router-dom';
 import {api} from '../../api.js';
 import {Slika,put,datum,stanje,posalji} from './NabavkaPolja.jsx';
 import NoviZahtjev from './NoviZahtjev.jsx';
@@ -20,11 +21,15 @@ export default function Pametna({prodavac=false}){
   const [params,postavi]=useSearchParams();
   const id=Number(params.get('zahtjev'))||0;
   const {state}=useLocation();
-  const [novi,N]=useState(()=>prodavac?null:izPopravke(state?.popravka));
-  const lokacija=useLocation();
-  useEffect(()=>{if(params.has('razgovor'))N(null);},[lokacija.key]);
+  const [obrazac,N,odustani]=useKorak('zahtjev');
+  const idiNazad=useNavigate();
+  const novi=prodavac?null:obrazac||izPopravke(state?.popravka);
+  const prije=id?0:Number(params.get('prije'))||0;
+  function P(n){
+    postavi({...(!prodavac&&{tab:'nabavka'}),...(n&&{prije:n})});
+  }
   const [lista,L]=useState([]),[z,Z]=useState(null),[greska,E]=useState('');
-  const [info,A]=useState(''),[verzija,V]=useState(0),[prije,P]=useState(0);
+  const [info,A]=useState(''),[verzija,V]=useState(0);
   const [radi,R]=useState(true);
   const [promjena,F]=useState(''),[telegram,T]=useState('');
   useEffect(()=>{
@@ -52,8 +57,10 @@ export default function Pametna({prodavac=false}){
     return ()=>clearInterval(timer);
   },[id,z,novi,prije,prodavac]);
   function idi(n){
-    N(null);Z(null);P(0);A('');E('');V(v=>v+1);
-    postavi({...(!prodavac&&{tab:'nabavka'}),...(n&&{zahtjev:n})},{state:null});
+    if(!n&&obrazac)return odustani();
+    if(!n&&state?.izListe)return idiNazad(-1);
+    Z(null);A('');E('');V(v=>v+1);
+    postavi({...(!prodavac&&{tab:'nabavka'}),...(n&&{zahtjev:n})},{replace:!!novi||!n,state:n&&!novi?{izListe:true}:null});
   }
   function osvjezi(msg=''){A(msg);V(v=>v+1);}
   useEffect(()=>{
@@ -79,7 +86,7 @@ export default function Pametna({prodavac=false}){
       {!prodavac&&(telegram?<a href={telegram} target="_blank" rel="noopener noreferrer">Otvori Telegram · link važi 10 minuta ↗</a>:
         <button className="dugme malo obrub" onClick={()=>posalji('/telegram',{}).then(x=>T(x.url)).catch(e=>E(e.message))}>Poveži Telegram za obavještenja</button>)}
       {!lista.length&&<p>Još nema zahtjeva.</p>}
-      {lista.slice(0,30).map(x=><button className="pn-box pn-link" key={x.id} onClick={()=>idi(x.id)}>
+      {lista.slice(0,30).map(x=><button className="pn-box pn-link" data-povratak={x.id} key={x.id} onClick={()=>idi(x.id)}>
         <div className="pn-red"><strong>#{x.id} · {x.vozilo}</strong><b>›</b></div>
         {prodavac&&<b>{x.naziv}</b>}
         <small>Dijelova ({x.dijelova}) · Ponuda ({x.ponuda}) · {new Date(x.rok)<Date.now()?'Istekao rok':'Do '+datum(x.rok)}</small>

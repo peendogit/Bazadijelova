@@ -1,3 +1,4 @@
+import {usePamtim} from '../pamcenje.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -51,7 +52,7 @@ function NaVrh() {
 
 export default function Marke() {
   const [marke, setMarke] = useState(null);
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = usePamtim('Marke.filter','');
   const [greska, postaviGresku] = useState(false);
   useEffect(() => {
     ucitajMarke().then(setMarke)

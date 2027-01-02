@@ -1,3 +1,4 @@
+import {usePamtim} from '../../pamcenje.js';
 import Potpis from '../../components/Potpis.jsx';
 import {Pise} from './Pisanje.jsx';
 // Panel otpada: Tražim dio
@@ -14,7 +15,7 @@ import { Ucitavanje } from '../../components/Zajednicko.jsx';
 function PanelZahtjevi() {
   const { cijena, obavijest } = useApp();
   const [lista, setLista] = useState(null);
-  const [forme, setForme] = useState({});
+  const [forme, setForme] = usePamtim('Zahtjevi.forme',{});
   const ucitaj = () => api('/moj-otpad/zahtjevi'+location.search).then(setLista).catch(() => setLista([]));
   useEffect(() => { ucitaj(); }, []);
   const f = (id) => forme[id] || {};

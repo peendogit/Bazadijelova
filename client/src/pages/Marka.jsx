@@ -1,3 +1,4 @@
+import {usePamtim} from '../pamcenje.js';
 // Stranica marke: modeli u grupama, generacije plave (ima na stanju) ili crvene (nema)
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -18,7 +19,7 @@ export default function Marka() {
   const { slug } = useParams();
   const [m, setM] = useState(null);
   const [greska, setGreska] = useState('');
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = usePamtim('Marka.filter','');
 
   useEffect(() => {
     setM(null); setGreska('');

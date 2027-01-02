@@ -1,3 +1,4 @@
+import {usePamtim} from '../../pamcenje.js';
 import {prikaziDatum} from '../../datum.mjs';
 import {useEffect,useState} from 'react';
 import {api} from '../../api.js';
@@ -6,8 +7,8 @@ import {centi} from './obracun.mjs';
 
 
 function Zaliha({z,i,izaberi}){
-  const [q,Q]=useState(''),[lista,L]=useState(null);
-  const [sve,S]=useState(false),[stranica,P]=useState(1);
+  const [q,Q]=usePamtim('izbor.'+z.id+'.'+i+'.q',''),[lista,L]=useState(null);
+  const [sve,S]=usePamtim('izbor.'+z.id+'.'+i+'.sve',false),[stranica,P]=usePamtim('izbor.'+z.id+'.'+i+'.stranica',1);
   function pretraga(q,sve,stranica=1){
     Q(q);S(sve);P(stranica);L(null);
   }
@@ -42,12 +43,13 @@ function Iznos({naziv,v,set}){
 
 export default function OdgovorNabavke({z,t,osvjezi}){
   const p=t.ponuda;
+  const nacrt='ponuda.'+z.id+'.'+t.verzija+'.'+(t.narudzba||0)+'.';
   const [obrada,brojObrada]=useState(0);
-  const [lista,L]=useState(z.stavke.map((_,i)=>{
+  const [lista,L]=usePamtim(nacrt+'lista',()=>z.stavke.map((_,i)=>{
     const s=p?.stavke[i];return s?{...s,km:polje(s.cijena)}:null;
   }));
-  const [izbor,I]=useState(-1),[uslov,U]=useState(p?.uslov||'pojedinacno');
-  const [popust,P]=useState(polje(p?.popust)),[dostava,D]=useState(polje(p?.dostava));
+  const [izbor,I]=usePamtim(nacrt+'izbor',-1),[uslov,U]=usePamtim(nacrt+'uslov',p?.uslov||'pojedinacno');
+  const [popust,P]=usePamtim(nacrt+'popust',polje(p?.popust)),[dostava,D]=usePamtim(nacrt+'dostava',polje(p?.dostava));
   const [radi,R]=useState(false),[greska,E]=useState('');
   const zakljucano=t.narudzba||new Date(z.rok)<=Date.now();
   const set=(i,v)=>{L(old=>old.map((x,j)=>j===i?v:x));};

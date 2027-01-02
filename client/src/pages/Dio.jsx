@@ -1,3 +1,4 @@
+import {usePamtim} from '../pamcenje.js';
 import AdresaOtpada from "../components/AdresaOtpada.jsx";
 import { odobren, useCijene, CijenaServisa } from '../components/Servis.jsx';
 import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../tockovi.mjs';
@@ -39,8 +40,12 @@ export default function Dio({ artikal, nazad }) {
   const [greska, setGreska] = useState('');
 
   useEffect(() => {
-    setD(null);
-    api(`/dijelovi/${id}`).then(setD).catch((e) => setGreska(e.message));
+    const c=new AbortController();
+    setD(null);setGreska('');
+    api(`/dijelovi/${id}`,{signal:c.signal})
+      .then(x=>{if(!c.signal.aborted)setD(x);})
+      .catch(e=>{if(!c.signal.aborted)setGreska(e.message);});
+    return ()=>c.abort();
   }, [id]);
 
   const vlastiti = korisnik?.uloga==='otpad' && korisnik.otpad_id===d?.otpad_id;
@@ -139,12 +144,13 @@ export default function Dio({ artikal, nazad }) {
 }
 
 function MjereVozila({dio}) {
-  const [q,upisi]=useState('');
+  const [q,upisi]=usePamtim('mjere.'+dio.id,'');
+  const [otvoren,O]=usePamtim('modeli.'+dio.id,false);
   const s=dio.spec;
   const vozila=(dio.mjere_vozila||[]).filter(v=>(v.marka+' '+v.naziv).toLowerCase().includes(q.toLowerCase()));
   return <div style={{marginTop:14}}>
     {s.promjer && <Link to={'/tockovi/gume?precnik=R'+s.promjer}>Gume R{s.promjer} →</Link>}
-    {!!dio.mjere_vozila?.length && <details className="felne-modeli">
+    {!!dio.mjere_vozila?.length && <details className="felne-modeli" open={otvoren} onToggle={e=>O(e.currentTarget.open)}>
       <summary>Vozila po mjerama ({dio.mjere_vozila.length})</summary>
       <p>Provjerite i širinu, promjer, ET, nosivost i prostor za kočnice prije montaže.</p>
       <input type="search" className="unos" placeholder="Marka ili model" aria-label="Marka ili model" value={q} onChange={e=>upisi(e.target.value)}/>

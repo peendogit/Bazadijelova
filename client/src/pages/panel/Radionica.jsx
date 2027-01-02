@@ -1,3 +1,4 @@
+import {useKorak,usePamtim} from '../../pamcenje.js';
 import { prikaziDatum } from '../../datum.mjs';
 import { Ponuda } from './IzborPopravke.jsx';
 import { useEffect, useState, Suspense } from 'react';
@@ -40,17 +41,19 @@ function Upit({red,otpadi,posalji,radi,nazad}) {
 
 export default function Radionica({tab}) {
   const {obavijest}=useApp();
-  const [br,strana]=useState(1);
+  const [br,strana]=usePamtim('Radionica.br',1);
   const [podaci,set]=useState(null);
-  const [red,uredi]=useState(null);
-  const [nabavka,uporedi]=useState(null);
-  const [karton,otvori]=useState(null);
-  const [pojam,filtriraj]=useState('');
-  const [upit,pitaj]=useState(null);
+  const [korak,otvori,vrati]=useKorak('radionica');
+  const {red,nabavka,karton,upit}=korak||{};
+  const uredi=red=>otvori({red});
+  const uporedi=nabavka=>otvori({nabavka});
+  const pitaj=upit=>otvori({upit});
+  const [prosireno,prosiri]=usePamtim('radionica.otvorene',{});
+  const [pojam,filtriraj]=usePamtim('Radionica.pojam','');
   const [radi,zauzmi]=useState(false);
   const [greska,g]=useState('');
   const [rev,osvjezi]=useState(0);
-  const [filter,trazi]=useState('');
+  const [filter,trazi]=usePamtim('Radionica.filter','');
   const omiljeni=tab==='omiljeni';
   useEffect(()=>{
     const c=new AbortController();
@@ -63,19 +66,17 @@ export default function Radionica({tab}) {
     return ()=>c.abort();
   },[br,rev,omiljeni,karton,pojam]);
 
-  function nazad() { uporedi(null); uredi(null); pitaj(null); g(''); }
+  function nazad(){g('');vrati();}
   async function izvrsi(path,metoda,tijelo,poruka) {
     zauzmi(true);
     g('');
     try {
       const rezultat=await api(path,{metoda,tijelo});
-      nazad();
+      if(path!==put+'popravke')nazad();
       if (poruka) obavijest(poruka);
       if (metoda==='DELETE' && podaci.lista.length===1 && br>1) strana(br-1);
       if (path===put+'popravke') {
-        strana(1);
-        filtriraj('');
-        uporedi(rezultat);
+        otvori({nabavka:rezultat},true);
       }
       if (path!=='/upiti') osvjezi(x=>x+1);
     } catch(e) { g(e.message); }
@@ -111,7 +112,7 @@ export default function Radionica({tab}) {
       posalji={b=>izvrsi('/upiti','POST',b,'Poslano · Odgovor pratite u tabu Upiti')}/>
     : <>
       {karton ? <>
-        <button className="dugme obrub" onClick={()=>{otvori(null);strana(1);}}>← Sve popravke</button>
+        <button className="dugme obrub" onClick={vrati}>← Sve popravke</button>
         <b>Karton vozila · istorija popravki</b>
         {!!lista.length && <button className="dugme" onClick={()=>{
           const {vozilo,oznaka,marza}=lista[0].podaci;
@@ -127,11 +128,14 @@ export default function Radionica({tab}) {
         </form>
       </>}
       {!lista.length && <p>Dodajte vozilo i spisak dijelova za obračun troška i slanje upita.</p>}
-      {lista.map(x=><article key={x.id} className="nalog-kartica">
+      {lista.map(x=><article data-povratak={x.id} key={x.id} className="nalog-kartica">
         <strong>{x.podaci.vozilo}</strong>
         <small>#{x.id} {x.kreirana && ' · '+prikaziDatum(x.kreirana)} {x.podaci.km && ' · '+x.podaci.km+' km'}</small>
         {x.podaci.oznaka && <small>Interno · {x.podaci.oznaka}</small>}
-        <details><summary>Pronađi dijelove ({x.podaci.stavke.length})</summary>
+        <details open={!!prosireno[x.id]} onToggle={e=>{
+          const otvoreno=e.currentTarget.open;
+          prosiri(staro=>!!staro[x.id]===otvoreno?staro:{...staro,[x.id]:otvoreno});
+        }}><summary>Pronađi dijelove ({x.podaci.stavke.length})</summary>
           {x.podaci.stavke.map((s,i)=><div className="rad-ponuda" key={i}><span>{s.kom} × {s.naziv} · {s.cijena?s.cijena+' '+x.podaci.valuta+' / kom.':'Bez cijene'}</span><Ponuda vozilo={x.podaci.vozilo} naziv={s.naziv}/></div>)}
         </details>
         <Trosak p={x.podaci}/>
@@ -139,7 +143,7 @@ export default function Radionica({tab}) {
         <PonudaServisa key={x.verzija} red={x}/>
         <div className="rad-red">
           <button className="dugme" disabled={radi} onClick={()=>uporedi(x)}>Uporedi ponude</button>
-          {!karton && <button className="dugme obrub" onClick={()=>{otvori(x.karton||x.id);strana(1);}}>Karton vozila</button>}
+          {!karton && <button className="dugme obrub" onClick={()=>otvori({karton:x.karton||x.id})}>Karton vozila</button>}
         </div>
         <div className="rad-red">
           <button className="dugme obrub" disabled={radi} onClick={()=>pitaj(x)}>Upit jednom otpadu</button>

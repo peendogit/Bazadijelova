@@ -1,3 +1,4 @@
+import {usePamtim,useKorak} from '../pamcenje.js';
 import { prikaziDatum } from '../datum.mjs';
 import { useEffect, useState } from 'react';
 import { api as osnovniApi, qs } from '../api.js';
@@ -94,14 +95,14 @@ function Ispravka({ red, katalog, zatvori, posalji, gotovo }) {
 
 function Pravila({ otpad, api }) {
   const [podaci,set] = useState(null);
-  const [izvor,otvori] = useState('');
+  const [izvor,otvori,nazad] = useKorak('uparivanje.'+(otpad||'moj'));
   const [vozila,V] = useState(null);
   const [red,uredi] = useState(null);
-  const [q,trazi] = useState('');
-  const [filter,F] = useState('Neupareno');
-  const [filterVozila,postaviFilterVozila] = useState('Sva vozila');
+  const [q,trazi] = usePamtim((otpad||'moj')+'.Uparivanje.q','');
+  const [filter,F] = usePamtim((otpad||'moj')+'.Uparivanje.filter','Neupareno');
+  const [filterVozila,postaviFilterVozila] = usePamtim((otpad||'moj')+'.Uparivanje.filterVozila','Sva vozila');
   const aktivniFilter = izvor ? filterVozila : filter;
-  const [n,broj] = useState(40);
+  const [n,broj] = usePamtim((otpad||'moj')+'.Uparivanje.n',40);
   const [verzija,osvjezi] = useState(0);
   const [greska,E] = useState('');
   const [saljem,posalji] = useState('');
@@ -131,7 +132,7 @@ function Pravila({ otpad, api }) {
     }).catch(e=>{if(!c.signal.aborted) E(e.message);});
     return ()=>c.abort();
   },[otpad,izvor,verzija]);
-  function prikazi(x) { postaviFilterVozila('Sva vozila'); otvori(x); trazi(''); broj(40); }
+  function prikazi(x) { if(x)otvori(x);else nazad(); }
   if (greska) return <p className="greska">{greska}</p>;
   if (!podaci) return <Ucitavanje/>;
   const kat = new Map(podaci.katalog.map(g=>[g.id,g]));

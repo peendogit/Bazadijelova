@@ -1,3 +1,4 @@
+import {usePamtim} from '../../pamcenje.js';
 import Potpis from '../../components/Potpis.jsx';
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -21,7 +22,8 @@ function Razlike({prije,sada,z}){
 }
 
 export default function Poredjenje({z,osvjezi,ponovi}){
-  const [otvorene,O]=useState([]),[izbor,I]=useState(z.stavke.map(()=>null));
+  const verzije='izbor.'+z.id+'.'+z.razgovori.map(t=>[t.otpad,t.verzija,t.narudzba].join(':')).join(',')+'.';
+  const [otvorene,O]=usePamtim(verzije+'otvorene',[]),[izbor,I]=usePamtim(verzije+'izbor',z.stavke.map(()=>null));
   const [greska,E]=useState(''),[radi,R]=useState(false),[racun,A]=useState(null);
   const zauzeto=new Set(z.razgovori.flatMap(t=>t.izabrano));
   const ponude=z.razgovori.filter(t=>t.ponuda&&!t.narudzba&&new Date(t.vrijedi_do)>Date.now());

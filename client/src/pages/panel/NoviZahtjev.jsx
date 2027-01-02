@@ -1,3 +1,4 @@
+import {usePamtim} from '../../pamcenje.js';
 import { datumZaApi, prikaziDatum } from '../../datum.mjs';
 import {useEffect,useState} from 'react';
 import {api} from '../../api.js';
@@ -8,17 +9,17 @@ import {Foto,stanje,posalji} from './NabavkaPolja.jsx';
 
 export default function NoviZahtjev({izvor={},otvori}){
   const [vozila,V]=useState([]);
-  const [model,M]=useState(izvor.vozilo||'');
-  const [lista,L]=useState(izvor.stavke||[]);
-  const [slika,S]=useState(izvor.slika);
-  const [unos,U]=useState('');
-  const [sati,H]=useState(24),[rok,R]=useState(()=>prikaziDatum(Date.now()+86400000)),[sat,setSat]=useState('12:00');
-  const [obavijesti,O]=useState('prva');
+  const [model,M]=usePamtim('NoviZahtjev.model',izvor.vozilo||'');
+  const [lista,L]=usePamtim('NoviZahtjev.lista',izvor.stavke||[]);
+  const [slika,S]=usePamtim('NoviZahtjev.slika',izvor.slika);
+  const [unos,U]=usePamtim('NoviZahtjev.unos','');
+  const [sati,H]=usePamtim('NoviZahtjev.sati',24),[rok,R]=usePamtim('NoviZahtjev.rok',()=>prikaziDatum(Date.now()+86400000)),[sat,setSat]=usePamtim('NoviZahtjev.sat','12:00');
+  const [obavijesti,O]=usePamtim('NoviZahtjev.obavijesti','prva');
   const [radi,B]=useState(false),[greska,E]=useState('');
   useEffect(()=>{api('/vozila').then(v=>{
     const rows=v.filter(x=>x.id).map(x=>({id:x.id,naziv:nazivVozila({...x,generacija:x.naziv,od_god:x.od,do_god:x.do})}));
     V(rows);
-    if(izvor.gen) M(rows.find(x=>x.id===izvor.gen)?.naziv||'');
+    if(izvor.gen&&!model) M(staro=>staro||rows.find(x=>x.id===izvor.gen)?.naziv||'');
   }).catch(e=>E(e.message));},[]);
   function dodaj(tekst){
     const niz=tekst.split(/[\n;]+/).map(v=>v.trim()).filter(Boolean);

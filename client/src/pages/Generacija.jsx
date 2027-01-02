@@ -1,3 +1,4 @@
+import {usePamtim} from '../pamcenje.js';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -37,7 +38,7 @@ const rijeci = s => normalno(s).replace(/ije/g,'e').replace(/mjenjac/g,'menjac')
   .split(/[^a-z0-9]+/).filter(Boolean);
 
 function Grupe({g}) {
-  const [unos,trazi]=useState('');
+  const [unos,trazi]=usePamtim('Generacija.unos','');
   const trazeno=rijeci(unos);
   const lista=g.kategorije.map(k=>{
     const opis=primjeri[k.id]||'';

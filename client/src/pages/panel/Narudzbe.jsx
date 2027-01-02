@@ -1,3 +1,4 @@
+import {usePamtim} from '../../pamcenje.js';
 import Potpis from '../../components/Potpis.jsx';
 import { useStranica } from '../../useStranica.js';
 import Stranice from '../../components/Stranice.jsx';
@@ -18,7 +19,7 @@ const STATUS_NAR = { nova: 'Nova', potvrdjena: 'Potvrđena', poslana: 'Poslana',
 // ---------- Narudžbe ----------
 
 function BrojPosiljke({ n, osvjezi }) {
-  const [unos, postavi] = useState(null);
+  const [unos, postavi] = usePamtim('posiljka.'+n.id+'.unos',null);
   const [radi, cekaj] = useState(false);
   const [greska, prijavi] = useState('');
   if (n.posiljka) return <div className="info">Broj pošiljke <b>{n.posiljka}</b></div>;
@@ -37,7 +38,7 @@ function BrojPosiljke({ n, osvjezi }) {
     finally { cekaj(false); }
   }
   return <form className="info upit-unos" onSubmit={snimi}>
-    <label>Broj pošiljke<input className="unos" autoFocus maxLength={100} value={unos}
+    <label>Broj pošiljke<input className="unos" maxLength={100} value={unos}
       disabled={radi} onChange={e => postavi(e.target.value)} /></label>
     <button className="dugme malo" disabled={radi || !unos.trim()}>Sačuvaj</button>
     <button type="button" className="dugme obrub malo" disabled={radi}
@@ -49,10 +50,11 @@ function BrojPosiljke({ n, osvjezi }) {
 
 function PanelNarudzbe({ onPromjena }) {
   const { snimak, zapamti } = usePovratak();
-  const [unos, setUnos] = useState(()=>{const n=+new URLSearchParams(location.search).get('broj');return n?'#'+n:snimak?.pojam||'';});
+  const [unos, setUnos] = usePamtim('nar.unos',()=>{const n=+new URLSearchParams(location.search).get('broj');return snimak?.pojam??(n?'#'+n:'');});
   const [pojam, setPojam] = useState(unos);
-  const [stranica, setStranica] = useState(snimak?.stranica || 1);
+  const [stranica, setStranica] = usePamtim('nar.stranica',snimak?.stranica || 1);
 
+  const [otvorene,otvoriRed]=usePamtim('nar.otvorene',()=>snimak?.otvorene||[]);
   const pretraga = useRef(null);
   useEffect(() => {
     if (unos.trim() === pojam) return;
@@ -81,8 +83,8 @@ function PanelNarudzbe({ onPromjena }) {
       obavijest('Označite šifru i kopirajte je ručno.');
     }
   }
-  const [arhiva, otvori] = useState(!!snimak?.poslate);
-  const [strArhive, idiArhiva] = useState(snimak?.strArhive || 1);
+  const [arhiva, otvori] = usePamtim('nar.arhiva',!!snimak?.poslate);
+  const [strArhive, idiArhiva] = usePamtim('nar.strArhive',snimak?.strArhive || 1);
   const ruta = '/moj-otpad/narudzbe';
   const {lista, jos, brojArhive, greska, ucitaj:aktivne} = useStranica(
     ruta + (pojam ? '?q=' + encodeURIComponent(pojam) : ''), stranica, 10000);
@@ -110,7 +112,12 @@ function PanelNarudzbe({ onPromjena }) {
   }
   const prikaziNarudzbu = n => (
     <details key={n.id} className="primljena-narudzba" data-status={n.status} data-narudzba={n.id}
-      open={snimak?.otvorene?.includes(String(n.id))}>
+      open={otvorene.includes(String(n.id))} onToggle={e=>{
+        if(e.target!==e.currentTarget)return;
+        const {open,dataset}=e.currentTarget;
+        const id=dataset.narudzba;
+        otvoriRed(stare=>stare.includes(id)===open?stare:open?[...stare,id]:stare.filter(x=>x!==id));
+      }}>
       <summary>
         <span className="nar-red">
           <strong>#{n.id} · {n.ime}</strong>

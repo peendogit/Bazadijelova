@@ -26,7 +26,7 @@ function Lista({ putanja, parametar, prazno, children }) {
   function idi(na) {
     const novi = new URLSearchParams(params);
     novi.set(parametar, na);
-    promijeni(novi, {replace: true, preventScrollReset: true});
+    promijeni(novi, {preventScrollReset: true});
     vrh.current.scrollIntoView({block:'start'});
   }
   const spremno = !!lista;
@@ -145,6 +145,7 @@ export default function MojNalog({ panel = false }) {
         {servis && <nav className={radionica ? 'servis-tabovi prosireni' : 'servis-tabovi'} aria-label="Panel servisa">
           {tabovi.map(([id, naziv, Ikona]) => {
             const novi = new URLSearchParams(params);
+            if(id!==tab)for(const p of ['zahtjev','razgovor','prije'])novi.delete(p);
             novi.set('tab', id);
             return <Link key={id} to={'?' + novi} aria-current={tab === id ? 'page' : undefined}>
               <Ikona />{naziv}{id==='nabavka'&&tab!==id&&<NovePonude/>}
@@ -175,7 +176,7 @@ export default function MojNalog({ panel = false }) {
             const novi = new URLSearchParams(params);
             if (arhiva) novi.delete('ranije');
             else novi.set('ranije', '1');
-            promijeni(novi, {replace:true, preventScrollReset:true});
+            promijeni(novi, {preventScrollReset:true});
           }}>Narudžbe starije od 7 dana <span aria-hidden="true">{arhiva ? '−' : '+'}</span></button>
           {arhiva && <Lista putanja="/moje-narudzbe?period=ranije" parametar="ranije" prazno="Nema starijih narudžbi.">{narudzba}</Lista>}
         </>}

@@ -1,6 +1,6 @@
+import {usePamtim} from '../../pamcenje.js';
 import { obracun, prikaz } from './obracun.mjs';
 import { Model, BrziIzbor, Ponuda, Sabloni, DioPopravke } from './IzborPopravke.jsx';
-import { useState } from 'react';
 import { useApp } from '../../store.jsx';
 
 const stavka = () => ({naziv:'',kom:1,cijena:''});
@@ -25,7 +25,7 @@ function Novac({naziv,v,postavi}) {
 
 export default function Popravka({red,sacuvaj,nazad,radi}) {
   const {valuta}=useApp();
-  const [p,set]=useState(()=>({km:'',marza:'',dostava:'',vozilo:'',oznaka:'',rad:'',ostalo:'',valuta,stavke:[stavka()],...red.podaci}));
+  const [p,set]=usePamtim('Popravka.p',()=>({km:'',marza:'',dostava:'',vozilo:'',oznaka:'',rad:'',ostalo:'',valuta,stavke:[stavka()],...red.podaci}));
   const izmijeni=(i,x)=>set({...p,stavke:p.stavke.map((s,j)=>i===j?{...s,...x}:s)});
   function dodaj(nazivi) {
     const stavke=[...p.stavke];

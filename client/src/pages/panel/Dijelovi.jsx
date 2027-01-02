@@ -1,3 +1,4 @@
+import {usePamtim} from '../../pamcenje.js';
 // Panel otpada: dijelovi i forma za unos dijela
 import { oznake as oznakeTocka, poljaTocka, vrste as vrsteTocka } from '../../../../tockovi.mjs';
 import { nazivVozila } from '../../../../model.mjs';
@@ -176,10 +177,10 @@ function FormaDijela({ dio, onZatvori, onSnimljeno }) {
 function PanelDijelovi({ onPromjena }) {
   const { cijena, obavijest } = useApp();
   const [podaci, setPodaci] = useState(null);
-  const [status, setStatus] = useState('aktivan');
-  const [q, setQ] = useState('');
-  const [trazi, setTrazi] = useState('');
-  const [strana, setStrana] = useState(1);
+  const [status, setStatus] = usePamtim('Dijelovi.status','aktivan');
+  const [q, setQ] = usePamtim('Dijelovi.q','');
+  const [trazi, setTrazi] = usePamtim('Dijelovi.trazi','');
+  const [strana, setStrana] = usePamtim('Dijelovi.strana',1);
   const [uredi, setUredi] = useState(null);
   const [greska, setGreska] = useState(false);
   const [verzija, osvjezi] = useState(0);

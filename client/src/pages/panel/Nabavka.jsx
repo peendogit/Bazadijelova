@@ -1,3 +1,4 @@
+import {usePamtim} from '../../pamcenje.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, KURS_EUR } from '../../api.js';
@@ -46,7 +47,7 @@ function Poredjenje({red,podaci,prenesi,radi}) {
   const p=red.podaci;
   const faktor=p.valuta==='EUR'?1/KURS_EUR:p.valuta==='RSD'?postavke.kurs_rsd_eur/KURS_EUR:1;
   const novac=n=>prikaz(Math.round(n*faktor),p.valuta);
-  const [izbor,postavi]=useState(najbolja?.ids||[]);
+  const [izbor,postavi]=usePamtim('poredjenje.'+red.id+'.'+red.verzija+'.izbor',najbolja?.ids||[]);
   const [postarina,iznos]=useState(null);
   const [greska,g]=useState('');
   const jedinice=p.stavke.flatMap((s,i)=>Array.from({length:Math.min(s.kom,101)},()=>i));
@@ -96,7 +97,7 @@ function Poredjenje({red,podaci,prenesi,radi}) {
         </summary>
         <Ponuda vozilo={p.vozilo} naziv={s.naziv}/>
         {l.map(x=><div key={x.id} className="rad-ponuda">
-          <Link to={'/dio/'+x.id} target="_blank" rel="noopener">
+          <Link to={'/dio/'+x.id}>
             {x.slika && <img loading="lazy" alt="" width="62" height="46" style={{objectFit:'cover'}} src={x.slika}/>}
             <div>{x.naziv} · {x.otpad}</div>{x.oem && <small>OEM {x.oem}</small>}
           </Link>
@@ -124,7 +125,7 @@ function Poredjenje({red,podaci,prenesi,radi}) {
     {!najbolja && <small>Nema kompletne kombinacije s poznatim cijenama i dostavom. Za poređenje je podržano do 100 komada.</small>}
     {spremno && <div className="nalog-kartica">
       <b>Vaš izbor</b>
-      {odabrani.map(d=><Link key={d.id} target="_blank" rel="noopener" to={'/dio/'+d.id}>{d.naziv} · {d.otpad} · {novac(centi(d.cijena_km))}</Link>)}
+      {odabrani.map(d=><Link key={d.id} to={'/dio/'+d.id}>{d.naziv} · {d.otpad} · {novac(centi(d.cijena_km))}</Link>)}
       <strong>{dostava==null?'Dostava nije potvrđena':'Ukupno sa dostavom '+novac(zbir+dostava)}</strong>
       {!aktivan && <button className="dugme obrub" onClick={()=>postavi([])}>Poništi izbor</button>}
       <button className="dugme" disabled={radi||dostava==null} onClick={preuzmi}>Prenesi cijene i dostavu u popravku</button>
